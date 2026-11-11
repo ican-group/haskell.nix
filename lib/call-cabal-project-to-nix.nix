@@ -339,10 +339,17 @@ in let
     # Directories in `dirsWithCabalFiles` have already passed `parentFilter`,
     # so it is only called here for files we want, for `subDir`'s parents
     # and for the directories of imported files.
+    #
+    # When there are no `.cabal` or `package.yaml` files at all, keep every
+    # directory (as before #2582).  Otherwise a source holding only directories
+    # would come out empty and trip the "Did you forget to 'git add -A'?" check
+    # in the plan-nix build (#290), which is meant for sources that really are
+    # empty.
     filter = path: type:
       if type == "directory"
         then dirsWithCabalFiles ? ${path}
-          || (pkgs.lib.hasPrefix (path + "/") (origSrcSubDir + "/")
+          || (dirsWithCabalFiles == {}
+              || pkgs.lib.hasPrefix (path + "/") (origSrcSubDir + "/")
               || pkgs.lib.any (pkgs.lib.hasPrefix (path + "/")) importedFiles)
             && parentFilter path type
         else isCabalFile path && parentFilter path type
