@@ -1521,6 +1521,10 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
           --replace ',("dllwrap command", "/bin/false")' ',("dllwrap command", "${targetCC.bintools.targetPrefix}dllwrap")' \
           --replace ',("windres command", "/bin/false")' ',("windres command", "${targetCC.bintools.targetPrefix}windres")'
       ''
+      + lib.optionalString (targetPlatform.isAndroid) ''
+        sed -i 's|("target platform string", "[^"]*")|("target platform string", "${if targetPlatform.isAarch32 then "arm" else targetPlatform.parsed.cpu.name}-${targetPlatform.parsed.vendor.name}-linux-android")|' $out/lib/settings
+        grep -q '("target platform string", "${if targetPlatform.isAarch32 then "arm" else targetPlatform.parsed.cpu.name}-${targetPlatform.parsed.vendor.name}-linux-android")' $out/lib/settings
+      ''
       else ''
         runHook preInstall
         ${hadrian}/bin/hadrian ${hadrianArgs} binary-dist-dir

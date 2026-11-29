@@ -57,7 +57,9 @@ let
         else if p.isWasi then "wasi"
         else kernel.name;
     in
-      "${cpuName}-${vendorName}-${kernelName}";
+      if p.isAndroid && !(ghc.isStableHaskell or false)
+        then "${if p.isAarch32 then "arm" else cpuName}-${vendorName}-linux-android"
+        else "${cpuName}-${vendorName}-${kernelName}";
   # The stable-haskell fork brands its `--info` with `Edition` (hardcoded in
   # compiler/GHC/Driver/Session.hs), emitted by every ghc914-sh (native and
   # cross).  Match it so the dummy `--info` equals the real ghc914-sh `--info`
