@@ -111,6 +111,11 @@ pandoc includes a `cabal.project` file on hackage which includes a
 {{#include source-repository-hashes/default.nix}}
 ```
 
+In a `cabal.project`, a `sha256map` entry takes precedence over a `--sha256`
+comment for the same repository, so it can also correct a wrong hash in a
+`cabal.project` you cannot edit (a trace notes when the two differ).  In a
+`stack.yaml` a `# nix-sha256:` comment still wins over `sha256map`.
+
 ## Private repositories
 
 A `--sha256` (or `sha256map`) makes haskell.nix fetch the repository with

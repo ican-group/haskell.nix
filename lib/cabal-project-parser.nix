@@ -116,6 +116,15 @@ let
       # takes from the first line is a field's.
       pkgs.lib.filter (s: !ignorableLine s) blockLines)))).attrs;
 
+  # The `sha256map` hash for a stanza whose fields are `attrs`, with a trace
+  # when it overrides a `--sha256` comment that says something else.
+  sha256mapOverride = attrs: hash:
+    if attrs ? "--sha256" && attrs."--sha256" != hash
+      then __trace ("sha256map overrides the --sha256 comment for "
+          + "${attrs.location or attrs.url or "a repository"}: "
+          + "${attrs."--sha256"} -> ${hash}") hash
+      else hash;
+
   # Gets data for all the repositories to fetch
   # A comment like
   #   --shar256: 003lm3pm0000hbfmii7xcdd9v20000flxf7gdl2pyxia7p014i8z
@@ -130,13 +139,22 @@ let
       # Strip context for attribute name lookups
       locationNoContext = builtins.unsafeDiscardStringContext repo.location;
       tagNoContext = builtins.unsafeDiscardStringContext repo.tag;
+      map' = if sha256map == null then {} else sha256map;
+      fromMap = map'.${locationNoContext}.${tagNoContext} or null;
     in {
     url = repo.location;
     "${refOrRev}" = repo.tag;
-    sha256 = repo."--sha256" or (
-      if sha256map != null && sha256map ? ${locationNoContext}
-        then sha256map.${locationNoContext}.${tagNoContext}
-        else null);
+    # An explicit `sha256map` entry wins over a `--sha256` comment, so a
+    # wrong comment in a `cabal.project` that cannot be edited (one from
+    # Hackage, or another project's) can be corrected.  Without a comment a
+    # `sha256map` that has the location but not the tag is an error.
+    sha256 =
+      if fromMap != null
+        then sha256mapOverride repo fromMap
+      else repo."--sha256" or (
+        if map' ? ${locationNoContext}
+          then throw "sha256map has ${locationNoContext} but no entry for its tag ${tagNoContext}"
+          else null);
     subdirs = if repo ? subdir
       then pkgs.lib.filter (x: x != "") (pkgs.lib.splitString " " repo.subdir)
       else ["."];
@@ -271,10 +289,15 @@ let
       # Strip context for attribute name lookups (context on attrs values
       # can cause "not allowed to refer to a store path" errors in attr names)
       urlNoContext = builtins.unsafeDiscardStringContext attrs.url;
-      sha256 = attrs."--sha256" or (
-        if sha256map != null
-          then sha256map.${urlNoContext} or null
-          else null);
+      # As for a `source-repository-package`: a `sha256map` entry wins over a
+      # `--sha256` comment.
+      # (Only a string: a nested map under the same url is for a
+      # `source-repository-package`.)
+      fromMap = if sha256map == null then null else sha256map.${urlNoContext} or null;
+      sha256 =
+        if builtins.isString fromMap
+          then sha256mapOverride attrs fromMap
+          else attrs."--sha256" or null;
       name = builtins.unsafeDiscardStringContext (__head lines);
     in if pkgs.lib.hasPrefix "file+noindex:" urlNoContext
       then parseNoIndexRepositoryBlock evalPackages inputMap nix-tools name attrs.url (__head lines) x.fst x.snd

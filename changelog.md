@@ -92,6 +92,13 @@ that will impact users.
     entry, cabal could not write its cache into the read-only `CABAL_DIR`
     and the solver saw none of its packages.
 
+  * A `sha256map` entry now takes precedence over a `--sha256` comment in
+    `cabal.project`, for both `source-repository-package` and
+    `repository` stanzas.  A wrong hash in a `cabal.project` you cannot
+    edit (one shipped on Hackage, or another project's) can now be
+    corrected with `sha256map`; before, the comment always won.  For
+    #2305.
+
 ## November 30, 2026
 
   * `stack-to-nix` has a `--prune-cache` flag.  The cache file

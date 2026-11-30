@@ -744,6 +744,59 @@ lib.runTests {
     };
   };
 
+  # A `sha256map` entry wins over a (wrong) `--sha256` comment (#2305).
+  testParseBlockSha256mapOverridesComment = {
+    expr = (haskellLib.parseSourceRepositoryPackageBlock "cabal.project"
+      { ${testRepoData.url}.${testRepoData.rev} = testRepoData.sha256; } {} "" ''
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+        --sha256: 0000000000000000000000000000000000000000000000000000
+      -- end of block
+    '').sourceRepo.sha256;
+    expected = testRepoData.sha256;
+  };
+
+  # A `sha256map` without an entry for this tag leaves the comment in use.
+  testParseBlockSha256mapOtherTagKeepsComment = {
+    expr = (haskellLib.parseSourceRepositoryPackageBlock "cabal.project"
+      { ${testRepoData.url}.other-tag = "0000000000000000000000000000000000000000000000000000"; } {} "" ''
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+        --sha256: 077j5j3j86qy1wnabjlrg4dmqy1fv037dyq3xb8ch4ickpxxs123
+      -- end of block
+    '').sourceRepo.sha256;
+    expected = testRepoData.sha256;
+  };
+
+  # Without a comment, a `sha256map` with the location but not the tag is an
+  # error (not a silent, unhashed fetch).
+  testParseBlockSha256mapMissingTagThrows = {
+    expr = (builtins.tryEval (haskellLib.parseSourceRepositoryPackageBlock "cabal.project"
+      { ${testRepoData.url}.other-tag = testRepoData.sha256; } {} "" ''
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+      -- end of block
+    '').sourceRepo.sha256).success;
+    expected = false;
+  };
+
+  # The same for a `repository` block, keyed by its `url`.
+  testParseRepositoryBlockSha256mapOverridesComment = {
+    expr = (haskellLib.parseRepositoryBlock evalPackages "cabal.project"
+      { "https://example.com/overlay" = "sha256-tyeqsCew1ptGCrNAIrw5R2sz+oSqWbWrd/wDAPh1hMs="; } {}
+      evalPackages.haskell-nix.nix-tools-unchecked ''
+        overlay
+          url: https://example.com/overlay
+          secure: True
+          --sha256: sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        -- end of block
+    '').repoContents.outputHash;
+    expected = "sha256-tyeqsCew1ptGCrNAIrw5R2sz+oSqWbWrd/wDAPh1hMs=";
+  };
+
   # Verify that parseBlockLines (called inside parseSourceRepositoryPackageBlock)
   # preserves string context on parsed attribute values like `location`.
   # This is critical for repository blocks where the URL may contain
