@@ -221,4 +221,24 @@ dimension "Nixpkgs version" nixpkgsVersions (nixpkgsName: pinnedNixpkgsSrc:
         pkgs = import pinnedNixpkgsSrc (nixpkgsArgs // { inherit system; });
       };
     }
+    # Check the materialized plans of the tools GHC is built with -- see
+    # ./ci-boot-materialization.nix.  Only for the nixpkgs and system they are
+    # made with (nixpkgs-unstable on aarch64-darwin): a plan.json records the
+    # os and arch it was made on, and the store paths of nixpkgs-built tools
+    # in its `configure-args`.  Checking computes the plans, so it needs IFD.
+    // lib.optionalAttrs (ifdLevel >= 1 && nixpkgsName == "unstable"
+        && system == "aarch64-darwin" && evalSystem == "aarch64-darwin") {
+      boot-materialization = import ./ci-boot-materialization.nix {
+        pkgs = import pinnedNixpkgsSrc (import ./ci-nixpkgs-args.nix {
+          inherit haskellNix lib;
+          checkMaterialization = true;
+        } // { inherit system; });
+        # The compilers haskell.nix builds itself (not the stable-haskell
+        # ones, whose own project plans their tools) and not the llvm
+        # variants, which share their tools with the plain ones.
+        compiler-nix-names = lib.filter
+          (c: !(lib.hasSuffix "-sh" c) && builtins.match ".*llvm" c == null)
+          (builtins.attrNames (compilerNixNames nixpkgsName evalPackages));
+      };
+    }
   )
