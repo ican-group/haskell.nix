@@ -22,6 +22,14 @@ that will impact users.
     the project failed with a missing attribute or a plan for the wrong
     subdirectories.  For #1952.
 
+  * The warning printed when code reads a per-GHC attribute of a nix-tools
+    toolset (`haskell-nix.nix-tools.ghc967` and the like) now names that
+    attribute and says what to do: nix-tools is built with a single GHC,
+    the attribute returns the toolset it belongs to, so use the toolset
+    (`haskell-nix.nix-tools`) directly, or `nix-tools-set
+    { compiler-nix-name = ...; }` to pick the GHC.  The old message's
+    example was garbled (`compiler-nix-name = " "ghcXYZ" "`).
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids

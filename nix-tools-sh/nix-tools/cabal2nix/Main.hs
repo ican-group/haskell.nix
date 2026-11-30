@@ -70,7 +70,7 @@ main = getArgs >>= \case
     False -> doesFileExist file >>= \case
       True -> nixFromCabal path (OnDisk file)
       False -> (findCabalFiles $ takeDirectory file) >>= \case
-        [] -> die "Cabal file does not exit, no package.yaml found either"
+        [] -> die "Cabal file does not exist, no package.yaml found either"
         [cabal] -> nixFromCabal path cabal
         _ -> die "Cabal file does not exist, but multiple other cabal files found"
     True  -> print . prettyNix =<< cabalexprs file
