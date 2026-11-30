@@ -38,6 +38,13 @@ that will impact users.
     package was missing the submodules' files.  The submodules now have
     to be reachable when the project is evaluated.  For #1219.
 
+  * When `cabal.project` names a package location that does not exist, a
+    glob that matches nothing, or a directory with no `.cabal` file, the
+    plan-nix build now asks whether it is a new package that git does not
+    track yet: a flake or `cleanGit` source only has the files git
+    tracks.  This changes every project's plan-nix derivation, so plans
+    are made again once.  For #1047.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids
