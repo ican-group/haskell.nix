@@ -15,6 +15,13 @@ that will impact users.
     (`nix-support/haddock-links`).  Every haddock derivation is rebuilt
     once.
 
+  * A blank line, or a comment that is not indented, inside a
+    `source-repository-package` or `repository` stanza in `cabal.project`
+    no longer ends the stanza (cabal skips such lines).  The fields after
+    it (`tag`, `subdir`, `--sha256`, `url`, `secure`, ...) were dropped, so
+    the project failed with a missing attribute or a plan for the wrong
+    subdirectories.  For #1952.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids
