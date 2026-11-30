@@ -185,3 +185,33 @@ inputMap = {
   "git@github.com:my-org/my-private-repo.git" = inputs.my-private-repo;
 };
 ```
+
+## Local no-index repositories (`file+noindex`)
+
+A cabal `repository` can also be a directory of package tarballs
+(`<package>-<version>.tar.gz`) with no index:
+
+```cabal
+repository my-local-packages
+  url: file+noindex:///home/me/my-local-packages
+```
+
+The directory has to be in the Nix store to be read when haskell.nix plans
+the project, so pass it in with `inputMap`, keyed by the `url` as written in
+the `cabal.project` file:
+
+```nix
+inputMap = {
+  "file+noindex:///home/me/my-local-packages" = ./my-local-packages;
+};
+```
+
+haskell.nix plans with a copy of the directory that has its
+`noindex.cache` already made (so `#shared-cache` makes no difference to the
+plan), and builds each package from its tarball in the directory, fetched by
+the hash cabal recorded in the plan.  For a repository declared in
+`cabalProjectLocal`, the `cabal.project.local` that a `builderVersion = 2`
+`shellFor` shell writes points at the directory with `#shared-cache`, so the
+shell's `cabal` keeps its cache in its own `CABAL_DIR`.  A repository in
+`cabal.project` itself is read by the shell's `cabal` as written, so there
+its `url` has to name the directory on your machine.

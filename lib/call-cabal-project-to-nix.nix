@@ -554,16 +554,21 @@ let
         evalPackages cabalProjectFileName sha256map inputMap nix-tools sourceRepoFixedProjectFile;
     in {
       sourceRepos = sourceReposBuild;
-      inherit (repoResult) repos extra-hackages;
+      inherit (repoResult) repos extra-hackages noIndexRepos;
       # The input text with every `source-repository-package` block
-      # rewritten to a `file://` minimal git repo in the store.  Only
+      # rewritten to a `file://` minimal git repo in the store (and every
+      # `file+noindex` repository's URL to its copy for planning, see
+      # `parseNoIndexRepositoryBlock` in lib/cabal-project-parser.nix).  Only
       # `plan-to-nix` consumed this before (via `makeFixedProjectFile`);
       # `fixedCabalProjectLocal` below hands the same rewrite to the v2
-      # shell, which writes the text out for the *user's* cabal to read.
-      fixedProjectFile = sourceRepoFixedProjectFile;
+      # shell, which writes the text out for the *user's* cabal to read
+      # (`shellProjectFile`: a `file+noindex` repository is the directory
+      # itself there).
+      fixedProjectFile = repoResult.fixedProjectFile;
+      inherit (repoResult) shellProjectFile;
       makeFixedProjectFile = ''
         HOME=$(mktemp -d)
-        cp -f ${evalPackages.writeText "cabal.project" sourceRepoFixedProjectFile} ./cabal.project
+        cp -f ${evalPackages.writeText "cabal.project" repoResult.fixedProjectFile} ./cabal.project
         chmod +w -R ./cabal.project
       '' + pkgs.lib.strings.concatStrings (
             map (f: ''
@@ -584,7 +589,21 @@ let
             '')
               (pkgs.lib.lists.range 0 ((builtins.length sourceReposEval) - 1))
               sourceReposEval
-          );
+          )
+        # Likewise the copies of the `file+noindex` repositories made for
+        # planning: `plan.json` names the repository instead (and so does the
+        # Cabal2Nix output, which records the copy as a package's `src`), and
+        # lib/load-cabal-plan.nix looks the name up in `noIndexRepos`.  A
+        # repository the plan takes nothing from is not in `plan.json`, so
+        # this must not fail when there is nothing to replace (plain
+        # `--replace`, like the rest of this script, as `--replace-quiet` is
+        # not in the older nixpkgs versions).
+        + pkgs.lib.strings.concatMapStrings (r: ''
+            substituteInPlace $tmp${subDir'}/dist-newstyle/cache/plan.json --replace ${r.copy} ${r.placeholder}
+            for a in $(grep -rl ${r.copy} $tmp${subDir'}/dist-newstyle/cabal-files); do
+              substituteInPlace $a --replace ${r.copy} '"${r.placeholder}"'
+            done
+          '') repoResult.noIndexRepos;
     };
 
   # `cabalProjectRewrite` (identity by default) is a `text -> text` hook set by
@@ -619,7 +638,7 @@ let
   fixedCabalProjectLocal =
     if cabalProjectLocal == null || cabalProjectLocal == ""
       then cabalProjectLocal
-      else (replaceSourceRepos cabalProjectLocal).fixedProjectFile;
+      else (replaceSourceRepos cabalProjectLocal).shellProjectFile;
 
   platformString = p: with p.parsed; "${cpu.name}-${vendor.name}-${kernel.name}";
 
@@ -963,6 +982,9 @@ in {
   inherit hpackCabalFiles;
   inherit index-state-max src;
   inherit (fixedProject) sourceRepos extra-hackages;
+  # The directories of the `file+noindex` repositories, by repository name.
+  noIndexRepos = pkgs.lib.listToAttrs
+    (map (r: pkgs.lib.nameValuePair r.name r.dir) fixedProject.noIndexRepos);
   inherit fixedCabalProjectLocal;
   inherit dotCabalDir;
   # Zero-length string carrying context from rawCabalProject.

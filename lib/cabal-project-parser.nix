@@ -177,6 +177,85 @@ let
         indentations blocks;
     };
 
+  # A `file+noindex:` repository (#2296) is a directory of package tarballs
+  # (`<pkg>-<version>.tar.gz`) with no index.  cabal lists it by reading every
+  # tarball's `.cabal` file into a `noindex.cache`, which it writes into the
+  # repository directory itself (or, with `#shared-cache`, into
+  # `CABAL_DIR/packages/`).  Neither is writable when planning: the directory
+  # is a store path, and so is the `CABAL_DIR` plan-to-nix runs with.
+  #
+  # So planning gets a copy of the directory (`copy`, made on the eval
+  # platform: links to the tarballs) with its `noindex.cache` already made by
+  # `cabal update`.  cabal never rewrites the cache of a `file+noindex`
+  # repository once it exists, so it can read it in place.  The repository's
+  # `url:` line is pointed at the copy, without `#shared-cache`
+  # (`fixedBlock`).  plan-to-nix then records the copy's path, which
+  # lib/call-cabal-project-to-nix.nix replaces with a name for the repository
+  # (`noIndexPlaceholder`), so a materialized plan does not depend on it, and
+  # lib/load-cabal-plan.nix builds each package from its tarball in the
+  # directory itself (`dir`), fetched by the plan's hash, not from the copy.
+  #
+  # The v2 shell's `cabal.project.local` (`shellBlock`) points at the
+  # directory itself with `#shared-cache` instead: the user's cabal makes its
+  # own cache, in its own `CABAL_DIR`.
+  #
+  # The directory comes from `inputMap`, keyed by the URL as written or
+  # without its `#...` fragment.  Nothing else on the URL's path can be read
+  # inside the plan-to-nix build, so without an entry it is an error.
+  noIndexPlaceholderPrefix = "haskell-nix-noindex-repo:";
+  noIndexPlaceholder = name: noIndexPlaceholderPrefix + name;
+  # The repository name in a placeholder from `plan.json`.
+  noIndexRepoName = pkgs.lib.removePrefix noIndexPlaceholderPrefix;
+  parseNoIndexRepositoryBlock = evalPackages: inputMap: nix-tools: name: url: firstLine: blockLines: followingLines:
+    let
+      urlNoContext = builtins.unsafeDiscardStringContext url;
+      urlNoFragment = __head (pkgs.lib.splitString "#" urlNoContext);
+      dir =
+        if inputMap ? ${urlNoContext} then inputMap.${urlNoContext}
+        else if inputMap ? ${urlNoFragment} then inputMap.${urlNoFragment}
+        else throw ("The `file+noindex` repository `${name}` (${urlNoContext}) cannot be read "
+          + "when planning.  Pass the directory in with "
+          + "`inputMap = { \"${urlNoContext}\" = <path or derivation>; }`.");
+      copy = evalPackages.runCommand name ({
+        nativeBuildInputs = [ nix-tools.exes.cabal ] ++ evalPackages.haskell-nix.cabal-issue-8352-workaround;
+        preferLocalBuild = true;
+      }) ''
+        # `nullglob`: an empty repository is a valid (empty) repository.
+        shopt -s nullglob
+        mkdir -p $out
+        for f in ${dir}/*; do
+          [ "''${f##*/}" = noindex.cache ] || ln -s "$f" $out/
+        done
+        HOME=$(mktemp -d)
+        mkdir -p $HOME/.cabal
+        cat <<EOF > $HOME/.cabal/config
+        repository ${name}
+          url: file+noindex:$out
+        EOF
+        cabal v2-update ${name}
+        test -f $out/noindex.cache
+      '';
+      # The block with only the URL on its own `url:` line replaced.
+      withUrl = newUrl: pkgs.lib.concatStringsSep "\n" ([ firstLine ]
+        ++ map (line:
+            if builtins.match "[[:space:]]+url:.*" line != null
+              then builtins.replaceStrings [ url ] [ newUrl ] line
+              else line)
+          blockLines
+        ++ followingLines);
+    in {
+      inherit name;
+      # Nothing to add to the Hackage package set or to `CABAL_DIR`.
+      hackage = {};
+      repo = {};
+      noIndexRepo = {
+        inherit name dir copy;
+        placeholder = noIndexPlaceholder name;
+      };
+      fixedBlock = withUrl "file+noindex:${copy}";
+      shellBlock = withUrl "file+noindex:${dir}#shared-cache";
+    };
+
   # Parse and replace repository
   # This works in a similar way to the `source-repository-package` but we are
   # able to simply replace the `repository` blocks with local `file:/nix/store` ones.
@@ -196,9 +275,12 @@ let
         if sha256map != null
           then sha256map.${urlNoContext} or null
           else null);
-    in rec {
-      # This is `some-name` from the `repository some-name` line in the `cabal.project` file.
       name = builtins.unsafeDiscardStringContext (__head lines);
+    in if pkgs.lib.hasPrefix "file+noindex:" urlNoContext
+      then parseNoIndexRepositoryBlock evalPackages inputMap nix-tools name attrs.url (__head lines) x.fst x.snd
+      else rec {
+      # This is `some-name` from the `repository some-name` line in the `cabal.project` file.
+      inherit name;
       # The $HOME/.cabal/packages/${name} after running `cabal v2-update` to download the repository
       repoContents = if inputMap ? ${urlNoContext}
         # If there is an input use it to make `file:` url and create a suitable `.cabal/packages/${name}` directory
@@ -261,13 +343,27 @@ let
       # This will leave the name of repository in the first line of each block
       blocks = pkgs.lib.splitString "\nrepository " ("\n" + normalizeCRLF projectFile);
       repoBlocks = builtins.map (parseRepositoryBlock evalPackages cabalProjectFileName sha256map inputMap nix-tools) (pkgs.lib.lists.drop 1 blocks);
+      withBlocks = attr:
+        if pkgs.lib.all (block: !(block ? ${attr})) repoBlocks
+          then projectFile
+          else pkgs.lib.removePrefix "\n" (pkgs.lib.concatStringsSep "\nrepository "
+            ([ (__head blocks) ] ++ pkgs.lib.zipListsWith (text: block: block.${attr} or text)
+              (pkgs.lib.lists.drop 1 blocks) repoBlocks));
     in {
       extra-hackages = pkgs.lib.lists.map (block: block.hackage) repoBlocks;
       repos = pkgs.lib.lists.foldl' (x: block: x // block.repo) {} repoBlocks;
+      # The `file+noindex` repositories (see `parseNoIndexRepositoryBlock`).
+      noIndexRepos = map (block: block.noIndexRepo) (pkgs.lib.filter (block: block ? noIndexRepo) repoBlocks);
+      # The project text with each `file+noindex` repository's `url:` line
+      # replaced (see `parseNoIndexRepositoryBlock`): pointing at its copy for
+      # planning, or at the directory for the v2 shell.  Unchanged without any.
+      fixedProjectFile = withBlocks "fixedBlock";
+      shellProjectFile = withBlocks "shellBlock";
     };
 
 in {
   inherit parseIndexState parseSourceRepositoryPackages parseRepositories
+    noIndexRepoName
     # These are only exposed for tests
     parseSourceRepositoryPackageBlock parseRepositoryBlock;
 }

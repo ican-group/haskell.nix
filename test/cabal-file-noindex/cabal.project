@@ -1,0 +1,6 @@
+packages: consumer
+
+-- A local no-index repository: a directory of package tarballs.  The URL is
+-- mapped to a store path by the test's `inputMap`.
+repository local-noidx
+  url: file+noindex:///haskell-nix-test/local-noidx-repo

@@ -83,6 +83,15 @@ that will impact users.
     can check.  Also, with a resolver fetched by URL, `project.stack-nix`
     is no longer regenerated whenever any file of the project changes.
 
+  * A `cabal.project` can use a local no-index repository (`repository`
+    with `url: file+noindex:///...`, a directory of package tarballs).
+    Pass the directory in with `inputMap`, keyed by the `url`; see
+    "Local no-index repositories" in the source repository hashes
+    tutorial.  It used to be treated as a Hackage-style repository
+    (`00-index.tar.gz ... does not exist`), or, without an `inputMap`
+    entry, cabal could not write its cache into the read-only `CABAL_DIR`
+    and the solver saw none of its packages.
+
 ## November 30, 2026
 
   * `stack-to-nix` has a `--prune-cache` flag.  The cache file
