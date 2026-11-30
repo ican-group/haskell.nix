@@ -12,6 +12,7 @@
         ghc-prim.revision = hackage.ghc-prim."0.10.0".revisions.default;
         pretty.revision = hackage.pretty."1.1.3.6".revisions.default;
         containers.revision = hackage.containers."0.6.7".revisions.default;
+        rts.revision = hackage.rts."1.0.2".revisions.default;
       };
       compiler = {
         version = "9.6.7";
@@ -23,6 +24,7 @@
           "ghc-prim" = "0.10.0";
           "template-haskell" = "2.20.0.0";
           "ghc-bignum" = "1.3";
+          "rts" = "1.0.2";
           "deepseq" = "1.4.8.1";
           "containers" = "0.6.7";
           "base" = "4.18.3.0";
@@ -43,6 +45,7 @@
         "ghc-prim"
         "pretty"
         "containers"
+        "rts"
       ];
     }
     ({ lib, ... }:
@@ -55,6 +58,7 @@
           "array".components.library.planned = lib.mkOverride 900 true;
           "hscolour".components.exes."HsColour".planned = lib.mkOverride 900 true;
           "containers".components.library.planned = lib.mkOverride 900 true;
+          "rts".components.library.planned = lib.mkOverride 900 true;
           "deepseq".components.library.planned = lib.mkOverride 900 true;
           "ghc-bignum".components.library.planned = lib.mkOverride 900 true;
           "pretty".components.library.planned = lib.mkOverride 900 true;
