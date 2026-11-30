@@ -125,14 +125,22 @@ in lib.recurseIntoAttrs ({
     '' + (if isStableHaskell then ''
       cabal v2-build -v2 lib:pkg 2>&1 | tee build.log
     '' else ''
-      # Outside the build sandbox this builds `pkg`.  In it, cabal compiles
-      # and links the custom `Setup` but cannot start it: a JavaScript
-      # program starts with `#!/usr/bin/env node`, and the sandbox has no
-      # /usr/bin/env (cabal relinks it on every run, so patching the line
-      # does not stick).  That failure is accepted, and the Setup is run
-      # with node below instead.
-      ${targetPrefix}cabal v2-build -v2 lib:pkg 2>&1 | tee build.log \
-        || grep -q "/setup/setup: createProcess: execvpe: does not exist" build.log
+      # A JavaScript program starts with `#!/usr/bin/env node`.  Where there
+      # is a /usr/bin/env (the darwin sandbox, or outside one) cabal runs the
+      # custom `Setup` itself and this builds `pkg`.  The Linux sandbox has
+      # none, so cabal compiles and links the `Setup` but cannot start it
+      # (and relinks it on every run, so patching the line does not stick).
+      # Then run the `Setup` command cabal logged with node instead, so its
+      # `configure` (which lexes `pkg.cabal`) runs on every platform.
+      ${targetPrefix}cabal v2-build -v2 lib:pkg 2>&1 | tee build.log || {
+        grep -q "/setup/setup: createProcess: execvpe: does not exist" build.log
+        setupCmd=$(sed -n "s|^Running: \(.*/pkg-0.1.0.0/setup/setup '--working-dir=.*\)|\1|p" build.log | head -1)
+        if [ -z "$setupCmd" ]; then
+          echo "FAIL: cabal did not log the Setup command it could not start" >&2
+          exit 1
+        fi
+        eval "node $setupCmd"
+      }
     '') + ''
 
       # Only `pkg` itself may be built: everything else, the setup's

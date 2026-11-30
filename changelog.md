@@ -61,6 +61,13 @@ that will impact users.
     wrapper (`<target>-cabal`) also passes `--with-hc-pkg`, without
     which cabal could not find the cross `ghc-pkg`.
 
+  * ghcjs compilers (mainline GHC, `crossSystem = ghcjs`) are now built
+    with alex 3.4.0.1 instead of 3.2.7.1.  The lexers alex 3.2.7.1
+    generates read past the start of a table, which the JavaScript
+    backend turns into `RangeError: Offset is outside the bounds of the
+    DataView`: a ghcjs custom `Setup` could not lex any `.cabal` file, so
+    its `configure` always failed.  Other compilers are unchanged.
+
   * `shellFor` and `ghcWithPackages` (including on Stackage snapshots,
     `haskell-nix.snapshots."lts-…".ghcWithPackages`) no longer expose two
     copies of a package GHC ships when the plan builds it from source
