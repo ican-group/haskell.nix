@@ -190,6 +190,13 @@ that will impact users.
     the project, the Hackage index) are marked internal and left off the
     page.
 
+  * `builderVersion = 2` shells now make cabal's cache directory for the
+    local `haskell-nix-hsc2hs` package repository that their
+    `cabal.project.local` names.  cabal does not make it itself, so in a
+    home that had not used it before, `cabal update` and `cabal build`
+    failed with `.../packages/haskell-nix-hsc2hs/hackage-security-lock:
+    openFile: does not exist`.
+
 ## November 20, 2026
 
   * `source-repository-package`s with an ssh location (`ssh://...`,
