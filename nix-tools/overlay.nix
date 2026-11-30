@@ -81,22 +81,6 @@ let
           cabal2json;
       };
 
-      # `<toolset>.<ghc>` attributes from when nix-tools was built once per
-      # GHC.  They still work (each is this same toolset), but the warning
-      # names the attribute so it can be traced to the code using it.  It does
-      # not suggest that attribute's GHC for `nix-tools-set`: these attributes
-      # were never built with it, and older names are not buildable at all.
-      warning = final.lib.mapAttrs
-        (name: _:
-          final.lib.warn
-            ("The `${name}` attribute of a nix-tools toolset (such as `haskell-nix.nix-tools`) is "
-              + "deprecated: nix-tools is now built with a single GHC, and the attribute just returns "
-              + "the toolset it belongs to.  Use that toolset directly.  To build nix-tools with a "
-              + "particular GHC, use `nix-tools-set { compiler-nix-name = ...; }`.")
-            toolset
-        )
-        final.haskell-nix.compiler;
-
       toolset = final.buildPackages.symlinkJoin {
         inherit name;
         paths = builtins.attrValues exes;
@@ -105,7 +89,7 @@ let
         passthru = { inherit project exes; };
       };
     in
-    toolset // warning;
+    toolset;
 in
 {
   inherit nix-tools nix-tools-unchecked nix-tools-eval-on-linux nix-tools-set;
