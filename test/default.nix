@@ -326,6 +326,7 @@ let
     coverage-no-libs = callTest ./coverage-no-libs {};
     v2-slice-sharing = callTest ./v2-slice-sharing {};
     hsc2hs-patched = callTest ./hsc2hs-patched {};
+    hsc2hs-plan-version = callTest ./hsc2hs-plan-version {};
     snapshots = callTest ./snapshots {};
     sublib-docs = callTest ./sublib-docs { inherit util; };
     githash = callTest ./githash { inherit compiler-nix-name evalPackages; };

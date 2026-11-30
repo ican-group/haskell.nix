@@ -114,8 +114,13 @@ For each component:
 `builder/comp-builder.nix` computes the `Setup.hs configure` command
 line from a fixed set of inputs:
 
-- `--with-ghc=`, `--with-ghc-pkg=`, `--with-hsc2hs=` (cross-aware via
-  `${ghc.targetPrefix}`),
+- `--with-ghc=`, `--with-ghc-pkg=` (cross-aware via `${ghc.targetPrefix}`),
+- `--with-hsc2hs=`: the compiler's (`${ghc.targetPrefix}hsc2hs`), unless
+  the package has hsc2hs among its build tools and the cabal plan chose it
+  (it has a plan unit id), in which case the plan's (the version cabal
+  v2-build would run).  haskell.nix's patched hsc2hs (`usePatchedHsc2hs`)
+  is only used for cross builds: a native one keeps the compiler's in its
+  place,
 - `--with-gcc=`, `--with-ar=`, `--with-strip=`, `--with-ld=` from the
   cross stdenv's `cc.targetPrefix` / `cc.bintools.targetPrefix`,
 - `--with-pkg-config=` from `buildPackages.cabalPkgConfigWrapperReal` (only
