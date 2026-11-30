@@ -66,11 +66,39 @@ extra-deps:
   # nix-sha256: <nix-prefetch-url --unpack <url>>
 ```
 
-Without either, haskell.nix fetches the archive with `builtins.fetchTarball`,
-which only works outside pure evaluation (flakes and restricted mode need a
-hash).  An `archive:` path that is not a URL is a local archive file, relative
-to the `stack.yaml` file.  As with stack, `subdirs` are relative to the
-archive's top-level directory when it has just one.
+When the stack.yaml gives neither, haskell.nix looks the archive's URL up in
+the `stack.yaml.lock` file next to it (see below).  Without any hash it
+fetches the archive with `builtins.fetchTarball`, which only works outside
+pure evaluation (flakes and restricted mode need a hash).  An `archive:` path
+that is not a URL is a local archive file, relative to the `stack.yaml` file.
+As with stack, `subdirs` are relative to the archive's top-level directory
+when it has just one.
+
+### stack.yaml.lock
+
+stack records the hashes of what it fetched in a `stack.yaml.lock` file (for
+a `stackYaml` other than `stack.yaml`, the same name with `.lock` added).
+When that file is in the project source (a lock your source filter leaves
+out, such as an untracked one with `cleanGit`, is not read), haskell.nix uses
+the `sha256` it records for:
+
+* archive `extra-deps` that have no hash in the `stack.yaml` (or
+  `sha256map`), and
+* a resolver given as a URL (a custom snapshot), when `resolverSha256` is
+  not set.
+
+A hash given any of those other ways takes precedence over the lock.
+
+These are pantry's hashes of the downloaded files, which Nix checks as it
+fetches them.  Git `extra-deps` still need a `# nix-sha256` comment or a
+`sha256map` entry: their lock entries give the commit and a pantry tree key,
+which is not a hash Nix can use.  (stack locks a `github:` entry as an
+archive of GitHub's tarball, but haskell.nix fetches it with git, so it too
+needs one.)  The lock is read as stack writes it; one reformatted by another
+tool (for instance with indented list items) may not be understood, and
+haskell.nix warns when it finds no hashes in a lock that has URLs.  Lock entries are looked up by URL, so ones
+for URLs the `stack.yaml` no longer names are ignored; a file that changed at
+the same URL fails the hash check, as it does for stack.
 
 ## Avoiding modifying cabal.project and stack.yaml
 

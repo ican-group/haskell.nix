@@ -73,6 +73,16 @@ that will impact users.
     `source-repository-package`s, which cabal builds from an sdist that
     leaves out an unlisted `configure`.
 
+  * Stack projects take hashes from their `stack.yaml.lock`.  An archive
+    `extra-dep` without a `sha256` (or `# nix-sha256`, or `sha256map`
+    entry) is fetched with the `sha256` the lock records for its URL, and
+    a resolver given as a URL with the snapshot's `sha256` from the lock
+    when `resolverSha256` is not set.  So under pure evaluation (flakes,
+    Hydra) these no longer need a hash spelled out.  Git `extra-deps`
+    still do: their lock entries hold a pantry tree key, not a hash Nix
+    can check.  Also, with a resolver fetched by URL, `project.stack-nix`
+    is no longer regenerated whenever any file of the project changes.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids
