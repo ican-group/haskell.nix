@@ -60,6 +60,19 @@ that will impact users.
     projects are unchanged.
     For #1772.
 
+  * A local `build-type: Configure` package (in the project, or a
+    `source-repository-package`) whose source has `configure.ac` but no
+    generated `configure` script now gets one: haskell.nix runs
+    `autoreconf -fi` before configuring it, where it used to fail with
+    "configure script not found".  This is the new
+    `packages.<name>.package.autoreconf` option, which defaults to
+    whether the source needs it (Hackage sdists ship `configure`, so other
+    packages are unchanged).  Set it yourself where that cannot be worked
+    out at evaluation time, such as a `source-repository-package` with a
+    `--sha256`.  With `builderVersion = 2` it does not cover
+    `source-repository-package`s, which cabal builds from an sdist that
+    leaves out an unlisted `configure`.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids
