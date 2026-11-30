@@ -83,6 +83,16 @@ that will impact users.
     can check.  Also, with a resolver fetched by URL, `project.stack-nix`
     is no longer regenerated whenever any file of the project changes.
 
+## November 30, 2026
+
+  * `stack-to-nix` has a `--prune-cache` flag.  The cache file
+    (`.stack-to-nix.cache` by default) only ever grows, keeping the
+    entries of git and archive dependencies long gone from the
+    `stack.yaml`.  With `--prune-cache` it is rewritten to hold only the
+    entries this `stack.yaml` used, so give any other `stack.yaml`
+    sharing the cache file its own `--cache FILE`.  This needs the next
+    nix-tools release: haskell.nix uses the pinned prebuilt one.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids

@@ -8,7 +8,9 @@ To install the command line tools refer to the [Installing nix-tools](https://ic
 stack-to-nix - a stack to nix converter
 
 Usage: stack-to-nix (-o|--output DIR) [--stack-yaml FILE]
-                    [--ignore-package-yaml] [--cache FILE]
+                    [--ignore-package-yaml] [--cache FILE] [--full]
+                    [--prune-cache]
+
   Generate a Nix expression for a Haskell package using Stack
 
 Available options:
@@ -16,14 +18,28 @@ Available options:
   --stack-yaml FILE        Override project stack.yaml (default: "stack.yaml")
   --ignore-package-yaml    disable hpack run and use only cabal disregarding
                            package.yaml existence
-  --cache FILE             Dependency cache
-                           file (default: ".stack-to-nix.cache")
+  --cache FILE             Dependency cache file
+                           (default: ".stack-to-nix.cache")
+  --full                   Output details needed to determine what files are
+                           used
+  --prune-cache            Remove the cache entries this stack.yaml did not use
+                           (including those of other stack.yaml files sharing
+                           the cache)
   -h,--help                Show this help text
 ```
 
 Use this for stack projects. If a `default.nix` does not exist in the
 output directory, it will create a basic one with a
 [`mkStackPkgSet`](../manually-generating-nix-expressions#Using-Stack) function.
+
+The cache file records the Nix files generated for each git and archive
+dependency, so that a later run need not fetch it again.  Without
+`--prune-cache` it is only ever appended to.  With it, the cache is
+rewritten to hold only the entries this `stack.yaml` used, so the entries
+of dependencies no longer in it go, along with any damaged rows.  If
+several `stack.yaml` files (or `plan-to-nix`) share one cache file, the
+others' entries go too: give each its own `--cache FILE`, or do not prune
+that file.
 
 > **Note:**
 >

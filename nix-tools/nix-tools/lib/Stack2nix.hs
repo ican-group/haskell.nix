@@ -12,13 +12,13 @@ import Data.String (fromString)
 
 import Control.Monad.Trans.Maybe
 import Control.Monad.IO.Class (liftIO)
-import Control.Monad (unless, forM, forM_)
+import Control.Monad (unless, when, forM, forM_)
 import Control.Monad.Extra (unlessM)
 
 import qualified Data.Map as M (fromListWith, toList)
 import System.FilePath ((<.>), (</>), takeDirectory, dropFileName)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
-import System.IO (IOMode(..), openFile, hClose)
+import System.IO (IOMode(..), openFile, hClose, hPutStrLn, stderr)
 import Data.Yaml (decodeFileEither)
 
 import Nix.Expr
@@ -36,7 +36,7 @@ import Cabal2Nix hiding (Git)
 import qualified Cabal2Nix as C2N
 import Cabal2Nix.Util
 
-import NixTools.Cache (appendCache, cacheHits)
+import NixTools.Cache (appendCache, cacheHits, pruneCache)
 import Stack2nix.CLI (Args(..))
 import Stack2nix.Project
 import Stack2nix.Stack (Stack(..), Dependency(..), Location(..), PackageFlags, GhcOptions, GhcOptionsValue(..), archiveCacheRev)
@@ -49,18 +49,34 @@ doStack2nix :: Args -> IO ()
 doStack2nix args = do
   let pkgsNix = argOutputDir args </> "pkgs.nix"
       defaultNix = argOutputDir args </> "default.nix"
-  pkgs <- stackexpr args
+  stack <- resolvedStack args
+  pkgs <- stack2nix args stack
   writeDoc pkgsNix (prettyNix pkgs)
   unlessM (doesFileExist defaultNix) $ do
     writeFile defaultNix defaultNixContents
+  -- Only once everything else has been written.
+  when (argPruneCache args) $ pruneStackCache args stack
 
 stackexpr :: Args -> IO NExpr
-stackexpr args =
+stackexpr args = stack2nix args =<< resolvedStack args
+
+resolvedStack :: Args -> IO Stack
+resolvedStack args =
   do evalue <- decodeFileEither (argStackYaml args)
      case evalue of
        Left e -> error (show e)
-       Right value -> stack2nix args
-                      =<< resolveSnapshot (argStackYaml args) value
+       Right value -> resolveSnapshot (argStackYaml args) value
+
+-- | @--prune-cache@: drop the cache rows the dependencies of this stack.yaml
+-- did not use.
+pruneStackCache :: Args -> Stack -> IO ()
+pruneStackCache args (Stack _ _ pkgs _ _) =
+  pruneCache (argCacheFile args) (concatMap cacheKeys pkgs) >>= \case
+    Nothing -> hPutStrLn stderr $ "stack-to-nix: could not prune "
+      <> argCacheFile args <> " (left as it was)"
+    Just 0 -> return ()
+    Just removed -> hPutStrLn stderr $ "stack-to-nix: removed " <> show removed
+      <> " unused or damaged entries from " <> argCacheFile args
 
 stack2nix :: Args -> Stack -> IO NExpr
 stack2nix args (Stack resolver compiler pkgs pkgFlags ghcOpts) =
@@ -148,6 +164,15 @@ writeDoc file doc =
      hPutDoc handle doc
      hClose handle
 
+
+-- | The cache keys (@(url, rev, subdir)@) a dependency's bindings are
+-- looked up and recorded under in 'packages2nix'.  Keep this in step with
+-- the 'cacheHits' and 'appendCache' calls there: @--prune-cache@ removes the
+-- rows of every other key.
+cacheKeys :: Dependency -> [(String, String, String)]
+cacheKeys (DVCS (Git url rev) _ subdirs) = [ (url, rev, subdir) | subdir <- subdirs ]
+cacheKeys (Archive url _ _ subdirs) = [ (url, archiveCacheRev, subdir) | subdir <- subdirs ]
+cacheKeys _ = []
 
 -- makeRelativeToCurrentDirectory
 packages2nix :: Args -> [Dependency] -> IO [(T.Text, Binding NExpr)]
