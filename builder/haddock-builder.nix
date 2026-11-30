@@ -52,11 +52,18 @@ let
   # installed" and emits no links to non-GHC libraries (#2580).
   #
   # For each direct dependency that has docs we rewrite those two fields to
-  # point at its `.doc` output.  Transitive dependencies are covered by merging
-  # in the fields from each direct dependency's own docs package DB (its
-  # haddock derivation's `configFiles` output, which was fixed up the same way
-  # when its docs were built).  Two things are deliberately avoided (both
-  # happen if the dependencies' `.haddock` derivations are propagated instead):
+  # point at its `.doc` output.  Transitive dependencies are covered by the
+  # entries each direct dependency linked when its own docs were built, which
+  # it lists in `nix-support/haddock-links` in its `.doc` output (see
+  # `linkDepDocs`).  Only the `.doc` outputs of the dependencies' haddock
+  # derivations are used: they are what a `shellFor { withHoogle = true; }`
+  # keeps alive.  Reading a dependency's other outputs (its docs package DB
+  # used to be read from `configFiles`) meant that, once the garbage collector
+  # had removed them, any change below it rebuilt every haddock derivation in
+  # the closure, docs and all ("rewriting hashes ...; cross fingers", #1063).
+  #
+  # Two things are deliberately avoided (both happen if the dependencies'
+  # `.haddock` derivations are propagated instead):
   #
   #  * Docs are always taken from the dependency's plain build, even when this
   #    component uses its `.profiled` (or `.dwarf`) variant.  The html is the
@@ -67,8 +74,8 @@ let
   #    so no extra haddock derivations are built.
   #
   # A consequence of the second point: a library reached only through a
-  # dependency without docs is not linked, because that dependency's docs
-  # package DB is never fixed up.  Linking it would mean building the haddock
+  # dependency without docs is not linked, because a dependency without docs
+  # has no `haddock-links` to read.  Linking it would mean building the haddock
   # derivations of every `doHaddock = false` package in the closure.
   depDocs = lib.optionals doHaddock' (lib.concatMap (plain:
     let
@@ -80,7 +87,7 @@ let
     in lib.optional (html != null && plain ? identifier.component-name) {
       inherit used html;
       cname = plain.identifier.component-name;
-      depsDb = "${plain.haddock.configFiles}/${packageCfgDir}";
+      links = "${plain.haddock.doc}/nix-support/haddock-links";
     })
     # Deduplicated the same way `make-config-files.nix` does.
     (haskellLib.uniqueWithName (map haskellLib.dependToLib component.depends)));
@@ -116,30 +123,25 @@ let
     }
   '';
 
-  # `docsDbFields DB` prints `<conf file> <haddock-interfaces> <haddock-html>`
-  # for each entry of package DB directory DB, joining continuation lines.  One
-  # awk per DB rather than two seds per entry, as most entries of a dependency's
-  # DB are already linked (or never will be) by the time it is read.
-  #
   # The direct dependencies are linked first and remembered in `$linkedDocs`;
-  # the transitive pass then only fills in entries not linked yet, and only
-  # from entries whose interface file exists.  The direct pass checks that too,
-  # since a library with no Haskell sources gets a `.doc` output but no
-  # interface (see the buildPhase).
+  # the transitive pass then only fills in entries not linked yet.  Only
+  # entries whose interface file exists are linked, since a library with no
+  # Haskell sources gets a `.doc` output but no interface (see the
+  # buildPhase).  Every entry linked is also written to `haddockLinksFile`
+  # (`<conf file> <haddock-interfaces> <haddock-html>`), which the
+  # installPhase copies to `$doc/nix-support/haddock-links` for the
+  # components that depend on this one.  It is a file rather than a shell
+  # variable so that a missing one fails the copy instead of passing on no
+  # links.
+  haddockLinksFile = "$NIX_BUILD_TOP/haddock-links";
   linkDepDocs = lib.optionalString (depDocs != []) (haddockFns + ''
-    docsDbFields() {
-      set -- "$1"/*.conf
-      [ -e "$1" ] || return 0
-      awk '
-        function emit() { if (n != "" && iface != "" && html != "") print n, iface, html }
-        FNR == 1 { emit(); n = FILENAME; sub(/.*\//, "", n); iface = ""; html = ""; fld = "" }
-        /^haddock-interfaces:/ { fld = "i"; v = $0; sub(/^[^:]*:[ \t]*/, "", v); iface = v; next }
-        /^haddock-html:/ { fld = "h"; v = $0; sub(/^[^:]*:[ \t]*/, "", v); html = v; next }
-        /^[ \t]/ { v = $0; gsub(/^[ \t]+|[ \t]+$/, "", v); if (fld == "i") iface = iface v; else if (fld == "h") html = html v; next }
-        { fld = "" }
-        END { emit() }' "$@"
-    }
     linkedDocs=$(mktemp -d)
+    : > "${haddockLinksFile}"
+    linkDoc() {
+      setHaddock "$1"
+      touch "$linkedDocs/$n"
+      echo "$n $haddockInterface $haddockHtml" >> "${haddockLinksFile}"
+    }
     for d in ${lib.concatMapStringsSep " " (d: "${d.used}:${d.html}:${d.cname}") depDocs}; do
       IFS=: read -r used html cname <<< "$d"
       findHaddock "$html" "$cname"
@@ -148,19 +150,17 @@ let
         n=$(basename "$i")
         f="$configFiles/${packageCfgDir}/$n"
         if [ -f "$f" ]; then
-          setHaddock "$f"
-          touch "$linkedDocs/$n"
+          linkDoc "$f"
         fi
       done
     done
-    for db in ${lib.concatMapStringsSep " " (d: d.depsDb) depDocs}; do
+    for links in ${lib.concatMapStringsSep " " (d: d.links) depDocs}; do
       while read -r n haddockInterface haddockHtml; do
         f="$configFiles/${packageCfgDir}/$n"
-        if [ -f "$f" ] && [ ! -e "$linkedDocs/$n" ] && [ -f "$haddockInterface" ]; then
-          setHaddock "$f"
-          touch "$linkedDocs/$n"
+        if [ -f "$f" ] && [ ! -e "$linkedDocs/$n" ]; then
+          linkDoc "$f"
         fi
-      done < <(docsDbFields "$db")
+      done < "$links"
     done
   '');
 
@@ -292,6 +292,18 @@ let
            mkdir -p $doc/nix-support
            echo "doc haddock $docdir/html" >> $doc/nix-support/hydra-build-products
         fi
+      ''
+      # The dependencies' docs this component's package DB was linked to (see
+      # `linkDepDocs`), for the components that depend on this one.
+      + lib.optionalString doHaddock' (''
+        mkdir -p $doc/nix-support
+      '' + (if depDocs != []
+        then ''
+          cp "${haddockLinksFile}" $doc/nix-support/haddock-links
+        ''
+        else ''
+          touch $doc/nix-support/haddock-links
+        '')) + ''
 
         ${ghc.targetPrefix}ghc-pkg -v0 init $out/package.conf.d
       ''

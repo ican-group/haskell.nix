@@ -1,6 +1,20 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 1, 2026
+
+  * A component's haddock derivation now uses only the `doc` output of
+    its dependencies' haddock derivations.  It used to read their docs
+    package DBs from their `configFiles` output too, which a
+    `shellFor { withHoogle = true; }` does not keep alive: once the
+    garbage collector had removed those, any change below a package
+    rebuilt the haddock derivation of every package in the closure, docs
+    included (Nix warned "rewriting hashes in '…-haddock'; cross
+    fingers", #1063).  The links to transitive dependencies' docs are now
+    listed in each haddock derivation's `doc` output
+    (`nix-support/haddock-links`).  Every haddock derivation is rebuilt
+    once.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids

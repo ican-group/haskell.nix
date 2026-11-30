@@ -17,6 +17,17 @@ let
 
   packages = project.hsPkgs;
 
+  # The haddock derivation of a component may use only the `doc` outputs of
+  # its dependencies' haddock derivations (#1063): those are all a
+  # `shellFor { withHoogle = true; }` keeps alive, and needing any other
+  # output after the garbage collector removed it rebuilds the dependency's
+  # haddock derivation.  Only the v1 builder has haddock derivations.
+  isV1 = project.pkg-set.config.builderVersion == 1;
+  slibHaddock = packages.sublib-docs.components.sublibs.slib.haddock;
+  haddockDepsNotDoc = lib.mapAttrs (_: v: v.outputs or [ "<all outputs>" ])
+    (lib.filterAttrs (k: v: lib.hasSuffix "-haddock.drv" k && (v.outputs or null) != [ "doc" ])
+      (builtins.getContext (builtins.toJSON slibHaddock.drvAttrs)));
+
 in lib.recurseIntoAttrs {
   # Haddock is not included with cross compilers currently -- nor with a
   # stable-haskell `-target` compiler, which ghc914-sh uses for any target
@@ -100,6 +111,26 @@ in lib.recurseIntoAttrs {
       greeting=''${greeting%#t:Greeting}
       if [ ! -f "$greeting" ]; then
         echo "$libHtml links to the sublib's docs at '$greeting', which does not exist" >& 2
+        exit 1
+      fi
+      echo yes >& 2
+    '' + optionalString isV1 ''
+
+      printf "check the sublib's haddock uses only its dependencies' doc outputs..." >& 2
+    '' + optionalString (isV1 && haddockDepsNotDoc != {}) ''
+      echo ${escapeShellArg (builtins.toJSON haddockDepsNotDoc)} >& 2
+      exit 1
+    '' + optionalString isV1 ''
+      echo yes >& 2
+
+      # aeson's dependencies are linked through the entries aeson's haddock
+      # derivation lists in its `doc` output.
+      printf "check the sublib's haddock links scientific, a dependency of aeson..." >& 2
+      links=${packages.sublib-docs.components.sublibs.slib.doc}/nix-support/haddock-links
+      iface=$(sed -n 's/^scientific-[^ ]* \([^ ]*\) .*/\1/p' "$links" | head -1)
+      if [ -z "$iface" ] || [ ! -f "$iface" ]; then
+        echo "no scientific docs in $links:" >& 2
+        cat "$links" >& 2
         exit 1
       fi
       echo yes >& 2
