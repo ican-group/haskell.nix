@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e43f7c8b.js";
+            window.path_to_searchindex_js = "searchindex-6fc7afd8.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -381,6 +381,13 @@ package, component and package-set options), saying when
 between haskell.nix’s own modules (the plan data, settings copied from
 the project, the Hackage index) are marked internal and left off the
 page.</p>
+</li>
+<li>
+<p><code>builderVersion = 2</code> shells now make cabal’s cache directory for the
+local <code>haskell-nix-hsc2hs</code> package repository that their
+<code>cabal.project.local</code> names.  cabal does not make it itself, so in a
+home that had not used it before, <code>cabal update</code> and <code>cabal build</code>
+failed with <code>.../packages/haskell-nix-hsc2hs/hackage-security-lock: openFile: does not exist</code>.</p>
 </li>
 </ul>
 <h2 id="november-20-2026"><a class="header" href="#november-20-2026">November 20, 2026</a></h2>
