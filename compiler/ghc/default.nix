@@ -277,6 +277,17 @@ let
 
   targetNumactl = targetPackages.numactl or numactl;
 
+  targetLlvm =
+    if targetPlatform.isAndroid && targetPlatform.isAarch32 && builtins.compareVersions ghc-version "9.12.3" >= 0
+      then llvmPackages.llvm.overrideAttrs (old: {
+        patches = (old.patches or []) ++ [ ../../overlays/patches/llvm-19-arm-asmprinter-null-subtarget.patch ];
+        # Skipped as for ghc914-sh's patched LLVM (`llvmForTarget` in
+        # overlays/stable-haskell.nix, which says why): this instance is only
+        # the target's llc/opt pair.
+        doCheck = false;
+      })
+      else llvmPackages.llvm;
+
   # TODO(@Ericson2314) Make unconditional
   targetPrefix = lib.optionalString
     (targetPlatform != hostPlatform) (
@@ -393,7 +404,7 @@ let
     if targetPlatform.isGhcjs
       then [ buildPackages.emscripten ]
     else if hostPlatform == buildPlatform
-      then [ targetPackages.stdenv.cc ] ++ lib.optionals useLLVM ([llvmPackages.llvm] ++ lib.optional (!targetPlatform.useAndroidPrebuilt) llvmPackages.clang)
+      then [ targetPackages.stdenv.cc ] ++ lib.optionals useLLVM ([targetLlvm] ++ lib.optional (!targetPlatform.useAndroidPrebuilt) llvmPackages.clang)
     else assert targetPlatform == hostPlatform; # build != host == target
       [ stdenv.cc ] ++ lib.optional useLLVM buildLlvmPackages.llvm;
 
@@ -781,8 +792,8 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         echo -n "${buildMK}" > mk/build.mk
         sed -i -e 's|-isysroot /Developer/SDKs/MacOSX10.5.sdk||' configure
     '' + lib.optionalString useLLVM ''
-        export LLC="${llvmPackages.llvm}/bin/llc"
-        export OPT="${llvmPackages.llvm}/bin/opt"
+        export LLC="${targetLlvm}/bin/llc"
+        export OPT="${targetLlvm}/bin/opt"
     '' + lib.optionalString (!stdenv.hostPlatform.isDarwin) ''
         export NIX_LDFLAGS+=" -rpath $out/lib/${targetPrefix}ghc-${ghc-version}"
     '' + lib.optionalString stdenv.hostPlatform.isDarwin ''

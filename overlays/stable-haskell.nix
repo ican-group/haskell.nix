@@ -2455,13 +2455,6 @@ ENDSCRIPT
   # of IR reproduce it and LLVM 17..21 are all affected, so there is no
   # version to move to.
   #
-  # `overlays/patches/ghc-armv7a-android-llvm-fix.patch` is the other way out
-  # and is already applied to the bootstrap GHCs (overlays/bootstrap.nix): it
-  # makes `llvm.global_ctors` non-builtin so `aliasify` renames it and LLVM
-  # never sees the special global.  That dodges the crash by not emitting the
-  # initializers at all, which silently drops cost-centre / IPE / ticky / HPC
-  # registration.  Patching llc keeps them working.
-  #
   # Overriding here rather than in the package set keeps the rebuild to this
   # one derivation -- nothing else uses this instance, it is only ever the
   # llc/opt pair named in a cross target's settings.
