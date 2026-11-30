@@ -65,11 +65,6 @@ let
 
   exe = project.hsPkgs.uses-gen.components.exes.uses-gen;
 
-  # A stable-haskell `-target` cross compiler (boot libraries built from
-  # source in a two-stage plan).
-  twoStageCross =
-    buildPackages.haskell-nix.compiler.${compiler-nix-name}.emptyGlobalPackageDb or false;
-
 in lib.recurseIntoAttrs {
   ifdInputs = {
     inherit (project) plan-nix;
@@ -86,19 +81,11 @@ in lib.recurseIntoAttrs {
   inherit exe;
 
   # Every ghc-lib-gen unit in the plan (on `-target` cross, the build-stage
-  # one) must not have a bare id (`<pkg>-<ver>-<exe>`, no hash), and natively
-  # its id must be hashed.  A `-target` cross plan still names the build-stage
-  # tool `-inplace`, so that is allowed there for now.  The plan comes from
-  # the released planner (nix-tools-sh-0.2.8, nix-tools-static-sh.nix), whose
-  # cabal (stable-haskell 7156caf47) takes every unit with a project
-  # package's package id as a root of the project source closure, pre-existing
-  # ones included: the build compiler's `ghc-9.14` shares its package id with
-  # the injected local `ghc`, so everything above it, this tool included, is
-  # in the closure and built inplace.  stable-haskell/cabal a7aa7efc9
-  # (stable-haskell/cabal#535, which `nix-tools-sh/cabal.project` and
-  # `v2-cabal-install` already pin) keeps only configured roots, so the
-  # slices already give the tool a hashed id.  Drop the allowance once a
-  # nix-tools-sh release built from that pin is in nix-tools-static-sh.nix.
+  # one) must have a hashed id: not a bare one (`<pkg>-<ver>-<exe>`) and not
+  # `-inplace`.  `-target` cross needs a planner whose cabal includes
+  # stable-haskell/cabal#535 (nix-tools-sh-0.2.9 or later): an older one put
+  # everything above the build compiler's `ghc-9.14` in the project source
+  # closure and so named the build-stage tool `-inplace`.
   tool-id = buildPackages.runCommand "build-tool-ghc-lib-tool-id"
     { nativeBuildInputs = [ buildPackages.jq ]; } ''
     ids=$(jq -r '."install-plan"[]
@@ -110,13 +97,10 @@ in lib.recurseIntoAttrs {
     fi
     for id in $ids; do
       echo "ghc-lib-gen unit: $id"
-      if echo "$id" | grep -Eq -- '-[0-9a-f]{64}$'; then
-        continue
-      elif ${lib.boolToString twoStageCross} && echo "$id" | grep -q -- '-inplace-'; then
-        continue
+      if ! echo "$id" | grep -Eq -- '-[0-9a-f]{64}$'; then
+        echo "ghc-lib-gen's unit id $id is not hashed" >&2
+        exit 1
       fi
-      echo "ghc-lib-gen's unit id $id is not hashed" >&2
-      exit 1
     done
     touch $out
   '';
