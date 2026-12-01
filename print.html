@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-6fc7afd8.js";
+            window.path_to_searchindex_js = "searchindex-7ba80f07.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -7989,9 +7989,18 @@ an x86_64 and an aarch64 system, for example:</p>
   --arg compiler-nix-names '["ghc967" "ghc967llvm" "ghc984" "ghc984llvm" "ghc9103" "ghc9103llvm"]' \
   --arg systems '["x86_64-linux" "aarch64-linux"]'
 </code></pre>
+<p>To check every compiler that still uses materialized files and that CI builds
+(the latest release of each series older than GHC 9.11, and its <code>llvm</code>
+variant), pass <code>all</code>, on its own or in <code>compiler-nix-names</code>:</p>
+<pre><code class="language-shell">nix-build scripts/check-compiler-materialization --argstr compiler-nix-name all --keep-going
+</code></pre>
 <p>The ghcjs and cross entries in <code>scripts/check-compiler-materialization</code> are
 gated on hard-coded lists of compilers, so extend those if the <code>-ghcjs</code>
 directory of the compiler you changed is not covered.</p>
+<p>The plans are built at evaluation time, so a compiler whose plan cannot be
+built at all (rather than one whose materialized files are out of date) stops
+the whole <code>nix-build</code>, <code>--keep-going</code> or not.  Check that compiler on its own
+to see the error.</p>
 <p>The script turns on <code>checkMaterialization</code> for everything it evaluates, so it
 also checks the bootstrap tool plans above.  Updating those can change the
 derivation of every GHC, so do that in a separate change.</p>
@@ -7999,7 +8008,13 @@ derivation of every GHC, so do that in a separate change.</p>
 <pre><code>Materialized nix used for ghc967-boot-packages-nix.nix incorrect. To fix run: /nix/store/...-updateMaterialized
 </code></pre>
 <p>Run the <code>updateMaterialized</code> script and repeat the <code>nix-build</code> until it no longer fails.
-If the failure is not a problem with materialization and no <code>updateMaterialized</code> script
+<code>scripts/check-compiler-materialization/update.sh</code> does that for you: it takes
+the same arguments as the <code>nix-build</code>, runs every <code>updateMaterialized</code> script
+a check asks for, and checks again, until nothing is left to update (it stops
+if a failure names no script, or if updating does not help):</p>
+<pre><code class="language-shell">scripts/check-compiler-materialization/update.sh --argstr compiler-nix-name all
+</code></pre>
+<p>If the failure is not a problem with materialization and no <code>updateMaterialized</code> script
 is provided then you may need to fix the failure another way or (if it only relates to
 one of the cross compilers) modify <code>scripts/check-compiler-materialization/default.nix</code>
 so that it skips that compiler.</p>
