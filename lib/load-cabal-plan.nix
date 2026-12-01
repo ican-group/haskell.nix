@@ -501,7 +501,23 @@ in {
                     includeSiblings = true;
                   };
               } // pkgs.lib.optionalAttrs (p.pkg-src.type or "" == "repo-tar") {
-                src = pkgs.lib.mkDefault (pkgs.fetchurl {
+                src = if p.pkg-src.repo.type or "" == "local-repo-no-index"
+                  then
+                    # A `file+noindex` repository: a directory of tarballs,
+                    # which the plan names (see `parseNoIndexRepositoryBlock`
+                    # in lib/cabal-project-parser.nix).  Fetched by the plan's
+                    # hash, so the source does not depend on the rest of the
+                    # directory (without a hash, it is the file in it).
+                    let
+                      repoName = haskellLib.noIndexRepoName p.pkg-src.repo.path;
+                      dir = callProjectResults.noIndexRepos.${repoName} or (throw
+                        "No `file+noindex` repository `${repoName}` for ${p.pkg-name} (from ${p.pkg-src.repo.path} in plan.json)");
+                      tarball = "${dir}/${p.pkg-name}-${p.pkg-version}.tar.gz";
+                    in pkgs.lib.mkDefault (
+                      if p ? pkg-src-sha256
+                        then pkgs.fetchurl { url = "file://${tarball}"; sha256 = p.pkg-src-sha256; }
+                        else tarball)
+                  else pkgs.lib.mkDefault (pkgs.fetchurl {
                    # repo.uri might look like file:/nix/store/xxx; using addContext, we let nix know about the dependency on
                    # /nix/store/xxx.  Otherwise we can run into the situation where nix won't be able to access the dependencies needed to build. (e.g. the /nix/store/xxx path).
                   url = addContext p.pkg-src.repo.uri + "${pkgs.lib.optionalString (!pkgs.lib.hasSuffix "/" p.pkg-src.repo.uri) "/"}package/${p.pkg-name}-${p.pkg-version}.tar.gz";

@@ -836,6 +836,83 @@ lib.runTests {
       ];
     };
 
+  # A `file+noindex` repository (#2296) adds nothing to the Hackage package
+  # set or to `CABAL_DIR`.  Planning points its `url:` at a copy in the store;
+  # the v2 shell points it at the directory, with `#shared-cache`.
+  testParseNoIndexRepositoryBlock =
+    let
+      dir = evalPackages.emptyDirectory;
+      block = haskellLib.parseRepositoryBlock evalPackages "cabal.project" {}
+        { "file+noindex:///home/me/local-packages" = dir; }
+        evalPackages.haskell-nix.nix-tools-unchecked ''
+          local
+            url: file+noindex:///home/me/local-packages#shared-cache
+          -- end of block
+      '';
+    in {
+      expr = {
+        inherit (block) name hackage repo fixedBlock shellBlock;
+        inherit (block.noIndexRepo) placeholder;
+        # The `inputMap` entry, found without the URL's fragment.
+        dir = block.noIndexRepo.dir == dir;
+      };
+      expected = {
+        name = "local"; hackage = {}; repo = {};
+        fixedBlock = "local\n  url: file+noindex:${block.noIndexRepo.copy}\n-- end of block\n";
+        shellBlock = "local\n  url: file+noindex:${dir}#shared-cache\n-- end of block\n";
+        placeholder = "haskell-nix-noindex-repo:local";
+        dir = true;
+      };
+    };
+
+  # Without an `inputMap` entry the directory cannot be read when planning,
+  # even if the URL names a store path.
+  testNoIndexRepositoryNeedsInputMap = {
+    expr = map (url: (builtins.tryEval (haskellLib.parseRepositoryBlock evalPackages "cabal.project" {} {}
+      evalPackages.haskell-nix.nix-tools-unchecked ''
+        local
+          url: ${url}
+        -- end of block
+    '').fixedBlock).success) [
+      "file+noindex:///home/me/local-packages"
+      "file+noindex://${evalPackages.emptyDirectory}"
+    ];
+    expected = [ false false ];
+  };
+
+  # Only the repository's own `url:` line is rewritten, not other text that
+  # contains or extends the URL; and a project without such a repository is
+  # unchanged.
+  testNoIndexRepositoryRewrite =
+    let
+      dir = evalPackages.emptyDirectory;
+      parse = text: haskellLib.parseRepositories evalPackages "cabal.project" {}
+        { "file+noindex:///a/pkgs" = dir; }
+        evalPackages.haskell-nix.nix-tools-unchecked text;
+      withRepo = parse ''
+        packages: .
+        -- url: file+noindex:///a/pkgs-old
+
+        repository local
+          url: file+noindex:///a/pkgs
+
+        -- also file+noindex:///a/pkgs
+        package foo
+          ghc-options: -O0
+      '';
+      noRepo = "packages: .\n";
+    in {
+      expr = {
+        before = lib.hasInfix "-- url: file+noindex:///a/pkgs-old\n" withRepo.fixedProjectFile;
+        after = lib.hasInfix "\n-- also file+noindex:///a/pkgs\n" withRepo.fixedProjectFile;
+        planning = lib.hasInfix "\nrepository local\n  url: file+noindex:${builtins.storeDir}/" withRepo.fixedProjectFile;
+        shell = lib.hasInfix (builtins.unsafeDiscardStringContext
+          "\nrepository local\n  url: file+noindex:${dir}#shared-cache\n") withRepo.shellProjectFile;
+        unchanged = with parse noRepo; [ fixedProjectFile shellProjectFile ] == [ noRepo noRepo ];
+      };
+      expected = { before = true; after = true; planning = true; shell = true; unchanged = true; };
+    };
+
   testParseRepositoryBlock =
     let
       # The Cabal2Nix output in hackage-to-nix is imported into a lambda

@@ -258,6 +258,7 @@ let
     cabal-simple = callTest ./cabal-simple { inherit util; };
     optparse-completions = callTest ./optparse-completions {};
     cabal-files-filter = callTest ./cabal-files-filter {};
+    cabal-file-noindex = callTest ./cabal-file-noindex {};
     sdist = callTest ./sdist {};
     cabal-project-imports = callTest ./cabal-project-imports {};
     build-jobs = callTest ./build-jobs {};
