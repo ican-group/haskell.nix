@@ -1,15 +1,12 @@
 # Supported GHC Versions
 
-The following GHC versions are defined in `haskell.nix` (there is a derivation
-for each, though not all are cached or tested by CI):
+`haskell.nix` builds GHC releases from 9.6 on (for instance `ghc9122` as well
+as `ghc9124`).  For a released series, a short `compiler-nix-name` such as
+`ghc912` means its newest release.  Asking for one of haskell.nix's own GHCs
+older than 9.6 is an evaluation error.
 
-- 9.6.6 (TH is broken in mingwW64, but ucrt64 works)
-- 9.8.4
-- 9.10.1
-- 9.12.1
-
-8.10.7 may still work with older nixpkgs versions, but is broken for
-nixpkgs-unstable.
+On Windows, Template Haskell is only tested for `ucrt64`, not for `mingwW64`
+(msvcrt).
 
 The following table shows the Nixpkgs/GHC versions which are built/cached, and
 which of those are further tested.  If you use a combination of Nixpkgs version
@@ -26,6 +23,20 @@ really should use an instance of Nixpkgs provided by `haskell.nix` itself.
 | unstable         | `nixpkgs-unstable` | 9.8.4       | `ghc98` or `ghc984`   | Yes           |
 | unstable         | `nixpkgs-unstable` | 9.10.3      | `ghc910` or `ghc9103` | Yes           |
 | unstable         | `nixpkgs-unstable` | 9.12.4      | `ghc912` or `ghc9124` | Yes           |
+| unstable         | `nixpkgs-unstable` | 9.14.1      | `ghc914` or `ghc9141` | Yes           |
+| unstable         | `nixpkgs-unstable` | 9.14.1 (LLVM backend) | `ghc914llvm` or `ghc9141llvm` | Yes |
+| unstable         | `nixpkgs-unstable` | 9.14 ([stable-haskell](https://github.com/stable-haskell/ghc)) | `ghc914-sh` | Yes |
+| 26.05            | `nixpkgs-2605`     | 9.6.7       | `ghc96` or `ghc967`   | No            |
+| 26.05            | `nixpkgs-2605`     | 9.8.4       | `ghc98` or `ghc984`   | No            |
+| 26.05            | `nixpkgs-2605`     | 9.10.3      | `ghc910` or `ghc9103` | No            |
+| 26.05            | `nixpkgs-2605`     | 9.12.4      | `ghc912` or `ghc9124` | No            |
+| 26.05            | `nixpkgs-2605`     | 9.14.1      | `ghc914` or `ghc9141` | No            |
+
+The 26.05 pin is cached for native builds only (cross compilers are built
+with nixpkgs-unstable), and its jobs do not run the tests.  It is the only pin
+built for x86_64-darwin (nixpkgs-unstable no longer supports it), so nothing
+is tested on x86_64-darwin.  There, use `haskellNix.sources.nixpkgs-2605`
+where the tutorials use `haskellNix.sources.nixpkgs-unstable`.
 
 See [ci.nix](https://github.com/ican-group/haskell.nix/blob/master/ci.nix)
 for the source of truth about what is built and tested (in the off chance this
@@ -39,8 +50,9 @@ for how to pin Nixpkgs](../dev/nixpkgs-pin.md).
 
 See
 [overlays/bootstrap.nix](https://github.com/ican-group/haskell.nix/blob/master/overlays/bootstrap.nix)
-for a full list of all the valid `compiler-nix-name`s beyond what's
-cached/tested in CI.  You're free to use these, but be ready for longer build
+for a full list of the `compiler-nix-name`s beyond what's cached/tested in CI
+(the names for GHCs older than 9.6 are still there, but they only throw an
+error).  You're free to use these, but be ready for longer build
 times.
 
 Lastly, see [instructions on adding new GHC versions](../dev/adding-new-ghc.md)

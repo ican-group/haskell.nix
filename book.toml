@@ -2,3 +2,11 @@
 language = "en"
 src = "docs"
 title = "Haskell.nix"
+
+# The book is published at https://ican-group.github.io/haskell.nix/.
+# mdbook writes the 404 page with `<base href="<site-url>">`; left at its
+# default of `/`, the page's stylesheets, scripts and navigation links all
+# point at the domain root and 404 themselves.  (`mdbook serve` overrides
+# this with `/`, so local previews still work.)
+[output.html]
+site-url = "/haskell.nix/"
