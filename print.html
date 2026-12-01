@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-cc80f106.js";
+            window.path_to_searchindex_js = "searchindex-359ef2ba.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -1201,11 +1201,36 @@ URL as the key and the <code>nix-sha256</code> as the value):</p>
 - url: https://github.com/zoominsoftware/HaskellNet-SSL/archive/5b4f4ab49a6321b57f6dbeba64a7f4bb8ffa5cbc.tar.gz
   # nix-sha256: &lt;nix-prefetch-url --unpack &lt;url&gt;&gt;
 </code></pre>
-<p>Without either, haskell.nix fetches the archive with <code>builtins.fetchTarball</code>,
-which only works outside pure evaluation (flakes and restricted mode need a
-hash).  An <code>archive:</code> path that is not a URL is a local archive file, relative
-to the <code>stack.yaml</code> file.  As with stack, <code>subdirs</code> are relative to the
-archive’s top-level directory when it has just one.</p>
+<p>When the stack.yaml gives neither, haskell.nix looks the archive’s URL up in
+the <code>stack.yaml.lock</code> file next to it (see below).  Without any hash it
+fetches the archive with <code>builtins.fetchTarball</code>, which only works outside
+pure evaluation (flakes and restricted mode need a hash).  An <code>archive:</code> path
+that is not a URL is a local archive file, relative to the <code>stack.yaml</code> file.
+As with stack, <code>subdirs</code> are relative to the archive’s top-level directory
+when it has just one.</p>
+<h3 id="stackyamllock"><a class="header" href="#stackyamllock">stack.yaml.lock</a></h3>
+<p>stack records the hashes of what it fetched in a <code>stack.yaml.lock</code> file (for
+a <code>stackYaml</code> other than <code>stack.yaml</code>, the same name with <code>.lock</code> added).
+When that file is in the project source (a lock your source filter leaves
+out, such as an untracked one with <code>cleanGit</code>, is not read), haskell.nix uses
+the <code>sha256</code> it records for:</p>
+<ul>
+<li>archive <code>extra-deps</code> that have no hash in the <code>stack.yaml</code> (or
+<code>sha256map</code>), and</li>
+<li>a resolver given as a URL (a custom snapshot), when <code>resolverSha256</code> is
+not set.</li>
+</ul>
+<p>A hash given any of those other ways takes precedence over the lock.</p>
+<p>These are pantry’s hashes of the downloaded files, which Nix checks as it
+fetches them.  Git <code>extra-deps</code> still need a <code># nix-sha256</code> comment or a
+<code>sha256map</code> entry: their lock entries give the commit and a pantry tree key,
+which is not a hash Nix can use.  (stack locks a <code>github:</code> entry as an
+archive of GitHub’s tarball, but haskell.nix fetches it with git, so it too
+needs one.)  The lock is read as stack writes it; one reformatted by another
+tool (for instance with indented list items) may not be understood, and
+haskell.nix warns when it finds no hashes in a lock that has URLs.  Lock entries are looked up by URL, so ones
+for URLs the <code>stack.yaml</code> no longer names are ignored; a file that changed at
+the same URL fails the hash check, as it does for stack.</p>
 <h2 id="avoiding-modifying-cabalproject-and-stackyaml"><a class="header" href="#avoiding-modifying-cabalproject-and-stackyaml">Avoiding modifying cabal.project and stack.yaml</a></h2>
 <p>In some cases we cannot modify the <code>cabal.project</code> or <code>stack.yaml</code> file to add
 sha256 comments. As an alternative we can pass in a <code>sha256map</code>. For instance,
@@ -4269,7 +4294,8 @@ options of its packages and components (see
 <p><strong>Default</strong>: <code>[ ]</code></p>
 <h3 id="stack-resolversha256"><a class="header" href="#stack-resolversha256"><code>resolverSha256</code></a></h3>
 <p>The hash of the <code>resolver</code> snapshot, when it is a url (a custom
-snapshot <code>.yaml</code>).</p>
+snapshot <code>.yaml</code>).  When it is not set, the hash the project’s
+<code>stack.yaml.lock</code> records for that url (if any) is used.</p>
 <p><strong>Type</strong>: null or string</p>
 <p><strong>Default</strong>: <code>null</code></p>
 <h3 id="stack-sha256map"><a class="header" href="#stack-sha256map"><code>sha256map</code></a></h3>
@@ -8345,6 +8371,17 @@ out at evaluation time, such as a <code>source-repository-package</code> with a
 <code>--sha256</code>.  With <code>builderVersion = 2</code> it does not cover
 <code>source-repository-package</code>s, which cabal builds from an sdist that
 leaves out an unlisted <code>configure</code>.</p>
+</li>
+<li>
+<p>Stack projects take hashes from their <code>stack.yaml.lock</code>.  An archive
+<code>extra-dep</code> without a <code>sha256</code> (or <code># nix-sha256</code>, or <code>sha256map</code>
+entry) is fetched with the <code>sha256</code> the lock records for its URL, and
+a resolver given as a URL with the snapshot’s <code>sha256</code> from the lock
+when <code>resolverSha256</code> is not set.  So under pure evaluation (flakes,
+Hydra) these no longer need a hash spelled out.  Git <code>extra-deps</code>
+still do: their lock entries hold a pantry tree key, not a hash Nix
+can check.  Also, with a resolver fetched by URL, <code>project.stack-nix</code>
+is no longer regenerated whenever any file of the project changes.</p>
 </li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>

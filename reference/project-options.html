@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cc80f106.js";
+            window.path_to_searchindex_js = "../searchindex-359ef2ba.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -650,7 +650,8 @@ options of its packages and components (see
 <p><strong>Default</strong>: <code>[ ]</code></p>
 <h3 id="stack-resolversha256"><a class="header" href="#stack-resolversha256"><code>resolverSha256</code></a></h3>
 <p>The hash of the <code>resolver</code> snapshot, when it is a url (a custom
-snapshot <code>.yaml</code>).</p>
+snapshot <code>.yaml</code>).  When it is not set, the hash the project’s
+<code>stack.yaml.lock</code> records for that url (if any) is used.</p>
 <p><strong>Type</strong>: null or string</p>
 <p><strong>Default</strong>: <code>null</code></p>
 <h3 id="stack-sha256map"><a class="header" href="#stack-sha256map"><code>sha256map</code></a></h3>
