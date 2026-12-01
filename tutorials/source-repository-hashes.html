@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-627b1a75.js";
+            window.path_to_searchindex_js = "../searchindex-0fb8cd8f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -212,6 +212,23 @@ you can include the hash needed in a comment.</p>
     - test/cabal-simple
   # nix-sha256: 003lm3pm024vhbfmii7xcdd9v2rczpflxf7gdl2pyxia7p014i8z
 </code></pre>
+<h3 id="archives"><a class="header" href="#archives">Archives</a></h3>
+<p>Archive <code>extra-deps</code> (an <code>archive:</code> or <code>url:</code> entry, or a bare <code>http(s)</code>
+URL) need a hash too.  Either pantry’s <code>sha256</code> of the archive file, which
+stack itself checks, or a <code># nix-sha256</code> comment with the hash of the
+unpacked archive will do (for a bare URL, use <code>sha256map</code>, below, with the
+URL as the key and the <code>nix-sha256</code> as the value):</p>
+<pre><code>extra-deps:
+- archive: https://hackage.haskell.org/package/acme-missiles-0.3/acme-missiles-0.3.tar.gz
+  sha256: e563d8b524017a06b32768c4db8eff1f822f3fb22a90320b7e414402647b735b
+- url: https://github.com/zoominsoftware/HaskellNet-SSL/archive/5b4f4ab49a6321b57f6dbeba64a7f4bb8ffa5cbc.tar.gz
+  # nix-sha256: &lt;nix-prefetch-url --unpack &lt;url&gt;&gt;
+</code></pre>
+<p>Without either, haskell.nix fetches the archive with <code>builtins.fetchTarball</code>,
+which only works outside pure evaluation (flakes and restricted mode need a
+hash).  An <code>archive:</code> path that is not a URL is a local archive file, relative
+to the <code>stack.yaml</code> file.  As with stack, <code>subdirs</code> are relative to the
+archive’s top-level directory when it has just one.</p>
 <h2 id="avoiding-modifying-cabalproject-and-stackyaml"><a class="header" href="#avoiding-modifying-cabalproject-and-stackyaml">Avoiding modifying cabal.project and stack.yaml</a></h2>
 <p>In some cases we cannot modify the <code>cabal.project</code> or <code>stack.yaml</code> file to add
 sha256 comments. As an alternative we can pass in a <code>sha256map</code>. For instance,
