@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-359ef2ba.js";
+            window.path_to_searchindex_js = "searchindex-e158238c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -264,6 +264,16 @@ still do: their lock entries hold a pantry tree key, not a hash Nix
 can check.  Also, with a resolver fetched by URL, <code>project.stack-nix</code>
 is no longer regenerated whenever any file of the project changes.</p>
 </li>
+</ul>
+<h2 id="november-30-2026"><a class="header" href="#november-30-2026">November 30, 2026</a></h2>
+<ul>
+<li><code>stack-to-nix</code> has a <code>--prune-cache</code> flag.  The cache file
+(<code>.stack-to-nix.cache</code> by default) only ever grows, keeping the
+entries of git and archive dependencies long gone from the
+<code>stack.yaml</code>.  With <code>--prune-cache</code> it is rewritten to hold only the
+entries this <code>stack.yaml</code> used, so give any other <code>stack.yaml</code>
+sharing the cache file its own <code>--cache FILE</code>.  This needs the next
+nix-tools release: haskell.nix uses the pinned prebuilt one.</li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
 <ul>

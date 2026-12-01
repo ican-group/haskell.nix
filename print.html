@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-359ef2ba.js";
+            window.path_to_searchindex_js = "searchindex-e158238c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -3193,7 +3193,9 @@ variant, are not there.</li>
 <pre><code>stack-to-nix - a stack to nix converter
 
 Usage: stack-to-nix (-o|--output DIR) [--stack-yaml FILE]
-                    [--ignore-package-yaml] [--cache FILE]
+                    [--ignore-package-yaml] [--cache FILE] [--full]
+                    [--prune-cache]
+
   Generate a Nix expression for a Haskell package using Stack
 
 Available options:
@@ -3201,13 +3203,26 @@ Available options:
   --stack-yaml FILE        Override project stack.yaml (default: "stack.yaml")
   --ignore-package-yaml    disable hpack run and use only cabal disregarding
                            package.yaml existence
-  --cache FILE             Dependency cache
-                           file (default: ".stack-to-nix.cache")
+  --cache FILE             Dependency cache file
+                           (default: ".stack-to-nix.cache")
+  --full                   Output details needed to determine what files are
+                           used
+  --prune-cache            Remove the cache entries this stack.yaml did not use
+                           (including those of other stack.yaml files sharing
+                           the cache)
   -h,--help                Show this help text
 </code></pre>
 <p>Use this for stack projects. If a <code>default.nix</code> does not exist in the
 output directory, it will create a basic one with a
 <a href="manually-generating-nix-expressions#Using-Stack"><code>mkStackPkgSet</code></a> function.</p>
+<p>The cache file records the Nix files generated for each git and archive
+dependency, so that a later run need not fetch it again.  Without
+<code>--prune-cache</code> it is only ever appended to.  With it, the cache is
+rewritten to hold only the entries this <code>stack.yaml</code> used, so the entries
+of dependencies no longer in it go, along with any damaged rows.  If
+several <code>stack.yaml</code> files (or <code>plan-to-nix</code>) share one cache file, the
+others’ entries go too: give each its own <code>--cache FILE</code>, or do not prune
+that file.</p>
 <blockquote>
 <p><strong>Note:</strong></p>
 <p>If you find that there are missing files which should have been
@@ -8383,6 +8398,16 @@ still do: their lock entries hold a pantry tree key, not a hash Nix
 can check.  Also, with a resolver fetched by URL, <code>project.stack-nix</code>
 is no longer regenerated whenever any file of the project changes.</p>
 </li>
+</ul>
+<h2 id="november-30-2026"><a class="header" href="#november-30-2026">November 30, 2026</a></h2>
+<ul>
+<li><code>stack-to-nix</code> has a <code>--prune-cache</code> flag.  The cache file
+(<code>.stack-to-nix.cache</code> by default) only ever grows, keeping the
+entries of git and archive dependencies long gone from the
+<code>stack.yaml</code>.  With <code>--prune-cache</code> it is rewritten to hold only the
+entries this <code>stack.yaml</code> used, so give any other <code>stack.yaml</code>
+sharing the cache file its own <code>--cache FILE</code>.  This needs the next
+nix-tools release: haskell.nix uses the pinned prebuilt one.</li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
 <ul>
