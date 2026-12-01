@@ -467,7 +467,37 @@ let
   # hackage.  Patches and pre/postPatch hooks still go through the
   # repack path because they actually change source bytes.
   pkgUntouched =
-    !package.isLocal && resolvedPatches == [] && prePatch == null && postPatch == null;
+    !package.isLocal && resolvedPatches == [] && prePatch == null && postPatch == null
+    && !autoreconf;
+  # `package.autoreconf` (see modules/package.nix): make the `configure`
+  # script of a `build-type: Configure` package that has only
+  # `configure.ac`, after patching, so the tarball the slice's cabal
+  # unpacks has one.  The script is appended to `hpackScript` in the
+  # tarball command, so without it the command text is unchanged.
+  #
+  # A `source-repository-package` slice does not use this tarball: cabal
+  # builds it from an sdist of the repository (`ownSourceRepoBlock`), which
+  # only has the files the `.cabal` file lists, so a `configure` made here
+  # would not reach it.
+  autoreconf =
+    if !(package.autoreconf or false) then false
+    else if isSourceRepoPkg
+      then lib.warn ("${pkgName}: `package.autoreconf` does not apply to a"
+        + " `source-repository-package` with `builderVersion = 2` (cabal builds"
+        + " it from an sdist of the repository, without an unlisted `configure`)")
+        false
+    else true;
+  autoreconfScript = lib.optionalString autoreconf ''
+    chmod -R u+w $target
+    ( cd $target
+      autoreconf -fi
+    )
+  '';
+  # `autoreconfHook` brings autoconf, automake, gettext and libtool.
+  tarballAttrs = { preferLocalBuild = true; }
+    // lib.optionalAttrs autoreconf {
+      nativeBuildInputs = [ pkgs.buildPackages.autoreconfHook ];
+    };
   pkgTarball =
     if pkgUntouched && lib.hasSuffix ".tar.gz" (src.name or "") then src
     else if pkgUntouched then
@@ -496,7 +526,7 @@ let
           fi
         ''
     else runCommand "v2-tar-${pkgName}-${pkgVersion}"
-           { preferLocalBuild = true; }
+           tarballAttrs
            # `cp -L` resolves symlinks against `${src}` at copy time.
            # Local source trees often have symlinks like
            # `lib/wallet/specifications -> ../../specifications`
@@ -518,7 +548,7 @@ let
               target=$workDir/$pkgSubDir
               ${cabalFileOverride}
               ${patchApplyScript}
-              ${hpackScript}
+              ${hpackScript}${autoreconfScript}
               # Rename the package subdir to match the tarball convention
               # so cabal sees `<name>-<version>/` when unpacking.
               mv $target $workDir/${pkgName}-${pkgVersion}
@@ -531,10 +561,16 @@ let
               mkdir -p $target
               ${if package.isLocal
                 then "cp -rL ${src}/. $target/"
+                else if autoreconf
+                  # Set by hand on a non-local package, whose `src` may be a
+                  # directory (see the `pkgUntouched` case above).
+                  then ''
+                    if [ -d ${src} ]; then cp -rL ${src}/. $target/
+                    else tar -xzf ${src} --strip-components=1 -C $target; fi''
                 else "tar -xzf ${src} --strip-components=1 -C $target"}
               ${cabalFileOverride}
               ${patchApplyScript}
-              ${hpackScript}
+              ${hpackScript}${autoreconfScript}
               tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
                   -czf $out -C $workDir ${pkgName}-${pkgVersion}
             '');

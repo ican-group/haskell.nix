@@ -241,6 +241,42 @@ in
         default = false;
       };
 
+      autoreconf = lib.mkOption {
+        description = ''
+          Run `autoreconf -fi` in the package directory (after patching)
+          before configuring it, to make the `configure` script a
+          `build-type: Configure` package needs.  Hackage sdists ship
+          `configure`, but a package from a git repository or a local
+          directory often has only `configure.ac`.
+
+          For local packages and `source-repository-package`s with
+          `build-type: Configure` it defaults to whether the source has a
+          `configure.ac` (or `configure.in`) and no `configure`.  That is
+          only worked out for sources that are already on disk at evaluation
+          time (local directories, store paths, `inputMap` entries, and
+          `source-repository-package`s without a `--sha256`); for a source
+          that is a derivation's output (such as a `source-repository-package`
+          with a `--sha256`, fetched with `fetchgit`) set it to `true` by
+          hand.  Set it to `false` to turn it off.  It is `false` for every
+          other package.
+
+          With `builderVersion = 2` it does not help a
+          `source-repository-package`: cabal builds that from an sdist of the
+          repository, which leaves out a `configure` the `.cabal` file does
+          not list (as `cabal-install` does).
+        '';
+        type = types.bool;
+        # `isLocal` first: other packages' sources are not looked at.
+        default = config.package.isLocal
+          && config.package.buildType == "Configure"
+          && config.src != null
+          && haskellLib.sourceNeedsAutoreconf config.src;
+        defaultText = lib.literalMD ''
+          `true` for a local `build-type: Configure` package whose source has
+          a `configure.ac` (or `configure.in`) but no `configure`
+        '';
+      };
+
       isLocal = lib.mkOption {
         description = ''
           Set for local packages: the project's own and those from

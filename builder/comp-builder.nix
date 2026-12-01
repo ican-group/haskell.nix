@@ -258,7 +258,11 @@ let
           (if smallAddressSpace then (x: x.smallAddressSpace or x) else (x: x)) drvArgs.setup);
 
   # TODO fix cabal wildcard support so hpack wildcards can be mapped to cabal wildcards
-  canCleanSource = !(cabal-generator == "hpack" && !(package.cleanHpack or false));
+  # With `package.autoreconf` the component keeps the whole package
+  # directory: `autoreconf` reads files (`aclocal.m4`, `m4/` macros, ...)
+  # that the `.cabal` file has no reason to list.
+  canCleanSource = !(cabal-generator == "hpack" && !(package.cleanHpack or false))
+    && !(package.autoreconf or false);
   # In order to support relative references to other packages we need to use
   # the `origSrc` diretory as the root `src` for the derivation.
   # We use `rootAndSubDir` here to split the cleaned source into a `cleanSrc.root`
@@ -496,7 +500,13 @@ let
         # as `--with-hsc2hs` (see `hsc2hsCommand`).
         && x.identifier.name or "" != "hsc2hs")
       resolvedBuildTools)) ++
-    lib.optional (pkgconfig != []) buildPackages.cabalPkgConfigWrapperReal;
+    lib.optional (pkgconfig != []) buildPackages.cabalPkgConfigWrapperReal
+    # `package.autoreconf`: the hook's `autoreconfPhase` (one of the
+    # `preConfigurePhases`, so after `prePatch` has changed to the package
+    # directory and the patches are applied) makes the `configure` script.
+    # Being a tool here also puts autoconf in the haddock derivation and in
+    # `shellFor` shells.
+    ++ lib.optional (package.autoreconf or false) buildPackages.autoreconfHook;
 
   # Unfortunately, we need to wrap ghc commands for cabal builds to
   # work in the nix-shell. See ../docs/dev/removing-with-package-wrapper.md.
@@ -691,7 +701,9 @@ let
         chmod +w -R $EM_CACHE
       fi
       '') +
-      (lib.optionalString (!canCleanSource) ''
+      # The `!(package.autoreconf or false)` keeps this message (and so the
+      # derivation) as it was for the hpack case.
+      (lib.optionalString (!canCleanSource && !(package.autoreconf or false)) ''
       echo "Cleaning component source not supported, leaving it un-cleaned"
       '') +
       (lib.optionalString keepSource ''

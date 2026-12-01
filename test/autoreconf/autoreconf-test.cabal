@@ -1,0 +1,26 @@
+cabal-version: 2.4
+name:          autoreconf-test
+version:       0.1.0.0
+license:       MIT
+-- The `configure` script is not in the source, only `configure.ac`.
+build-type:    Configure
+extra-source-files:
+  configure.ac
+  autoreconf-test.buildinfo.in
+extra-tmp-files:
+  autoreconf-test.buildinfo
+  config.log
+  config.status
+
+library
+  hs-source-dirs:   src
+  exposed-modules:  AutoreconfTest
+  build-depends:    base
+  default-language: Haskell2010
+
+test-suite test
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Main.hs
+  build-depends:    base, autoreconf-test
+  default-language: Haskell2010

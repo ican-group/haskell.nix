@@ -319,6 +319,7 @@ let
     shell-for-extra-packages = callTest ./shell-for-extra-packages {};
     shell-for-reinstalled-boot-pkg = callTest ./shell-for-reinstalled-boot-pkg {};
     cabal-22 = callTest ./cabal-22 { inherit util; };
+    autoreconf = callTest ./autoreconf {};
     coverage = callTest ./coverage {};
     coverage-flake = callTest ./coverage-flake {};
     flake-parts = callTest ./flake-parts {};

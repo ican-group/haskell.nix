@@ -614,6 +614,39 @@ in {
           inherit src subDir includeSiblings;
         };
 
+  # Whether a package source holds a `configure.ac` (or `configure.in`) but
+  # no `configure`, so `build-type: Configure` needs `autoreconf` to make one
+  # (the default of `package.autoreconf`, #778).  A Hackage sdist always
+  # ships `configure`; a git checkout usually does not.
+  #
+  # This reads the source at eval time, so it only looks at sources that are
+  # there without building or fetching anything: local paths and store paths
+  # (`builtins.fetchGit` and `inputMap` sources included).  For a source
+  # that is a derivation's output -- a `fetchgit` (making the plan fetched
+  # only its eval-platform twin), or the configured GHC source the
+  # stable-haskell boot packages come from -- it is `false`, and
+  # `package.autoreconf` has to be set by hand.
+  #
+  # A file only counts if the source's `cleanSourceWith` filter keeps it, so
+  # an untracked `configure` that `cleanGit` leaves out does not count.  A
+  # source with its own `filterPath` (such as the identity one
+  # `source-repository-package`s use) keeps its whole tree whatever the
+  # filter says, so its filter is not applied.
+  sourceNeedsAutoreconf = src:
+    let
+      root = src.origSrc or src;
+      dir = src.origSrcSubDir or (toString root + (src.origSubDir or ""));
+      readable =
+        lib.all (c: c == { path = true; }) (builtins.attrValues (builtins.getContext dir));
+      filtered = src ? filter && !(root ? filterPath);
+      fileType = path:
+        if builtins ? readFileType then builtins.readFileType path else "regular";
+      has = name:
+        let path = "${dir}/${name}";
+        in builtins.pathExists path
+          && (if filtered then src.filter path (fileType path) else true);
+    in readable && !(has "configure") && (has "configure.ac" || has "configure.in");
+
   # Givin a `src` split it into a `root` path (based on `src.origSrc` if
   # present) and `subDir` (based on `src.origSubDir).  The
   # `root` will still use the `filter` of `src` if there was one.
