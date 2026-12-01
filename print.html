@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0e072f7d.js";
+            window.path_to_searchindex_js = "searchindex-8a96fafc.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -8271,6 +8271,15 @@ deprecated in August 2023 (#2010), when nix-tools started being built
 with a single GHC; since then each one just returned the toolset it
 belonged to and printed a warning.  Use the toolset
 (<code>haskell-nix.nix-tools</code>) directly, or <code>nix-tools-set { compiler-nix-name = ...; }</code> to build nix-tools with a particular GHC.</p>
+</li>
+<li>
+<p>A <code>source-repository-package</code> without a <code>--sha256</code> is now fetched with
+its git submodules (and without applying <code>export-ignore</code>), as
+<code>fetchgit</code> fetches it once a <code>--sha256</code> is added.  The <code>--sha256</code>
+haskell.nix suggests is worked out from that fetch, so for a
+repository with submodules the suggestion never matched, and the
+package was missing the submodules’ files.  The submodules now have
+to be reachable when the project is evaluated.  For #1219.</p>
 </li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
