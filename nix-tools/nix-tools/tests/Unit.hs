@@ -1,6 +1,7 @@
 module Main (main) where
 
 import qualified Data.ByteString.Char8 as BS
+import Data.List (isInfixOf)
 import Data.Maybe (mapMaybe)
 import Data.Yaml (decodeEither')
 import System.Directory (getTemporaryDirectory, removeFile)
@@ -11,11 +12,14 @@ import Distribution.Pretty (prettyShow)
 import Distribution.Types.PackageId (PackageIdentifier (..))
 import Distribution.Types.PackageName (PackageName)
 
+import Cabal2Nix (CabalDetailLevel (..), CabalFile (..), cabal2nix)
+import Nix.Pretty (prettyNix)
+
 import Stack2nix.External.Resolve (dependencyPackageName, mergeDependencies, resolveSnapshot)
 import Stack2nix.Stack (Dependency (..), Stack (..), parsePackageIdentifier)
 
 import Test.Tasty (TestTree, defaultMain, testGroup)
-import Test.Tasty.HUnit (assertEqual, testCase, (@?=))
+import Test.Tasty.HUnit (assertBool, assertEqual, testCase, (@?=))
 
 -- | Build a package-index dependency (an @extra-deps@ / snapshot @packages@
 -- entry) from a @name-version@ string.
@@ -37,7 +41,33 @@ names :: [Dependency] -> [PackageName]
 names = mapMaybe dependencyPackageName
 
 main :: IO ()
-main = defaultMain tests
+main = defaultMain (testGroup "unit" [tests, cabal2nixTests])
+
+-- | `cabal2nix` with `FullDetails`, which `plan-to-nix --full` and
+-- `stack-to-nix --full` use for local packages, writes no component
+-- `modules` (#696).
+cabal2nixTests :: TestTree
+cabal2nixTests = testGroup "Cabal2Nix"
+  [ testCase "FullDetails leaves out the components' modules" $ do
+      nix <- cabal2nix True FullDetails Nothing $ InMemory Nothing "pkg.cabal" $ BS.pack $ unlines
+        [ "cabal-version: 2.4"
+        , "name: pkg"
+        , "version: 0.1"
+        , "library"
+        , "  exposed-modules: A"
+        , "  other-modules: B"
+        , "  hs-source-dirs: src"
+        , "  build-depends: base"
+        , "executable exe"
+        , "  main-is: Main.hs"
+        , "  other-modules: C"
+        , "  build-depends: base"
+        ]
+      let out = show (prettyNix nix)
+      -- The other FullDetails fields are still there.
+      assertBool ("no hsSourceDirs in:\n" ++ out) ("hsSourceDirs" `isInfixOf` out)
+      assertBool ("modules written in:\n" ++ out) (not ("modules =" `isInfixOf` out))
+  ]
 
 tests :: TestTree
 tests = testGroup "Stack2nix.External.Resolve"

@@ -37,8 +37,6 @@ import Distribution.Types.VersionRange
 import Distribution.CabalSpecVersion
 import Distribution.Compiler
 import Distribution.Simple.BuildToolDepends (desugarBuildTool)
-import Distribution.ModuleName (ModuleName)
-import qualified Distribution.ModuleName as ModuleName
 
 import Data.String (fromString, IsString)
 
@@ -129,14 +127,9 @@ class IsComponent a where
   getBuildInfo :: a -> BuildInfo
   getMainPath :: a -> Maybe FilePath
   getMainPath _ = Nothing
-  modules :: a -> [ModuleName]
-  modules = otherModules . getBuildInfo
 
 instance IsComponent Library where
   getBuildInfo = libBuildInfo
-  modules a = otherModules (getBuildInfo a)
-      <> exposedModules a
-      <> signatures a
 
 instance IsComponent ForeignLib where
   getBuildInfo = foreignLibBuildInfo
@@ -345,7 +338,6 @@ toNixGenericPackageDescription isLocal detailLevel gpd = mkNonRecSet
                   if detailLevel == MinimalDetails
                     then []
                     else
-                      [ "modules"      $= toNix mods | Just mods <- [shakeTree . fmap (fmap ModuleName.toFilePath . modules) $ comp ] ] ++
                       [ "asmSources"   $= toNix (fmap getSymbolicPath <$> src)  | Just src  <- [shakeTree . fmap (asmSources   . getBuildInfo) $ comp ] ] ++
                       [ "cmmSources"   $= toNix (fmap getSymbolicPath <$> src)  | Just src  <- [shakeTree . fmap (cmmSources   . getBuildInfo) $ comp ] ] ++
                       [ "cSources"     $= toNix (fmap getSymbolicPath <$> src)  | Just src  <- [shakeTree . fmap (cSources     . getBuildInfo) $ comp ] ] ++

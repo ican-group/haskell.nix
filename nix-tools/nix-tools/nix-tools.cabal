@@ -414,7 +414,9 @@ test-suite unit-tests
                      , bytestring
                      , directory
                      , filepath
+                     , hnix
                      , nix-tools
+                     , nix-tools:cabal2nix
                      , tasty
                      , tasty-hunit
                      , yaml
