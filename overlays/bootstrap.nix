@@ -55,13 +55,29 @@ in {
               if final.buildPackages.haskell.compiler ? ghc967 then "ghc967"
               else if final.buildPackages.haskell.compiler ? ghc964 then "ghc964"
               else "ghc902";
+            bootAlex = version: final.buildPackages.haskell-nix.tool nixpkgsBootCompiler "alex" {
+              compilerSelection = p: p.haskell.compiler;
+              inherit version;
+              index-state = final.haskell-nix.internalHackageIndexState;
+              materialized = ../materialized/alex-${version}/${nixpkgsBootCompiler};
+            };
             bootPkgsGhc94 = bootPkgs // {
-                alex = final.buildPackages.haskell-nix.tool nixpkgsBootCompiler "alex" {
-                  compilerSelection = p: p.haskell.compiler;
-                  version = "3.2.7.1";
-                  index-state = final.haskell-nix.internalHackageIndexState;
-                  materialized = ../materialized/alex-3.2.7.1/${nixpkgsBootCompiler};
-                };
+                # The lexers alex 3.2.7.1 generates read `alex_check` before
+                # checking that the index is not negative (the read is an
+                # unboxed `let`, so it is not lazy).  Natively that reads
+                # memory just before the table, and the result is never used.
+                # In the JavaScript backend the table is a `DataView`, and
+                # `getInt16` of a negative offset throws a `RangeError`: a
+                # ghcjs build of Cabal-syntax could not lex any `.cabal` file
+                # (`alex_base` of the start state is negative), so every
+                # custom `Setup` failed in `configure`.  alex 3.3.0.0 moved the
+                # read under the check.  Only ghcjs compilers use the newer
+                # alex, so no other compiler is rebuilt.  3.4.0.1, not 3.5.2.0:
+                # 3.5.2 no longer defines the `alexScanUser` that GHC's own
+                # lexer has an `INLINE` pragma for before 9.12.3.
+                alex = bootAlex
+                  (if final.stdenv.targetPlatform.isGhcjs or false
+                    then "3.4.0.1" else "3.2.7.1");
                 happy = final.buildPackages.haskell-nix.tool nixpkgsBootCompiler "happy" {
                   compilerSelection = p: p.haskell.compiler;
                   version = "1.20.0";

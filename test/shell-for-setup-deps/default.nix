@@ -17,9 +17,8 @@ let
   };
 
   # `run` uses the setup-depends as ordinary packages of a native shell.
-  # Making this work for cross compilers will be difficult as setup-deps are
-  # built for the build platform and the shell will be for the host platform.
-  # (`cross-setup` below covers the cross case for a v2 shell instead.)
+  # (A cross shell's db holds host builds of them, which `runghc` cannot
+  # run.  `cross-setup` below covers the cross case for a v2 shell.)
   nativeDisabled = stdenv.buildPlatform != stdenv.hostPlatform
     || compiler-nix-name == "ghc901" || compiler-nix-name == "ghc902" ||
     # TH breaks for ghc 9.4.3 cross compile for macOS with this test
@@ -29,30 +28,39 @@ let
 
   # `cross-setup` builds the package with a v2 cross shell's own `cabal`,
   # from the project's prepopulated index and without network access.  The
-  # plan of a stable-haskell `-target` cross is two-stage: the custom
-  # `Setup.hs` is compiled with the BUILD compiler, against build-stage
-  # units, and run on the build machine.  The shell has to provide those
-  # units where that cabal looks for them (`store/build/<platform>/`), or it
-  # rebuilds every `setup-depends` from source (#1388).
+  # custom `Setup.hs` runs on the build machine, so the shell's cabal has to
+  # compile it with the BUILD compiler (the shell's `with-build-compiler`),
+  # against build-stage units (`store/build/<platform>/`), and the shell has
+  # to provide those, or cabal rebuilds every `setup-depends` from source
+  # (#1388).  stable-haskell `-target` cross plans are two-stage anyway; a
+  # mainline cross shell plans in two stages because `pkg` has a custom
+  # setup, as its slices do.
   #
-  # Covered: ghcjs (whose binaries cannot run here: the sandbox has no
-  # node, so a `Setup` built for the target would fail) and musl64 (whose
-  # host and build platform dirs have the same name).  Not covered:
-  # mingwW64, whose shell fails the host-stage solve before getting this
-  # far (the store's `time` is "broken, missing dependency Win32", on
-  # master too), and mainline compilers, which plan cross projects
-  # single-stage.
-  isStableHaskell = buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false;
-  crossSetupDisabled = !isStableHaskell
-    || !(stdenv.hostPlatform.isGhcjs
-         || (stdenv.hostPlatform.isMusl && stdenv.hostPlatform.isx86_64
-             && !stdenv.buildPlatform.isMusl && stdenv.buildPlatform.isx86_64));
+  # Covered: ghcjs, and for ghc914-sh musl64 (whose host and build
+  # platform dirs have the same name).  Not covered:
+  # * mainline musl64 on x86_64: the fork cabal does not count it as a
+  #   cross build ("there is no build machine because the build is not
+  #   cross-compiling"), and the shell's cabal computes other ids for the
+  #   host libraries than the slices', with or without a build compiler.
+  # * mingwW64, whose ghc914-sh shell fails the host-stage solve before
+  #   getting this far (the store's `time` is "broken, missing dependency
+  #   Win32", on master too).
+  # * the v1 shell: its (mainline) cabal can only compile the setup with
+  #   the cross compiler.
+  compiler = buildPackages.haskell-nix.compiler.${compiler-nix-name};
+  isStableHaskell = compiler.isStableHaskell or false;
+  crossSetupDisabled =
+    !(stdenv.hostPlatform.isGhcjs
+      || (isStableHaskell
+          && stdenv.hostPlatform.isMusl && stdenv.hostPlatform.isx86_64
+          && !stdenv.buildPlatform.isMusl && stdenv.buildPlatform.isx86_64));
 
   projectV2 = project.appendModule {
     builderVersion = 2;
     shell.tools.cabal = {};
   };
   envV2 = projectV2.shellFor { withHoogle = false; };
+  targetPrefix = stdenv.hostPlatform.config + "-";
 
 in lib.recurseIntoAttrs ({
   meta.disabled = nativeDisabled && crossSetupDisabled;
@@ -113,7 +121,10 @@ in lib.recurseIntoAttrs ({
       # the cabal store from the shell's composed store.
       source ${buildPackages.writeText "v2-shell-hook" envV2.shellHook}
 
-      cabal v2-build -v2 lib:pkg 2>&1 | tee build.log
+      # A mainline cross compiler is prefixed, and so is the cabal wrapper
+      # that tells cabal about it.  (ghc914-sh is a `-target` compiler,
+      # whose shell's cabal is plain `cabal`.)
+      ${if isStableHaskell then "" else targetPrefix}cabal v2-build -v2 lib:pkg 2>&1 | tee build.log
 
       # Only `pkg` itself may be built: everything else, the setup's
       # dependencies included, comes from the shell's store.  (A plan line
@@ -123,12 +134,13 @@ in lib.recurseIntoAttrs ({
         echo "FAIL: cabal planned the packages above from source instead of reusing the shell's" >&2
         exit 1
       fi
+
       # cabal compiled the `Setup` with the build compiler (the shell's
       # `with-build-compiler`), so it is a build machine executable and
       # runs here.
       # (Not `grep -q` in the pipeline: it stops at the first match, and
       # under pipefail the first grep's broken pipe then fails the test.)
-      buildCompiler=$(sed -n 's/^with-build-compiler: //p' cabal.project.local)
+      buildCompiler=${toString envV2.buildCompiler}
       if [ -z "$buildCompiler" ] \
          || ! grep -F "Running: $buildCompiler " build.log | grep -- "--make .*pkg-0.1.0.0/setup" > /dev/null; then
         echo "FAIL: Setup.hs was not compiled with the build compiler ($buildCompiler)" >&2

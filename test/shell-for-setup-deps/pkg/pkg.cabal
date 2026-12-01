@@ -17,7 +17,6 @@ custom-setup
                      , Cabal
                      , directory
                      , conduit
-                     , conduit-extra
                      , async >=2.0.0.0
 
 library

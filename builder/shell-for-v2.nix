@@ -26,6 +26,9 @@
   # The cabal-install the v2 slice builder used, and its version.  See
   # `toolDrvs` below for why the shell's `cabal` has to be that one.
 , v2CabalInstall, v2CabalInstallVersion, withBuildCompiler ? false
+  # The project's plan by unit id (`plan-json-by-id`), to find the Custom
+  # packages a cross shell's packages depend on (see `crossCustomSetup`).
+, planJsonById ? {}
   # Unit ids of the project's `extra-packages` (see
   # `haskellLib.extraPackageUnitIds`).
 , extraPackageUnitIds ? [] }:
@@ -114,6 +117,48 @@ let
     (map (p: p.setup.config or null)
       (lib.filter (p: (p.buildType or "Simple") != "Simple") selectedPackages));
 
+  # A custom `Setup.hs` runs on the build machine, so it has to be
+  # compiled by the build compiler.  A mainline cross plan is single-stage,
+  # and given only the cross compiler, a shell's cabal compiles the setup
+  # with it: a host executable, which the build machine cannot run (only
+  # ghcjs's could run at all, under node), and whose `setup-depends` it
+  # rebuilt from Hackage for the host, or failed offline (#1388).
+  #
+  # The v2 slices already give any cross slice with a Custom package in its
+  # closure the fork cabal's `--with-build-compiler` (`crossCustomSetup` in
+  # comp-v2-builder.nix).  The shell does the same, for the same packages:
+  # its setups are then compiled by the build compiler (the same GHC
+  # version, built for the build machine) against build-machine units,
+  # which the store has under `build/<build platform>/`, and the ids it
+  # computes for the Custom packages in the closure are the slices' (the
+  # setup deps enter a Custom unit's hash).
+  isCrossShell = stdenv.hostPlatform != stdenv.buildPlatform;
+  # The plan units the selected packages' components depend on (setup
+  # scopes left out), transitively, by plan entry.
+  shellPlanClosure = builtins.genericClosure {
+    startSet = map (e: { key = e.id; entry = e; })
+      (lib.filter (e: selectedPkgNames ? ${e.pkg-name or ""})
+        (builtins.attrValues planJsonById));
+    operator = x:
+      let e = x.entry;
+          ids = (e.depends or [])
+            ++ lib.concatLists (lib.mapAttrsToList
+                 (n: c: lib.optionals (n != "setup") (c.depends or []))
+                 (e.components or {}));
+      in map (id: { key = id; entry = planJsonById.${id}; })
+           (lib.filter (id: planJsonById ? ${id}) ids);
+  };
+  crossCustomSetup = isCrossShell && !isTwoStagePlan
+    && lib.any (x: x.entry ? components.setup) shellPlanClosure;
+  # Whether the shell's cabal plans in two stages: a stable-haskell
+  # `-target` cross plan, or a mainline cross shell with a custom setup.
+  shellTwoStage = isTwoStagePlan || crossCustomSetup;
+  # The build compiler of a two-stage shell (`with-build-compiler:`).  The
+  # mainline cross compilers' `buildGHC` is the same GHC version built for
+  # the build machine, as the slices use (build-cabal-slice
+  # `twoStageBuildGhc`).
+  shellBuildGhc = ghc.buildGHC or compiler.buildGHC;
+
   # Resolve a `component.depends` entry to its haskell.nix package
   # value (`hsPkgs.<name>`).  A dep is either:
   #   * a package record (has `.components`) — return as-is, OR
@@ -168,11 +213,16 @@ let
   # its "selected pkgs aren't pre-installed in the cabal store"
   # property — the user iterates on them, so cabal compiles them
   # from the working tree on demand.
-  ownLibDepSlices = lib.filter (s: s != null)
+  libDepSlicesOf = comps: lib.filter (s: s != null)
     (map haskellLib.dependToLib
       (lib.filter isExternal
-        (lib.concatMap (c: c.config.depends or c.depends or [])
-          selectedAllComps)));
+        (lib.concatMap (c: c.config.depends or c.depends or []) comps)));
+  # A mainline cross shell's setup deps (and build tools, below) are
+  # build-platform slices from the `pkgsBuildBuild` project (see
+  # `lib/load-cabal-plan.nix`), and its two-stage cabal looks for them as
+  # BUILD-stage units, so they go in `buildMachineSlices`.
+  ownLibDepSlices = libDepSlicesOf
+    (if crossCustomSetup then selectedComps else selectedAllComps);
   # Same exclusion for build-tool exes carried via
   # `passthru.executableToolDepends` — keep prebuilt external tools
   # (alex, happy, hsc2hs, ...) so cabal sees them in the store, but
@@ -195,7 +245,15 @@ let
           in if p == null || pkgIsSelected p then null
              else p.components.library or null)
         extraPackageUnitIds));
-  ownDepSlices = ownLibDepSlices ++ ownBuildToolSlices ++ extraPackageSlices;
+  ownDepSlices = ownLibDepSlices
+    ++ lib.optionals (!crossCustomSetup) ownBuildToolSlices
+    ++ extraPackageSlices;
+  # The build-platform slices a mainline two-stage cross shell
+  # (`crossCustomSetup`) composes under the store's `build/<build
+  # platform>/`: the setup deps and the build tools.
+  buildMachineSlices = lib.optionals crossCustomSetup
+    (haskellLib.uniqueWithName
+      (libDepSlicesOf selectedSetupConfigs ++ ownBuildToolSlices));
 
   # When the user combines this shell with other v2 shells via
   # `inputsFrom` (notably the cross shells the haskell-nix overlay
@@ -219,16 +277,18 @@ let
   composedStore = composeStore ({
     name = "shell-store";
     slices = depSlices;
-  } // lib.optionalAttrs isTwoStagePlan {
+  } // lib.optionalAttrs shellTwoStage {
     # The plan's build-machine units (custom-setup `setup-depends`,
     # `build-tool-depends`) go in the store's `build/<build platform>/`,
     # where the fork cabal looks for BUILD-stage units, so a `cabal build`
     # in the shell compiles a custom `Setup.hs` with the build compiler
     # against the prebuilt units and runs it on the build machine.
-    buildGhc = ghc.buildGHC;
+    buildGhc = shellBuildGhc;
+    buildSlices = buildMachineSlices;
   });
   # A two-stage (stable-haskell `-target` cross) plan, as in
-  # comp-v2-builder's `isTwoStagePlan`.
+  # comp-v2-builder's `isTwoStagePlan`.  (See `shellTwoStage` for the
+  # shells that plan in two stages.)
   isTwoStagePlan = ghc.emptyGlobalPackageDb or false;
 
   # `lndir` reproduces a directory tree as a tree of symlinks —
@@ -241,8 +301,8 @@ let
   # script: a two-stage shell's `build/` roots with the build compiler's
   # `ghc-pkg`.
   recacheStoreRoot =
-    if isTwoStagePlan
-    then ''case "$rootRel" in build/*) "${ghc.buildGHC}/bin/ghc-pkg" --package-db="$db" recache 2>/dev/null || true ;; *) "$ghc_pkg" --package-db="$db" recache 2>/dev/null || true ;; esac''
+    if shellTwoStage
+    then ''case "$rootRel" in build/*) "${shellBuildGhc}/bin/ghc-pkg" --package-db="$db" recache 2>/dev/null || true ;; *) "$ghc_pkg" --package-db="$db" recache 2>/dev/null || true ;; esac''
     else ''"$ghc_pkg" --package-db="$db" recache 2>/dev/null || true'';
 
   # Standalone sync script placed on PATH as
@@ -371,7 +431,7 @@ let
     # cabal/ghc-pkg need — pkgroot resolves to wherever the copied
     # `package.conf.d` / `package.db` ends up in the target store.
     roots=()
-    for d in "$src"/ghc-*/ "$src"/host/*/${lib.optionalString isTwoStagePlan " \"$src\"/build/*/"}; do
+    for d in "$src"/ghc-*/ "$src"/host/*/${lib.optionalString shellTwoStage " \"$src\"/build/*/"}; do
       d="''${d%/}"
       [ -d "$d" ] || continue
       [ -L "$d" ] && continue   # skip the fork's inert build->host link
@@ -592,17 +652,22 @@ let
   # A native shell needs them too: the fork cabal's build stage otherwise
   # finds no installed `base` either and plans `build:base-4.18.3.0` from
   # hackage the same way (seen with ghc9141).  There the build compiler is
-  # the shell's own.  A mainline single-stage cross shell is left alone, as
-  # its slices are.
-  buildCompilerFields =
-    let buildGhc =
-          if withBuildCompiler then ghc.buildGHC or null
-          else if !haskellLib.isCrossHost then ghc
-          else null;
-    in lib.optionalString (buildGhc != null) ''
-      with-build-compiler: ${buildGhc}/bin/${buildGhc.targetPrefix or ""}ghc
-      with-build-hc-pkg: ${buildGhc}/bin/${buildGhc.targetPrefix or ""}ghc-pkg
-    '' + buildPkgConfigFields;
+  # the shell's own.  A mainline cross shell gets them when it has a custom
+  # setup (`crossCustomSetup`), as its slices do; otherwise it is left
+  # single-stage, as its slices are.  Its compiler is prefixed, so its
+  # project-local file is `cabal.project.<prefix>local`, which cabal does
+  # not read: the `<prefix>cabal` wrapper passes them instead
+  # (`crossCabalWrapper`).
+  shellBuildCompiler =
+    if withBuildCompiler then ghc.buildGHC or null
+    else if crossCustomSetup then shellBuildGhc
+    else if !haskellLib.isCrossHost then ghc
+    else null;
+  buildCompilerFields = lib.optionalString
+    (shellBuildCompiler != null && !crossCustomSetup) (''
+      with-build-compiler: ${shellBuildCompiler}/bin/${shellBuildCompiler.targetPrefix or ""}ghc
+      with-build-hc-pkg: ${shellBuildCompiler}/bin/${shellBuildCompiler.targetPrefix or ""}ghc-pkg
+    '' + buildPkgConfigFields);
   # The build machine's own pkg-config, for a two-stage project's BUILD
   # stage, as its slices get it (`--with-build-pkg-config` in
   # build-cabal-slice, #2628).  cabal configures each machine's programs
@@ -628,7 +693,7 @@ let
   #    (tests.shell-for-setup-deps.cross-setup) gets it too;
   #  * the build machine's `otool` (and the rest of its bintools) on PATH,
   #    which GHC runs when it links ("otool: could not execute").
-  buildMachineDarwin = isTwoStagePlan && pkgs.stdenv.buildPlatform.isDarwin;
+  buildMachineDarwin = shellTwoStage && pkgs.stdenv.buildPlatform.isDarwin;
   buildMachineLibraryPathHook = lib.optionalString buildMachineDarwin ''
     export LIBRARY_PATH=${pkgs.pkgsBuildBuild.libiconv}/lib''${LIBRARY_PATH:+:$LIBRARY_PATH}
   '';
@@ -1057,7 +1122,10 @@ let
         --with-hsc2hs=${ghcShim}/bin/${targetPrefix}hsc2hs \
         $(builtin type -P "${targetPrefix}pkg-config" &> /dev/null \
           && echo "--with-pkg-config=${targetPrefix}pkg-config") \
-        "$@"
+        ${lib.optionalString crossCustomSetup (
+          "--with-build-compiler=${shellBuildGhc}/bin/ghc"
+          + " --with-build-hc-pkg=${shellBuildGhc}/bin/ghc-pkg"
+          + " --with-build-pkg-config=${pkgs.pkgsBuildBuild.cabalPkgConfigWrapper}/bin/pkg-config ")}"$@"
     '');
 
   # Build tools from hackage via haskell-nix.tool.  Use the project's
@@ -1499,6 +1567,10 @@ mkShell {
     # `nix-build -A <project>.shell.store`.
     store = composedStore;
     inherit composedStore depSlices cabalStoreSync cabalProjectLocalSync crossCabalWrapper;
+    # The compiler the shell's cabal compiles custom setups with, or null
+    # when it uses the shell's compiler for them (a single-stage cross).
+    buildCompiler = if shellBuildCompiler == null then null
+      else "${shellBuildCompiler}/bin/${shellBuildCompiler.targetPrefix or ""}ghc";
     ghc = shellGhc;
   };
 }

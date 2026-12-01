@@ -64,6 +64,31 @@ that will impact users.
 
 ## November 24, 2026
 
+  * With `builderVersion = 2`, a cross-compiling `shellFor` (for
+    instance `crossPlatforms = p: [ p.ghcjs ]`) whose packages have a
+    custom `Setup.hs` now has its `cabal` compile that `Setup.hs` with the
+    build compiler (the same GHC version, for the build machine), as the
+    v2 slices already do.  The setup then runs on the build machine, and
+    its `setup-depends` come from the shell's cabal store.  The shell's
+    cabal used to compile it with the cross compiler, for the host: it
+    rebuilt every non-boot `setup-depends` from Hackage (or failed
+    offline), and only a ghcjs setup could run at all (under node).  The
+    `<target>-cabal` wrapper passes `--with-build-compiler`,
+    `--with-build-hc-pkg` and `--with-build-pkg-config` for this.  Shells
+    without a custom setup in their dependencies, native shells and
+    stable-haskell (`ghc914-sh`) shells are unchanged.  The v1 cross
+    `cabal` wrapper (`<target>-cabal`) also passes `--with-hc-pkg`,
+    without which cabal could not find the cross `ghc-pkg`.
+
+  * ghcjs compilers (mainline GHC, `crossSystem = ghcjs`) are now built
+    with alex 3.4.0.1 instead of 3.2.7.1.  The lexers alex 3.2.7.1
+    generates read past the start of a table, which the JavaScript
+    backend turns into `RangeError: Offset is outside the bounds of the
+    DataView`: a ghcjs program could not lex any `.cabal` file with
+    Cabal-syntax (a custom `Setup` compiled for ghcjs, as a v1 cross
+    shell's `cabal` does, always failed its `configure`).  Other
+    compilers are unchanged.
+
   * `shellFor` and `ghcWithPackages` (including on Stackage snapshots,
     `haskell-nix.snapshots."lts-…".ghcWithPackages`) no longer expose two
     copies of a package GHC ships when the plan builds it from source
