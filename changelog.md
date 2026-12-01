@@ -30,6 +30,14 @@ that will impact users.
     (`haskell-nix.nix-tools`) directly, or `nix-tools-set
     { compiler-nix-name = ...; }` to build nix-tools with a particular GHC.
 
+  * A `source-repository-package` without a `--sha256` is now fetched with
+    its git submodules (and without applying `export-ignore`), as
+    `fetchgit` fetches it once a `--sha256` is added.  The `--sha256`
+    haskell.nix suggests is worked out from that fetch, so for a
+    repository with submodules the suggestion never matched, and the
+    package was missing the submodules' files.  The submodules now have
+    to be reachable when the project is evaluated.  For #1219.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids

@@ -448,6 +448,7 @@ let
                     # we have to omit the argument completely.
                     // pkgs.lib.optionalAttrs (repoData ? ref) { inherit (repoData) ref; }
                     // pkgs.lib.optionalAttrs (repoData ? rev) { inherit (repoData) rev; }
+                    // fetchgitTreeArgs
                     // pkgs.lib.optionalAttrs isSsh sshFetchGitArgs);
                 in if isSsh
                   then drv
@@ -461,18 +462,23 @@ let
           # locations go to `builtins.fetchGit` instead, which runs as the
           # user at eval time and uses their ssh agent and config.
           isSsh = pkgs.haskell-nix.haskellLib.isSshGitUrl repoData.url;
-          sshFetchGitArgs =
-            # Like `fetchgit` (and `nix-prefetch-git`, which is how a
-            # `--sha256` is usually worked out): include submodules and
-            # ignore `export-ignore` attributes (which Nix only applies, and
-            # only accepts the argument for, from 2.20).
+          # The tree `fetchgit` (and `nix-prefetch-git`, which is how a
+          # `--sha256` is usually worked out) fetches: with submodules, and
+          # without applying `export-ignore` attributes (which Nix only does,
+          # and only accepts the argument for, from 2.20).  A location
+          # without a hash needs this as well as an ssh one: the `--sha256`
+          # suggested above is worked out from that source, and has to match
+          # what `fetchgit` checks once it is added (for a repository with
+          # submodules it never did, #1219).
+          fetchgitTreeArgs =
             { submodules = true; }
-            // pkgs.lib.optionalAttrs (builtins.compareVersions builtins.nixVersion "2.20" >= 0) { exportIgnore = false; }
+            // pkgs.lib.optionalAttrs (builtins.compareVersions builtins.nixVersion "2.20" >= 0) { exportIgnore = false; };
+          sshFetchGitArgs =
             # cabal's `tag:` is a full commit hash (`rev`), or a tag, branch
             # or abbreviated commit hash (`ref`).  `builtins.fetchGit` only
             # resolves those last three when it fetches all the refs; a
             # full hash is found without that.
-            // pkgs.lib.optionalAttrs (!(repoData ? rev)) { allRefs = true; }
+            pkgs.lib.optionalAttrs (!(repoData ? rev)) { allRefs = true; }
             # With a hash, check it, and give the source the name (and so
             # the store path) `fetchgit` would have.  Nix still fetches it
             # over ssh (or reuses its own fetcher cache in ~/.cache/nix); a
