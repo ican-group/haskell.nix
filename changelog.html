@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0fb8cd8f.js";
+            window.path_to_searchindex_js = "searchindex-454a8698.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -239,6 +239,32 @@ once.  For #1388.</li>
 </ul>
 <h2 id="november-24-2026"><a class="header" href="#november-24-2026">November 24, 2026</a></h2>
 <ul>
+<li>
+<p>With <code>builderVersion = 2</code>, a cross-compiling <code>shellFor</code> (for
+instance <code>crossPlatforms = p: [ p.ghcjs ]</code>) whose packages have a
+custom <code>Setup.hs</code> now has its <code>cabal</code> compile that <code>Setup.hs</code> with the
+build compiler (the same GHC version, for the build machine), as the
+v2 slices already do.  The setup then runs on the build machine, and
+its <code>setup-depends</code> come from the shell’s cabal store.  The shell’s
+cabal used to compile it with the cross compiler, for the host: it
+rebuilt every non-boot <code>setup-depends</code> from Hackage (or failed
+offline), and only a ghcjs setup could run at all (under node).  The
+<code>&lt;target&gt;-cabal</code> wrapper passes <code>--with-build-compiler</code>,
+<code>--with-build-hc-pkg</code> and <code>--with-build-pkg-config</code> for this.  Shells
+without a custom setup in their dependencies, native shells and
+stable-haskell (<code>ghc914-sh</code>) shells are unchanged.  The v1 cross
+<code>cabal</code> wrapper (<code>&lt;target&gt;-cabal</code>) also passes <code>--with-hc-pkg</code>,
+without which cabal could not find the cross <code>ghc-pkg</code>.</p>
+</li>
+<li>
+<p>ghcjs compilers (mainline GHC, <code>crossSystem = ghcjs</code>) are now built
+with alex 3.4.0.1 instead of 3.2.7.1.  The lexers alex 3.2.7.1
+generates read past the start of a table, which the JavaScript
+backend turns into <code>RangeError: Offset is outside the bounds of the DataView</code>: a ghcjs program could not lex any <code>.cabal</code> file with
+Cabal-syntax (a custom <code>Setup</code> compiled for ghcjs, as a v1 cross
+shell’s <code>cabal</code> does, always failed its <code>configure</code>).  Other
+compilers are unchanged.</p>
+</li>
 <li>
 <p><code>shellFor</code> and <code>ghcWithPackages</code> (including on Stackage snapshots,
 <code>haskell-nix.snapshots."lts-…".ghcWithPackages</code>) no longer expose two
