@@ -30,6 +30,8 @@ let
   };
   projectV2 = project.appendModule { builderVersion = 2; };
 
+  # The executable's output is compared without `\r`: a Windows executable
+  # ends its lines with `\r\n`.
   check = name: p: stdenv.mkDerivation {
     name = "cabal-file-noindex-${name}-test";
     buildCommand = ''
@@ -45,7 +47,7 @@ let
       echo PASS >& 2
 
       printf "checking the executable's output... " >& 2
-      out_text=$(cat ${haskellLib.check p.hsPkgs.consumer.components.exes.consumer}/test-stdout)
+      out_text=$(tr -d '\r' < ${haskellLib.check p.hsPkgs.consumer.components.exes.consumer}/test-stdout)
       [ "$out_text" = "hello from a file+noindex repository" ] || {
         echo "unexpected output: $out_text" >& 2
         exit 1
