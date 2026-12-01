@@ -1,0 +1,10 @@
+# No hashes here: haskell.nix takes them from stack.yaml.lock.
+resolver: https://raw.githubusercontent.com/ican-group/haskell.nix/8e273fad971562136bdab2f210134400d505e034/test/stack-local-resolver/snapshot.yaml
+
+packages:
+- .
+
+extra-deps:
+- archive: https://hackage.haskell.org/package/acme-missiles-0.3/acme-missiles-0.3.tar.gz
+- url: https://hackage.haskell.org/package/acme-dont-1.2/acme-dont-1.2.tar.gz
+- https://hackage.haskell.org/package/acme-box-0.0.0.0/acme-box-0.0.0.0.tar.gz

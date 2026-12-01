@@ -529,7 +529,12 @@ in {
   # Find the resolver in the stack.yaml file and fetch it if a sha256 value is provided
   fetchResolver = import ./fetch-resolver.nix {
     inherit (pkgs.buildPackages) pkgs;
+    inherit stackLockHashes;
   };
+
+  # `{ "<url>" = "<sha256>"; }` for the archives and snapshots a project's
+  # `stack.yaml.lock` records (see stack-lock.nix).
+  stackLockHashes = import ./stack-lock.nix { inherit lib; };
 
   inherit (import ./cabal-project-parser.nix {
     inherit pkgs;

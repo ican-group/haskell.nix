@@ -73,10 +73,12 @@ let
     ${
     # If a resolver was fetched use the it instead of the original stack.yaml
     evalPackages.lib.optionalString (fetchedResolver != null)
-      # Replace the resolver path in the stack.yaml with the fetched version
+      # Replace the resolver path in the stack.yaml with the fetched version.
+      # The stack.yaml is a link into `cleanedSource` (`lndir`): replace it
+      # with a writable copy of what it points to.  (Copying it from `src`
+      # instead made this step depend on every file of the project.)
       ''
-      rm ${stackYaml}
-      cp ${src}/${stackYaml} .
+      cp --remove-destination "$(readlink -f ${stackYaml})" ${stackYaml}
       chmod +w ${stackYaml}
       substituteInPlace ${stackYaml} --replace "${resolver}" "${fetchedResolver}"
     ''}

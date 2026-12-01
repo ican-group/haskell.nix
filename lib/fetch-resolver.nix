@@ -1,5 +1,5 @@
 # Find the resolver in the stack.yaml file and fetch it if a sha256 value is provided
-{ pkgs }:
+{ pkgs, stackLockHashes }:
 { src
 , stackYaml ? "stack.yaml"
 , resolverSha256 ? null
@@ -38,12 +38,27 @@ let
       in
         go lines;
 
+    # The resolver's URL: the value without the quotes, trailing comment or
+    # carriage return the line may carry.
+    resolverUrl =
+      let m = builtins.match "[\"']?([^\"' \t\r#]*)[\"']?[ \t\r]*(#.*)?" resolver;
+      in if m == null then resolver else builtins.head m;
+
+    # Without a `resolverSha256`, use the hash the `stack.yaml.lock` (if
+    # there is one) records for a snapshot at the resolver's URL.  A
+    # resolver that is not a URL matches no entry.
+    resolverSha256' =
+      if resolverSha256 != null then resolverSha256
+      else if resolver != null && builtins.match "https?://.*" resolverUrl != null
+        then (stackLockHashes { inherit src stackYaml; }).${resolverUrl} or null
+      else null;
+
     # If we found a resolver and we have a resolverSha256 then we should download it.
     fetchedResolver =
-      if resolver != null && resolverSha256 != null
+      if resolver != null && resolverSha256' != null
         then pkgs.fetchurl {
-          url = resolver;
-          sha256 = resolverSha256;
+          url = resolverUrl;
+          sha256 = resolverSha256';
         }
       else if resolver != null && __pathExists (srcDir + "/${resolver}")
         then pkgs.copyPathToStore (srcDir + "/${resolver}")

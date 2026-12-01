@@ -133,14 +133,19 @@ let
         fi
       '';
 
+    # Hashes of the archives (and snapshots) the `stack.yaml.lock` records.
+    lockHashes = haskellLib.stackLockHashes { inherit src stackYaml; };
+
     # The unpacked source of an archive `extra-dep` (`archive:`/`url:`, or a
     # bare http(s) URL, in the stack.yaml).  `stack-repos` gives its
     # `nix-sha256` (from a `# nix-sha256:` comment) as `sha256` and pantry's
     # `sha256` of the archive file as `archiveSha256`; a string
-    # `sha256map.<url>` is a `nix-sha256` too.  With neither,
-    # `builtins.fetchTarball` fetches it, which works only outside pure
-    # evaluation (Nix asks for a hash there).  A path that is not a URL is
-    # an archive file relative to the stack.yaml file.
+    # `sha256map.<url>` is a `nix-sha256` too.  Without any of those, the
+    # `sha256` the `stack.yaml.lock` records for the URL (pantry's, of the
+    # archive file) is used.  With no hash at all, `builtins.fetchTarball`
+    # fetches it, which works only outside pure evaluation (Nix asks for a
+    # hash there).  A path that is not a URL is an archive file relative to
+    # the stack.yaml file.
     archiveSource = dep:
       let
         nix-sha256 =
@@ -148,6 +153,9 @@ let
           else if sha256map != null && builtins.isString (sha256map.${dep.url} or null)
             then sha256map.${dep.url}
           else null;
+        archiveSha256 =
+          if (dep.archiveSha256 or null) != null then dep.archiveSha256
+          else lockHashes.${dep.url} or null;
         isUrl = evalPackages.lib.hasPrefix "http://" dep.url || evalPackages.lib.hasPrefix "https://" dep.url;
         srcDir = src.origSrcSubDir or src;
         stackYamlDir = builtins.dirOf stackYaml;
@@ -156,8 +164,8 @@ let
           then unpackArchive (srcDir + "/${stackYamlDir}/${dep.url}")
         else if nix-sha256 != null
           then evalPackages.fetchzip { inherit (dep) url; sha256 = nix-sha256; }
-        else if (dep.archiveSha256 or null) != null
-          then unpackArchive (evalPackages.fetchurl { inherit (dep) url; sha256 = dep.archiveSha256; })
+        else if archiveSha256 != null
+          then unpackArchive (evalPackages.fetchurl { inherit (dep) url; sha256 = archiveSha256; })
         else builtins.fetchTarball { inherit (dep) url; };
 in with evalPackages.lib;
 concatMap (dep:

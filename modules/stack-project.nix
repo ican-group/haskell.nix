@@ -32,7 +32,8 @@ with types;
       default = null;
       description = ''
         The hash of the `resolver` snapshot, when it is a url (a custom
-        snapshot `.yaml`).
+        snapshot `.yaml`).  When it is not set, the hash the project's
+        `stack.yaml.lock` records for that url (if any) is used.
       '';
     };
     materialized = mkOption {
