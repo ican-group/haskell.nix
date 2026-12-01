@@ -838,7 +838,7 @@ let
 
     export CABAL_DIR=${dotCabalDir}
 
-    make-install-plan ${
+    { make-install-plan ${
           # Setting the desired `index-state` here in case it is not
           # in the cabal.project file. This will further restrict the
           # packages used by the solver (cached-index-state >= index-state-max).
@@ -863,6 +863,23 @@ let
         ${pkgs.lib.optionalString (ghc.targetPrefix == "js-unknown-ghcjs-")
             "--ghcjs --with-ghcjs=js-unknown-ghcjs-ghc --with-ghcjs-pkg=js-unknown-ghcjs-ghc-pkg"} \
         ${configureArgs}
+    } 2>&1 | tee $TMPDIR/make-install-plan.log || {${
+      # A package location that does not exist, a glob that matches nothing,
+      # or a directory with no `.cabal` file is very often a new package
+      # whose files git does not track yet: a flake, or a `cleanGit` source,
+      # has only the files git tracks, and cabal's message does not say so
+      # (#1047).  The project's directories without a `.cabal` (or
+      # `package.yaml`) file are left out of the source too (#2582).  The
+      # `{ }` keeps a `configureArgs` that ends in a newline inside the
+      # pipe, and stdenv sets `pipefail`, so this runs when
+      # `make-install-plan` fails, with its exit status.
+      ""}
+      status=$?
+      if grep -Eq "The package (location .* does not (exist|match any files)|directory .* does not contain any .cabal file)" $TMPDIR/make-install-plan.log; then
+        echo "Is it a new package?  A flake or cleanGit source only has the files git tracks: did you forget to 'git add' it?"
+      fi
+      exit $status
+    }
 
     mkdir -p $out
 
