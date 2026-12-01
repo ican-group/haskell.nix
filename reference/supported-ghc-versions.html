@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-7ba80f07.js";
+            window.path_to_searchindex_js = "../searchindex-b778e0fb.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -175,16 +175,12 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="supported-ghc-versions"><a class="header" href="#supported-ghc-versions">Supported GHC Versions</a></h1>
-<p>The following GHC versions are defined in <code>haskell.nix</code> (there is a derivation
-for each, though not all are cached or tested by CI):</p>
-<ul>
-<li>9.6.6 (TH is broken in mingwW64, but ucrt64 works)</li>
-<li>9.8.4</li>
-<li>9.10.1</li>
-<li>9.12.1</li>
-</ul>
-<p>8.10.7 may still work with older nixpkgs versions, but is broken for
-nixpkgs-unstable.</p>
+<p><code>haskell.nix</code> builds GHC releases from 9.6 on (for instance <code>ghc9122</code> as well
+as <code>ghc9124</code>).  For a released series, a short <code>compiler-nix-name</code> such as
+<code>ghc912</code> means its newest release.  Asking for one of haskell.nix’s own GHCs
+older than 9.6 is an evaluation error.</p>
+<p>On Windows, Template Haskell is only tested for <code>ucrt64</code>, not for <code>mingwW64</code>
+(msvcrt).</p>
 <p>The following table shows the Nixpkgs/GHC versions which are built/cached, and
 which of those are further tested.  If you use a combination of Nixpkgs version
 and GHC version which is in this table, you should hit our cache, saving
@@ -202,9 +198,22 @@ really should use an instance of Nixpkgs provided by <code>haskell.nix</code> it
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.8.4</td><td><code>ghc98</code> or <code>ghc984</code></td><td>Yes</td></tr>
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.10.3</td><td><code>ghc910</code> or <code>ghc9103</code></td><td>Yes</td></tr>
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.12.4</td><td><code>ghc912</code> or <code>ghc9124</code></td><td>Yes</td></tr>
+<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.1</td><td><code>ghc914</code> or <code>ghc9141</code></td><td>Yes</td></tr>
+<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.1 (LLVM backend)</td><td><code>ghc914llvm</code> or <code>ghc9141llvm</code></td><td>Yes</td></tr>
+<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14 (<a href="https://github.com/stable-haskell/ghc">stable-haskell</a>)</td><td><code>ghc914-sh</code></td><td>Yes</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.6.7</td><td><code>ghc96</code> or <code>ghc967</code></td><td>No</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.8.4</td><td><code>ghc98</code> or <code>ghc984</code></td><td>No</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.10.3</td><td><code>ghc910</code> or <code>ghc9103</code></td><td>No</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.12.4</td><td><code>ghc912</code> or <code>ghc9124</code></td><td>No</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.14.1</td><td><code>ghc914</code> or <code>ghc9141</code></td><td>No</td></tr>
 </tbody>
 </table>
 </div>
+<p>The 26.05 pin is cached for native builds only (cross compilers are built
+with nixpkgs-unstable), and its jobs do not run the tests.  It is the only pin
+built for x86_64-darwin (nixpkgs-unstable no longer supports it), so nothing
+is tested on x86_64-darwin.  There, use <code>haskellNix.sources.nixpkgs-2605</code>
+where the tutorials use <code>haskellNix.sources.nixpkgs-unstable</code>.</p>
 <p>See <a href="https://github.com/ican-group/haskell.nix/blob/master/ci.nix">ci.nix</a>
 for the source of truth about what is built and tested (in the off chance this
 document is out-of-sync with your checkout).</p>
@@ -215,8 +224,9 @@ settings from the table above.  For further information, see the <a href="../dev
 for how to pin Nixpkgs</a>.</p>
 <p>See
 <a href="https://github.com/ican-group/haskell.nix/blob/master/overlays/bootstrap.nix">overlays/bootstrap.nix</a>
-for a full list of all the valid <code>compiler-nix-name</code>s beyond what’s
-cached/tested in CI.  You’re free to use these, but be ready for longer build
+for a full list of the <code>compiler-nix-name</code>s beyond what’s cached/tested in CI
+(the names for GHCs older than 9.6 are still there, but they only throw an
+error).  You’re free to use these, but be ready for longer build
 times.</p>
 <p>Lastly, see <a href="../dev/adding-new-ghc.html">instructions on adding new GHC versions</a>
 in the event that what’s in <code>haskell.nix</code> doesn’t suit your needs.</p>
