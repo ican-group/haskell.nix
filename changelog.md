@@ -45,6 +45,21 @@ that will impact users.
     tracks.  This changes every project's plan-nix derivation, so plans
     are made again once.  For #1047.
 
+  * The v1 builder now runs the hsc2hs a cabal project's plan chose for
+    a package that asks for one as a build tool (`build-tool-depends:
+    hsc2hs:hsc2hs`, or the legacy `build-tools: hsc2hs`), as cabal
+    v2-build does, instead of always the compiler's.  The exception is
+    haskell.nix's patched hsc2hs (`usePatchedHsc2hs`), which every plan is
+    offered and gets whenever its version suits: a native build still uses
+    the compiler's in its place, and a cross build uses it as before.  So a
+    project whose plan picks the patched hsc2hs is unchanged; one whose plan
+    picks another (its constraints, `usePatchedHsc2hs = false`, or its own
+    `active-repositories` without `haskell-nix-hsc2hs`) now builds that
+    hsc2hs and uses it, natively and cross (except a Windows cross build
+    and an hsc2hs older than 0.68.8, which has no `--via-asm`).  Stack
+    projects are unchanged.
+    For #1772.
+
 ## November 26, 2026
 
   * `ghc914-sh`'s boot libraries now have ordinary hashed unit ids

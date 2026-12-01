@@ -449,20 +449,37 @@ let
       then p { inherit (package.identifier) version; }
       else p) build-tools;
 
-  # The hsc2hs to run.  Normally the compiler's, which is first in PATH
-  # anyway (so hsc2hs is never wanted from build-tools, see below).  The
-  # exception is a cross build whose plan chose haskell.nix's patched hsc2hs
-  # (overlays/hsc2hs.nix, `usePatchedHsc2hs`): that one computes all of a
-  # file's constants in a single C compilation instead of several per
-  # constant.  Not for native builds, where hsc2hs runs a test program
-  # directly and the patched one has nothing to add, so they need not
-  # build it.
+  # The hsc2hs to run.  When the package asks for hsc2hs as a build tool
+  # (`build-tool-depends: hsc2hs:hsc2hs`, or the legacy `build-tools`) and
+  # the build tool was planned by cabal (it has a unit id: in a cabal
+  # project, the project's plan), that one: the version the plan chose,
+  # which is the one cabal v2-build (and so the v2 builder) runs (#1772).
+  # Otherwise the compiler's, which is first in PATH anyway (so hsc2hs is
+  # never wanted from build-tools, see below).  A stack project's build
+  # tools come from its snapshot, not from a plan, so it keeps the
+  # compiler's.  So does a Windows cross build whose plan chose an hsc2hs
+  # older than 0.68.8, which has no `--via-asm` (passed below).
+  #
+  # The exception is haskell.nix's patched hsc2hs (overlays/hsc2hs.nix,
+  # `usePatchedHsc2hs`), which every plan is offered and gets whenever its
+  # version suits.  It computes all of a file's constants in a single C
+  # compilation instead of several per constant, which is what a cross build
+  # wants it for.  A native build keeps the compiler's: there hsc2hs runs a
+  # test program directly and the patched one has nothing to add, so native
+  # builds need not build it.
   planHsc2hs = lib.findFirst (x: x != null
-      && x.identifier.name or "" == "hsc2hs"
-      && x.identifier.version or "" == buildPackages.haskell-nix.hsc2hs-patched-version)
+      && x.identifier.name or "" == "hsc2hs")
     null resolvedBuildTools;
+  usePlanHsc2hs = planHsc2hs != null
+    && (if planHsc2hs.identifier.version or ""
+             == buildPackages.haskell-nix.hsc2hs-patched-version
+          then haskellLib.isCrossHost
+          else planHsc2hs.identifier.unit-id or null != null
+            && !(haskellLib.isCrossHost && stdenv.hostPlatform.isWindows
+                 && builtins.compareVersions
+                      (planHsc2hs.identifier.version or "0") "0.68.8" < 0));
   hsc2hsCommand =
-    if haskellLib.isCrossHost && planHsc2hs != null
+    if usePlanHsc2hs
       # A build tool is either the package or the exe component itself.
       then "${if planHsc2hs.isHaskell or false
                 then planHsc2hs.components.exes.hsc2hs
@@ -474,9 +491,9 @@ let
       then builtins.attrValues (c.components.exes or {})
       else [c])
       (builtins.filter (x: x != null
-        # We always exclude hsc2hs from build-tools because it is unecessary as it is provided by ghc
-        # and hsc2hs from ghc is first in PATH so the one from build-tools is never used.
-        # (The patched one, when used, is passed by path as `--with-hsc2hs`.)
+        # hsc2hs is never put on PATH from the build tools: the compiler's is
+        # first in PATH, and the plan's, when it is used, is passed by path
+        # as `--with-hsc2hs` (see `hsc2hsCommand`).
         && x.identifier.name or "" != "hsc2hs")
       resolvedBuildTools)) ++
     lib.optional (pkgconfig != []) buildPackages.cabalPkgConfigWrapperReal;

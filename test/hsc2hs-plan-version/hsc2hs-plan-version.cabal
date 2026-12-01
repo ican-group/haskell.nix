@@ -1,0 +1,16 @@
+cabal-version: 3.0
+name:          hsc2hs-plan-version
+version:       0.1.0.0
+license:       BSD-3-Clause
+build-type:    Simple
+
+executable hsc2hs-plan-version
+  main-is:            Main.hs
+  other-modules:      Constants
+  hs-source-dirs:     src
+  build-depends:      base
+  -- Any Hackage release, but not the patched hsc2hs haskell.nix offers every
+  -- plan (0.68.10.1), so the plan's hsc2hs is not one the builder special
+  -- cases.
+  build-tool-depends: hsc2hs:hsc2hs <0.68.10.1 || >=0.68.11
+  default-language:   Haskell2010
