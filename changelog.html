@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b778e0fb.js";
+            window.path_to_searchindex_js = "searchindex-627b1a75.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -176,6 +176,20 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-1-2026"><a class="header" href="#december-1-2026">December 1, 2026</a></h2>
+<ul>
+<li>A component’s haddock derivation now uses only the <code>doc</code> output of
+its dependencies’ haddock derivations.  It used to read their docs
+package DBs from their <code>configFiles</code> output too, which a
+<code>shellFor { withHoogle = true; }</code> does not keep alive: once the
+garbage collector had removed those, any change below a package
+rebuilt the haddock derivation of every package in the closure, docs
+included (Nix warned “rewriting hashes in ‘…-haddock’; cross
+fingers”, #1063).  The links to transitive dependencies’ docs are now
+listed in each haddock derivation’s <code>doc</code> output
+(<code>nix-support/haddock-links</code>).  Every haddock derivation is rebuilt
+once.</li>
+</ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
 <ul>
 <li><code>ghc914-sh</code>’s boot libraries now have ordinary hashed unit ids
