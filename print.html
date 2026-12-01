@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a47e7865.js";
+            window.path_to_searchindex_js = "searchindex-3c52c9d5.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -6798,8 +6798,13 @@ the host) and added to <code>nativeBuildInputs</code>.</p>
 <p><code>builder/comp-builder.nix</code> computes the <code>Setup.hs configure</code> command
 line from a fixed set of inputs:</p>
 <ul>
-<li><code>--with-ghc=</code>, <code>--with-ghc-pkg=</code>, <code>--with-hsc2hs=</code> (cross-aware via
-<code>${ghc.targetPrefix}</code>),</li>
+<li><code>--with-ghc=</code>, <code>--with-ghc-pkg=</code> (cross-aware via <code>${ghc.targetPrefix}</code>),</li>
+<li><code>--with-hsc2hs=</code>: the compiler’s (<code>${ghc.targetPrefix}hsc2hs</code>), unless
+the package has hsc2hs among its build tools and the cabal plan chose it
+(it has a plan unit id), in which case the plan’s (the version cabal
+v2-build would run).  haskell.nix’s patched hsc2hs (<code>usePatchedHsc2hs</code>)
+is only used for cross builds: a native one keeps the compiler’s in its
+place,</li>
 <li><code>--with-gcc=</code>, <code>--with-ar=</code>, <code>--with-strip=</code>, <code>--with-ld=</code> from the
 cross stdenv’s <code>cc.targetPrefix</code> / <code>cc.bintools.targetPrefix</code>,</li>
 <li><code>--with-pkg-config=</code> from <code>buildPackages.cabalPkgConfigWrapperReal</code> (only
@@ -8288,6 +8293,21 @@ plan-nix build now asks whether it is a new package that git does not
 track yet: a flake or <code>cleanGit</code> source only has the files git
 tracks.  This changes every project’s plan-nix derivation, so plans
 are made again once.  For #1047.</p>
+</li>
+<li>
+<p>The v1 builder now runs the hsc2hs a cabal project’s plan chose for
+a package that asks for one as a build tool (<code>build-tool-depends: hsc2hs:hsc2hs</code>, or the legacy <code>build-tools: hsc2hs</code>), as cabal
+v2-build does, instead of always the compiler’s.  The exception is
+haskell.nix’s patched hsc2hs (<code>usePatchedHsc2hs</code>), which every plan is
+offered and gets whenever its version suits: a native build still uses
+the compiler’s in its place, and a cross build uses it as before.  So a
+project whose plan picks the patched hsc2hs is unchanged; one whose plan
+picks another (its constraints, <code>usePatchedHsc2hs = false</code>, or its own
+<code>active-repositories</code> without <code>haskell-nix-hsc2hs</code>) now builds that
+hsc2hs and uses it, natively and cross (except a Windows cross build
+and an hsc2hs older than 0.68.8, which has no <code>--via-asm</code>).  Stack
+projects are unchanged.
+For #1772.</p>
 </li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
