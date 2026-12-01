@@ -17,6 +17,12 @@
   # The BUILD machine's compiler of a two-stage (stable-haskell `-target`
   # cross) plan, or null.  See `twoStageScript` below.
 , buildGhc ? null
+  # Build-platform slices of another (the `pkgsBuildBuild`) project to put,
+  # with their closures, in the build stage: a mainline cross shell's setup
+  # deps and build tools (`crossCustomSetup` in shell-for-v2.nix).  Unlike a
+  # two-stage plan's build-machine slices they carry no
+  # `nix-support/build-machine` mark, and nor do their deps.
+, buildSlices ? []
 }:
 
 let
@@ -101,7 +107,7 @@ let
         fi
       fi
     }
-    ${addSlices}
+    ${addSlices}${addBuildSlices}
     for pkgdb in $out/host/*/package.conf.d; do
       [ -d "$pkgdb" ] || continue
       rm -f "$pkgdb/package.cache" "$pkgdb/package.cache.lock"
@@ -114,6 +120,28 @@ let
         --package-db="$out/build/$buildPlatformDir/package.conf.d" recache
     fi
   '';
+  # Puts the `buildSlices` closures in `build/<build platform>/`.  Empty
+  # without any, so that the stable-haskell shells' stores are unchanged.
+  addBuildSlices = lib.optionalString (buildSlices != []) (''
+    declare -A seenBuildDeps
+    addBuildDep() {
+      local d=$1
+      if [ -n "$d" ] && [ -d "$d/store" ] && [ -z "''${seenBuildDeps[$d]:-}" ]; then
+        seenBuildDeps[$d]=1
+        if [ -d "$d/store/host/$buildPlatformDir" ]; then
+          mkdir -p "$out/build/$buildPlatformDir"
+          lndir -silent "$d/store/host/$buildPlatformDir" "$out/build/$buildPlatformDir"
+        fi
+      fi
+    }
+  '' + lib.concatMapStrings (s: ''
+    addBuildDep ${s}
+    if [ -f ${s}/nix-support/transitive-deps ]; then
+      while IFS= read -r tdep; do
+        addBuildDep "$tdep"
+      done < ${s}/nix-support/transitive-deps
+    fi
+  '') buildSlices);
   addSlices = lib.concatMapStrings (s: ''
     addDep ${s}
     if [ -f ${s}/nix-support/transitive-deps ]; then

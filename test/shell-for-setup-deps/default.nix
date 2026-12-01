@@ -1,4 +1,4 @@
-{ stdenv, lib, cabal-install, cabalProject', runCommand, testSrc, compiler-nix-name, evalPackages, evalSystem, testCabalProjectLocal, testInputMap, buildPackages, pkgsBuildBuild }:
+{ stdenv, lib, cabal-install, cabalProject', runCommand, testSrc, compiler-nix-name, evalPackages, evalSystem, testCabalProjectLocal, testInputMap, buildPackages }:
 
 with lib;
 
@@ -28,32 +28,32 @@ let
 
   # `cross-setup` builds the package with a v2 cross shell's own `cabal`,
   # from the project's prepopulated index and without network access.  The
-  # shell has to provide the custom `Setup.hs`'s `setup-depends` where that
-  # cabal looks for them, or it rebuilds every one of them from source
-  # (#1388).  Where they belong depends on the plan:
+  # custom `Setup.hs` runs on the build machine, so the shell's cabal has to
+  # compile it with the BUILD compiler (the shell's `with-build-compiler`),
+  # against build-stage units (`store/build/<platform>/`), and the shell has
+  # to provide those, or cabal rebuilds every `setup-depends` from source
+  # (#1388).  stable-haskell `-target` cross plans are two-stage anyway; a
+  # mainline cross shell plans in two stages because `pkg` has a custom
+  # setup, as its slices do.
   #
-  # * stable-haskell `-target` cross plans are two-stage: `Setup.hs` is
-  #   compiled with the BUILD compiler, against build-stage units
-  #   (`store/build/<platform>/`), and runs on the build machine.  Covered:
-  #   ghcjs and musl64 (whose host and build platform dirs have the same
-  #   name).  Not covered: mingwW64, whose shell fails the host-stage solve
-  #   before getting this far (the store's `time` is "broken, missing
-  #   dependency Win32", on master too).
-  # * mainline compilers plan cross projects single-stage: `Setup.hs` is
-  #   compiled with the cross compiler, against host units.  Only the
-  #   JavaScript backend can run the result on the build machine (with
-  #   node), and only from GHC 9.12, whose JS rts exports `HEAP8` (see
-  #   overlays/bootstrap.nix).  The v1 shell is not covered: its plan solves
-  #   the setup scope differently from the shell's cabal.
+  # Covered: ghcjs, and for ghc914-sh musl64 (whose host and build
+  # platform dirs have the same name).  Not covered:
+  # * mainline musl64 on x86_64: the fork cabal does not count it as a
+  #   cross build ("there is no build machine because the build is not
+  #   cross-compiling"), and the shell's cabal computes other ids for the
+  #   host libraries than the slices', with or without a build compiler.
+  # * mingwW64, whose ghc914-sh shell fails the host-stage solve before
+  #   getting this far (the store's `time` is "broken, missing dependency
+  #   Win32", on master too).
+  # * the v1 shell: its (mainline) cabal can only compile the setup with
+  #   the cross compiler.
   compiler = buildPackages.haskell-nix.compiler.${compiler-nix-name};
   isStableHaskell = compiler.isStableHaskell or false;
   crossSetupDisabled =
-    if isStableHaskell
-      then !(stdenv.hostPlatform.isGhcjs
-             || (stdenv.hostPlatform.isMusl && stdenv.hostPlatform.isx86_64
-                 && !stdenv.buildPlatform.isMusl && stdenv.buildPlatform.isx86_64))
-      else !stdenv.hostPlatform.isGhcjs
-        || builtins.compareVersions compiler.version "9.12" < 0;
+    !(stdenv.hostPlatform.isGhcjs
+      || (isStableHaskell
+          && stdenv.hostPlatform.isMusl && stdenv.hostPlatform.isx86_64
+          && !stdenv.buildPlatform.isMusl && stdenv.buildPlatform.isx86_64));
 
   projectV2 = project.appendModule {
     builderVersion = 2;
@@ -103,8 +103,7 @@ in lib.recurseIntoAttrs ({
   cross-setup = stdenv.mkDerivation {
     name = "shell-for-setup-deps-cross-setup-test";
 
-    nativeBuildInputs = envV2.nativeBuildInputs
-      ++ lib.optional (!isStableHaskell) pkgsBuildBuild.nodejs;
+    nativeBuildInputs = envV2.nativeBuildInputs;
     buildInputs = envV2.buildInputs;
 
     buildCommand = ''
@@ -122,26 +121,10 @@ in lib.recurseIntoAttrs ({
       # the cabal store from the shell's composed store.
       source ${buildPackages.writeText "v2-shell-hook" envV2.shellHook}
 
-    '' + (if isStableHaskell then ''
-      cabal v2-build -v2 lib:pkg 2>&1 | tee build.log
-    '' else ''
-      # A JavaScript program starts with `#!/usr/bin/env node`.  Where there
-      # is a /usr/bin/env (the darwin sandbox, or outside one) cabal runs the
-      # custom `Setup` itself and this builds `pkg`.  The Linux sandbox has
-      # none, so cabal compiles and links the `Setup` but cannot start it
-      # (and relinks it on every run, so patching the line does not stick).
-      # Then run the `Setup` command cabal logged with node instead, so its
-      # `configure` (which lexes `pkg.cabal`) runs on every platform.
-      ${targetPrefix}cabal v2-build -v2 lib:pkg 2>&1 | tee build.log || {
-        grep -q "/setup/setup: createProcess: execvpe: does not exist" build.log
-        setupCmd=$(sed -n "s|^Running: \(.*/pkg-0.1.0.0/setup/setup '--working-dir=.*\)|\1|p" build.log | head -1)
-        if [ -z "$setupCmd" ]; then
-          echo "FAIL: cabal did not log the Setup command it could not start" >&2
-          exit 1
-        fi
-        eval "node $setupCmd"
-      }
-    '') + ''
+      # A mainline cross compiler is prefixed, and so is the cabal wrapper
+      # that tells cabal about it.  (ghc914-sh is a `-target` compiler,
+      # whose shell's cabal is plain `cabal`.)
+      ${if isStableHaskell then "" else targetPrefix}cabal v2-build -v2 lib:pkg 2>&1 | tee build.log
 
       # Only `pkg` itself may be built: everything else, the setup's
       # dependencies included, comes from the shell's store.  (A plan line
@@ -151,13 +134,13 @@ in lib.recurseIntoAttrs ({
         echo "FAIL: cabal planned the packages above from source instead of reusing the shell's" >&2
         exit 1
       fi
-    '' + (if isStableHaskell then ''
+
       # cabal compiled the `Setup` with the build compiler (the shell's
       # `with-build-compiler`), so it is a build machine executable and
       # runs here.
       # (Not `grep -q` in the pipeline: it stops at the first match, and
       # under pipefail the first grep's broken pipe then fails the test.)
-      buildCompiler=$(sed -n 's/^with-build-compiler: //p' cabal.project.local)
+      buildCompiler=${toString envV2.buildCompiler}
       if [ -z "$buildCompiler" ] \
          || ! grep -F "Running: $buildCompiler " build.log | grep -- "--make .*pkg-0.1.0.0/setup" > /dev/null; then
         echo "FAIL: Setup.hs was not compiled with the build compiler ($buildCompiler)" >&2
@@ -169,14 +152,6 @@ in lib.recurseIntoAttrs ({
         exit 1
       fi
       "$setup" --version
-    '' else ''
-      # cabal compiled the `Setup` with the cross compiler, for the host.
-      grep -qE "^Running: [^ ]*/${targetPrefix}ghc .*--make .*setup" build.log || {
-        echo "FAIL: cabal did not compile Setup.hs with the cross compiler" >&2
-        exit 1
-      }
-      node dist-newstyle/build/*/*/pkg-*/setup/setup --version
-    '') + ''
 
       touch $out
     '';
