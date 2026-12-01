@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8a96fafc.js";
+            window.path_to_searchindex_js = "searchindex-a47e7865.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -8280,6 +8280,14 @@ haskell.nix suggests is worked out from that fetch, so for a
 repository with submodules the suggestion never matched, and the
 package was missing the submodules’ files.  The submodules now have
 to be reachable when the project is evaluated.  For #1219.</p>
+</li>
+<li>
+<p>When <code>cabal.project</code> names a package location that does not exist, a
+glob that matches nothing, or a directory with no <code>.cabal</code> file, the
+plan-nix build now asks whether it is a new package that git does not
+track yet: a flake or <code>cleanGit</code> source only has the files git
+tracks.  This changes every project’s plan-nix derivation, so plans
+are made again once.  For #1047.</p>
 </li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
