@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3c52c9d5.js";
+            window.path_to_searchindex_js = "../searchindex-cc80f106.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -1297,6 +1297,29 @@ must match what the plan was made with; prefer a <code>ghc-options:</code> stanz
 <h2 id="packagesnamepackageauthor"><a class="header" href="#packagesnamepackageauthor"><code>packages.&lt;name&gt;.package.author</code></a></h2>
 <p>The package’s <code>author</code>.  From the <code>.cabal</code> file (set by the generated package expression).</p>
 <p><strong>Type</strong>: string</p>
+<h2 id="packagesnamepackageautoreconf"><a class="header" href="#packagesnamepackageautoreconf"><code>packages.&lt;name&gt;.package.autoreconf</code></a></h2>
+<p>Run <code>autoreconf -fi</code> in the package directory (after patching)
+before configuring it, to make the <code>configure</code> script a
+<code>build-type: Configure</code> package needs.  Hackage sdists ship
+<code>configure</code>, but a package from a git repository or a local
+directory often has only <code>configure.ac</code>.</p>
+<p>For local packages and <code>source-repository-package</code>s with
+<code>build-type: Configure</code> it defaults to whether the source has a
+<code>configure.ac</code> (or <code>configure.in</code>) and no <code>configure</code>.  That is
+only worked out for sources that are already on disk at evaluation
+time (local directories, store paths, <code>inputMap</code> entries, and
+<code>source-repository-package</code>s without a <code>--sha256</code>); for a source
+that is a derivation’s output (such as a <code>source-repository-package</code>
+with a <code>--sha256</code>, fetched with <code>fetchgit</code>) set it to <code>true</code> by
+hand.  Set it to <code>false</code> to turn it off.  It is <code>false</code> for every
+other package.</p>
+<p>With <code>builderVersion = 2</code> it does not help a
+<code>source-repository-package</code>: cabal builds that from an sdist of the
+repository, which leaves out a <code>configure</code> the <code>.cabal</code> file does
+not list (as <code>cabal-install</code> does).</p>
+<p><strong>Type</strong>: boolean</p>
+<p><strong>Default</strong>: <code>true</code> for a local <code>build-type: Configure</code> package whose source has
+a <code>configure.ac</code> (or <code>configure.in</code>) but no <code>configure</code></p>
 <h2 id="packagesnamepackagebuildtype"><a class="header" href="#packagesnamepackagebuildtype"><code>packages.&lt;name&gt;.package.buildType</code></a></h2>
 <p>The package’s <code>build-type</code> (<code>Simple</code>, <code>Configure</code>, <code>Make</code> or
 <code>Custom</code>).  From the <code>.cabal</code> file (set by the generated package expression).</p>

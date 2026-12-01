@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-3c52c9d5.js";
+            window.path_to_searchindex_js = "searchindex-cc80f106.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -238,6 +238,20 @@ hsc2hs and uses it, natively and cross (except a Windows cross build
 and an hsc2hs older than 0.68.8, which has no <code>--via-asm</code>).  Stack
 projects are unchanged.
 For #1772.</p>
+</li>
+<li>
+<p>A local <code>build-type: Configure</code> package (in the project, or a
+<code>source-repository-package</code>) whose source has <code>configure.ac</code> but no
+generated <code>configure</code> script now gets one: haskell.nix runs
+<code>autoreconf -fi</code> before configuring it, where it used to fail with
+“configure script not found”.  This is the new
+<code>packages.&lt;name&gt;.package.autoreconf</code> option, which defaults to
+whether the source needs it (Hackage sdists ship <code>configure</code>, so other
+packages are unchanged).  Set it yourself where that cannot be worked
+out at evaluation time, such as a <code>source-repository-package</code> with a
+<code>--sha256</code>.  With <code>builderVersion = 2</code> it does not cover
+<code>source-repository-package</code>s, which cabal builds from an sdist that
+leaves out an unlisted <code>configure</code>.</p>
 </li>
 </ul>
 <h2 id="november-26-2026"><a class="header" href="#november-26-2026">November 26, 2026</a></h2>
