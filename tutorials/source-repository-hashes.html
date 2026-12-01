@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-de12a961.js";
+            window.path_to_searchindex_js = "../searchindex-63311d32.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -337,6 +337,28 @@ inputMap = {
   "git@github.com:my-org/my-private-repo.git" = inputs.my-private-repo;
 };
 </code></pre>
+<h2 id="local-no-index-repositories-filenoindex"><a class="header" href="#local-no-index-repositories-filenoindex">Local no-index repositories (<code>file+noindex</code>)</a></h2>
+<p>A cabal <code>repository</code> can also be a directory of package tarballs
+(<code>&lt;package&gt;-&lt;version&gt;.tar.gz</code>) with no index:</p>
+<pre><code class="language-cabal">repository my-local-packages
+  url: file+noindex:///home/me/my-local-packages
+</code></pre>
+<p>The directory has to be in the Nix store to be read when haskell.nix plans
+the project, so pass it in with <code>inputMap</code>, keyed by the <code>url</code> as written in
+the <code>cabal.project</code> file:</p>
+<pre><code class="language-nix">inputMap = {
+  "file+noindex:///home/me/my-local-packages" = ./my-local-packages;
+};
+</code></pre>
+<p>haskell.nix plans with a copy of the directory that has its
+<code>noindex.cache</code> already made (so <code>#shared-cache</code> makes no difference to the
+plan), and builds each package from its tarball in the directory, fetched by
+the hash cabal recorded in the plan.  For a repository declared in
+<code>cabalProjectLocal</code>, the <code>cabal.project.local</code> that a <code>builderVersion = 2</code>
+<code>shellFor</code> shell writes points at the directory with <code>#shared-cache</code>, so the
+shell’s <code>cabal</code> keeps its cache in its own <code>CABAL_DIR</code>.  A repository in
+<code>cabal.project</code> itself is read by the shell’s <code>cabal</code> as written, so there
+its <code>url</code> has to name the directory on your machine.</p>
 
                     </main>
 

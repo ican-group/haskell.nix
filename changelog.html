@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-de12a961.js";
+            window.path_to_searchindex_js = "searchindex-63311d32.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -263,6 +263,16 @@ Hydra) these no longer need a hash spelled out.  Git <code>extra-deps</code>
 still do: their lock entries hold a pantry tree key, not a hash Nix
 can check.  Also, with a resolver fetched by URL, <code>project.stack-nix</code>
 is no longer regenerated whenever any file of the project changes.</p>
+</li>
+<li>
+<p>A <code>cabal.project</code> can use a local no-index repository (<code>repository</code>
+with <code>url: file+noindex:///...</code>, a directory of package tarballs).
+Pass the directory in with <code>inputMap</code>, keyed by the <code>url</code>; see
+“Local no-index repositories” in the source repository hashes
+tutorial.  It used to be treated as a Hackage-style repository
+(<code>00-index.tar.gz ... does not exist</code>), or, without an <code>inputMap</code>
+entry, cabal could not write its cache into the read-only <code>CABAL_DIR</code>
+and the solver saw none of its packages.</p>
 </li>
 </ul>
 <h2 id="november-30-2026"><a class="header" href="#november-30-2026">November 30, 2026</a></h2>
