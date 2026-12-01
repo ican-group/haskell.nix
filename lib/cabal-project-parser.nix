@@ -13,6 +13,29 @@ let
     let n = pkgs.lib.lists.foldr (x: acc: if pred x then acc + 1 else 0) 0 list;
     in { fst = pkgs.lib.lists.take n list; snd = pkgs.lib.lists.drop n list; };
 
+  # A line cabal skips when it works out a stanza's layout: a blank line,
+  # or a comment (but not the `--sha256:` "comment" haskell.nix reads).
+  ignorableLine = s:
+    builtins.match "[ \t]*" s != null
+    || (builtins.match "[ \t]*--.*" s != null && builtins.match "[ \t]*--sha256.*" s == null);
+
+  # Split the lines of a stanza body from the lines that follow it: like
+  # `span inBlock`, except that a blank or comment line that is not indented
+  # does not end the stanza when a later line of the stanza follows it.
+  # cabal skips those lines, and stopping at them dropped the fields after
+  # them (#1952).  Where no such line follows, this splits exactly as
+  # `span inBlock` does, so project text that already parsed is unchanged.
+  spanBlock = inBlock: list:
+    let
+      old = span inBlock list;
+      x = span (s: inBlock s || ignorableLine s) list;
+      # How many lines of `x.fst` there are up to and including its last
+      # line that is in the stanza and not ignorable.
+      lastField = pkgs.lib.foldl' pkgs.lib.max 0
+        (pkgs.lib.imap1 (i: s: if inBlock s && !ignorableLine s then i else 0) x.fst);
+      n = pkgs.lib.max (builtins.length old.fst) lastField;
+    in { fst = pkgs.lib.lists.take n list; snd = pkgs.lib.lists.drop n list; };
+
   # Look for a index-state: field in the cabal.project file
   parseIndexState = rawCabalProject:
       let
@@ -88,7 +111,10 @@ let
           if name != null
             then nextState name (contextStr + s) # Append another line to the current attribute
             else __trace "Expected attribute but found `${s}`" { inherit name attrs; }
-    ) { name = null; attrs = {}; } (stripComments (unindent blockLines))).attrs;
+    ) { name = null; attrs = {}; } (stripComments (unindent (
+      # Drop blank and comment lines first, so the indentation `unindent`
+      # takes from the first line is a field's.
+      pkgs.lib.filter (s: !ignorableLine s) blockLines)))).attrs;
 
   # Gets data for all the repositories to fetch
   # A comment like
@@ -120,7 +146,7 @@ let
   # See tests/unit.nix for examples of input and output.
   parseSourceRepositoryPackageBlock = cabalProjectFileName: sha256map: source-repo-override: indentation: block:
     let
-      x = span (pkgs.lib.strings.hasPrefix (indentation + " ")) (pkgs.lib.splitString "\n" block);
+      x = spanBlock (pkgs.lib.strings.hasPrefix (indentation + " ")) (pkgs.lib.splitString "\n" block);
       attrs = parseBlockLines x.fst;
       overrideSourceRepo = sourceRepo: (source-repo-override.${builtins.unsafeDiscardStringContext sourceRepo.url} or (pkgs.lib.id)) sourceRepo;
     in
@@ -161,7 +187,7 @@ let
     let
       lines = pkgs.lib.splitString "\n" block;
       # The first line will contain the repository name.
-      x = span (pkgs.lib.strings.hasPrefix " ") (__tail lines);
+      x = spanBlock (pkgs.lib.strings.hasPrefix " ") (__tail lines);
       attrs = parseBlockLines x.fst;
       # Strip context for attribute name lookups (context on attrs values
       # can cause "not allowed to refer to a store path" errors in attr names)

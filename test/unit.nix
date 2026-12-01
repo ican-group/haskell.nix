@@ -629,6 +629,99 @@ lib.runTests {
     };
   };
 
+  # Blank lines inside the block (#1952): the fields after them are still
+  # part of it, and the blank lines after its last line stay in the
+  # following text.
+  testParseBlockBlankLines = {
+    expr = __toJSON (haskellLib.parseSourceRepositoryPackageBlock "cabal.project" {} {} "" ''
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+        subdir:
+
+          dir1
+          dir2
+        --sha256: 077j5j3j86qy1wnabjlrg4dmqy1fv037dyq3xb8ch4ickpxxs123
+
+      -- end of block
+    '');
+    expected = __toJSON {
+      followingText = "\n-- end of block\n";
+      indentation = "";
+      sourceRepo = testRepoData // { subdirs = ["dir1" "dir2"]; };
+    };
+  };
+
+  # Blank lines that only follow the block split as they always have.
+  testParseBlockTrailingBlankLines = {
+    expr = __toJSON (haskellLib.parseSourceRepositoryPackageBlock "cabal.project" {} {} "" ''
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+        --sha256: 077j5j3j86qy1wnabjlrg4dmqy1fv037dyq3xb8ch4ickpxxs123
+
+
+      -- end of block
+    '');
+    expected = __toJSON {
+      followingText = "\n\n-- end of block\n";
+      indentation = "";
+      sourceRepo = testRepoData // { subdirs = ["."]; };
+    };
+  };
+
+  # A blank line straight after the header, and a comment that is not
+  # indented, are skipped like the blank lines between fields (#1952).
+  testParseBlockLeadingBlankAndComment = {
+    expr = __toJSON (haskellLib.parseSourceRepositoryPackageBlock "cabal.project" {} {} "" ''
+
+        type: git
+        location: https://github.com/ican-group/haskell.nix.git
+      -- the pinned commit
+        tag: 487eea1c249537d34c27f6143dff2b9d5586c657
+        --sha256: 077j5j3j86qy1wnabjlrg4dmqy1fv037dyq3xb8ch4ickpxxs123
+      -- end of block
+    '');
+    expected = __toJSON {
+      followingText = "-- end of block\n";
+      indentation = "";
+      sourceRepo = testRepoData // { subdirs = ["."]; };
+    };
+  };
+
+  # Text after the block that split the same way before #1952 still does:
+  # lines with only spaces, and indented comments, that follow a blank line
+  # after the block stay in the following text; a line with only spaces
+  # straight after the block is still part of it.
+  testParseBlockFollowingTextUnchanged = {
+    expr = map (block: (haskellLib.parseSourceRepositoryPackageBlock "cabal.project" {} {} "" block).followingText) [
+      "  type: git\n  location: https://github.com/ican-group/haskell.nix.git\n  tag: 487eea1c249537d34c27f6143dff2b9d5586c657\n\n  \n\npackages: .\n"
+      "  type: git\n  location: https://github.com/ican-group/haskell.nix.git\n  tag: 487eea1c249537d34c27f6143dff2b9d5586c657\n\n  -- packages\npackages: .\n"
+      "  type: git\n  location: https://github.com/ican-group/haskell.nix.git\n  tag: 487eea1c249537d34c27f6143dff2b9d5586c657\n  \npackages: .\n"
+    ];
+    expected = [
+      "\n  \n\npackages: .\n"
+      "\n  -- packages\npackages: .\n"
+      "packages: .\n"
+    ];
+  };
+
+  # A `repository` block keeps the fields after blank lines too (#1952).
+  testParseRepositoryBlockBlankLines = {
+    expr = map (field: lib.hasInfix "\n  ${field}\n"
+      (haskellLib.parseRepositoryBlock evalPackages "cabal.project" null {} (throw "nix-tools is not needed") ''
+        foo
+
+          url: https://example.com/foo
+
+          secure: True
+
+        packages: .
+      '').repoContents.buildCommand) [ "url: https://example.com/foo" "secure: True" ];
+    expected = [ true true ];
+  };
+
   # A commented-out `-- --sha256:` line must be dropped (not appended to the
   # previous field), and a `--` inside a value (no leading whitespace) is not
   # a comment.
