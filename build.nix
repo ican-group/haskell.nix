@@ -65,6 +65,9 @@ in rec {
         # are left out: HLS on them needs extra project configuration that this
         # plain `tool` call lacks.  The LLVM variants are left out because
         # building all of HLS through LLVM costs a lot of CI time for little use.
+        # GHC 9.14.2 changed the ActivationAnn API and ghc-exactprint 1.14.3.0
+        # (the latest) does not build against it yet.
+        && !(ghcFromTo "9.14.2" "9.14.3")
         && !(haskell.compiler.${compiler-nix-name}.isStableHaskell or false)
         && __match ".*llvm" compiler-nix-name == null) {
       "hls" = tool compiler-nix-name "haskell-language-server" {

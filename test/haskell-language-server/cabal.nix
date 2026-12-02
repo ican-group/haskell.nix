@@ -17,5 +17,8 @@ in lib.recurseIntoAttrs {
     || (buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false)
     || __match ".*llvm" compiler-nix-name != null
     || __compareVersions buildPackages.haskell-nix.compiler.${compiler-nix-name}.version "9.0.1" < 0
-    || __compareVersions buildPackages.haskell-nix.compiler.${compiler-nix-name}.version "9.15" >= 0;
+    || __compareVersions buildPackages.haskell-nix.compiler.${compiler-nix-name}.version "9.15" >= 0
+    # ghc-exactprint 1.14.3.0 does not build with 9.14.2 yet (see build.nix)
+    || (__compareVersions buildPackages.haskell-nix.compiler.${compiler-nix-name}.version "9.14.2" >= 0
+        && __compareVersions buildPackages.haskell-nix.compiler.${compiler-nix-name}.version "9.14.3" < 0);
 }
