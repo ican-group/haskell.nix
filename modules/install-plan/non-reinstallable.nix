@@ -30,6 +30,9 @@
       # `mtl` (via `exceptions`) and `pretty` (via `template-haskell`) were
       # missing for GHC 9.12/9.14.
       "ghci" "binary" "bytestring" "containers" "template-haskell" "array" "deepseq" "file-io" "filepath" "ghc-boot" "ghc-boot-th" "ghc-heap" "transformers" "unix" "directory" "time" "ghc-platform" "os-string" "exceptions" "mtl" "pretty" "stm" "ghc-experimental"]
+    # GHC 9.14.2 added these to the closure of `ghci`
+    ++ lib.optionals (builtins.compareVersions config.compiler.version "9.14.2" >= 0) [
+      "template-haskell-lift" "template-haskell-quasiquoter"]
     ++ lib.optionals (builtins.compareVersions config.compiler.version "8.11" < 0) [
       "ghcjs-prim" "ghcjs-th"]);
 }
