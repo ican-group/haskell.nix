@@ -1,6 +1,12 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 2, 2026
+
+  * Added GHC 9.14.2 (`ghc9142`).  `ghc914` (and `ghc914llvm`) now
+    mean 9.14.2, and `ghc9141` now warns that 9.14.2 is the latest 9.14
+    release.
+
 ## December 1, 2026
 
   * A component's haddock derivation now uses only the `doc` output of

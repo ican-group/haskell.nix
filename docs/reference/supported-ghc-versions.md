@@ -23,14 +23,14 @@ really should use an instance of Nixpkgs provided by `haskell.nix` itself.
 | unstable         | `nixpkgs-unstable` | 9.8.4       | `ghc98` or `ghc984`   | Yes           |
 | unstable         | `nixpkgs-unstable` | 9.10.3      | `ghc910` or `ghc9103` | Yes           |
 | unstable         | `nixpkgs-unstable` | 9.12.4      | `ghc912` or `ghc9124` | Yes           |
-| unstable         | `nixpkgs-unstable` | 9.14.1      | `ghc914` or `ghc9141` | Yes           |
-| unstable         | `nixpkgs-unstable` | 9.14.1 (LLVM backend) | `ghc914llvm` or `ghc9141llvm` | Yes |
+| unstable         | `nixpkgs-unstable` | 9.14.2      | `ghc914` or `ghc9142` | Yes           |
+| unstable         | `nixpkgs-unstable` | 9.14.2 (LLVM backend) | `ghc914llvm` or `ghc9142llvm` | Yes |
 | unstable         | `nixpkgs-unstable` | 9.14 ([stable-haskell](https://github.com/stable-haskell/ghc)) | `ghc914-sh` | Yes |
 | 26.05            | `nixpkgs-2605`     | 9.6.7       | `ghc96` or `ghc967`   | No            |
 | 26.05            | `nixpkgs-2605`     | 9.8.4       | `ghc98` or `ghc984`   | No            |
 | 26.05            | `nixpkgs-2605`     | 9.10.3      | `ghc910` or `ghc9103` | No            |
 | 26.05            | `nixpkgs-2605`     | 9.12.4      | `ghc912` or `ghc9124` | No            |
-| 26.05            | `nixpkgs-2605`     | 9.14.1      | `ghc914` or `ghc9141` | No            |
+| 26.05            | `nixpkgs-2605`     | 9.14.2      | `ghc914` or `ghc9142` | No            |
 
 The 26.05 pin is cached for native builds only (cross compilers are built
 with nixpkgs-unstable), and its jobs do not run the tests.  It is the only pin

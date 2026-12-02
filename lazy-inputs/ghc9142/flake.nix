@@ -4,7 +4,7 @@
   inputs = {
     ghc9142 = {
       flake = false;
-      url = "git+https://gitlab.haskell.org/ghc/ghc?ref=wip/9.14.2-backports&submodules=1";
+      url = "git+https://github.com/stable-haskell/ghc?ref=ghc-9.14.2-iog&submodules=1";
     };
   };
 

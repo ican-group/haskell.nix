@@ -13,7 +13,7 @@ let
       "9.8" = "9.8.4";
       "9.10" = "9.10.3";
       "9.12" = "9.12.4";
-      "9.14" = "9.14.1";
+      "9.14" = "9.14.2";
     };
     gitInputs = {
       ghc96X = "9.6.7";
@@ -356,11 +356,6 @@ in {
                 # patch no longer applies. This variant keeps only the
                 # --wrappers-module additions.
                 ++ fromUntil "9.14.2"  "9.15"  ./patches/ghc/ghc-9.14.2-Cabal-3.14.patch
-                # The wip/9.14.2-backports branch still declares 9.14.1 in
-                # configure.ac, so GHC installs into lib/ghc-9.14.1 and the
-                # derivation (which expects 9.14.2) fails. Bump the source
-                # version to match. Drop this once the branch bumps itself.
-                ++ fromUntil "9.14.2"  "9.14.3"  ./patches/ghc/ghc-9.14.2-version.patch
 
                 # This patch will make windows stop emitting absolute relocations. This is one way in which binutils 2.36+ (with ASLR enabled), will just choke on the
                 # assembly we generate because it's always absolute (32bit) addressing modes.
@@ -411,11 +406,11 @@ in {
 
                 # See https://gitlab.haskell.org/ghc/ghc/-/merge_requests/15096
                 ++ fromUntil "9.6" "9.12.4" ./patches/ghc/ghc-16bit-elf-section-header-overflow.patch
-                # 9.14.1 shipped without the fix (upstream has it only from 10.0).  Without it
+                # 9.14.1 shipped without the fix (9.14.2 has it).  Without it
                 # the RTS linker takes section names from whichever section is #0xffff and can
                 # run arbitrary data as a `.init` function when loading the >65280-section
                 # profiled ghc-internal object (TH segfault in aarch64-musl build-profiled).
-                ++ fromUntil "9.14" "9.15" ./patches/ghc/ghc-16bit-elf-section-header-overflow.patch
+                ++ fromUntil "9.14" "9.14.2" ./patches/ghc/ghc-16bit-elf-section-header-overflow.patch
 
                 # TimerManager: registering threads publish only evaluated timeout queues.
                 # See https://gitlab.haskell.org/ghc/ghc/-/issues/9809 and
@@ -1328,12 +1323,7 @@ in {
 
                 ghc-patches = ghc-patches "9.14.1";
             });
-            # 9.14.2 is not released yet; it tracks the wip/9.14.2-backports
-            # branch on gitlab.haskell.org. It is intentionally not wrapped in
-            # traceWarnOld: latestVerMap stays at the latest *release* (9.14.1),
-            # so traceWarnOld would otherwise tag 9.14.2 with a backwards
-            # "out of date, upgrade to 9.14.1" hint.
-            ghc9142 = final.callPackage ../compiler/ghc {
+            ghc9142 = traceWarnOld "9.14" (final.callPackage ../compiler/ghc {
                 extra-passthru = { buildGHC = final.buildPackages.haskell-nix.compiler.ghc9142; };
 
                 bootPkgs = bootPkgsGhc94 // {
@@ -1370,7 +1360,7 @@ in {
                 src-spec.needsBooting = true;
 
                 ghc-patches = ghc-patches "9.14.2";
-            };
+            });
         } // (__listToAttrs (final.lib.mapAttrsToList (source-name: ver:
           let
             src = final.haskell-nix.sources.${source-name};

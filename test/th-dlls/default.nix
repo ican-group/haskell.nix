@@ -47,7 +47,7 @@ let
       # Static openssl seems to fail to load in iserv for musl
       packages.HsOpenSSL.components.library.libs = lib.optional pkgs.stdenv.hostPlatform.isMusl (pkgs.openssl.override { static = false; });
     })]
-    # GHC 9.14.1's RTS linker faults while running the merged GHCi
+    # GHC 9.14's RTS linker faults while running the merged GHCi
     # object's `.init_array`:
     #
     #   #0  0x000000030000000f in ?? ()
@@ -60,7 +60,7 @@ let
     # `HS<unit>.o` for `vector` is ~5.9MB and ends up placed above it,
     # leaving a truncated function pointer.  Only the profiling way has
     # `.init_array` entries at all (cost-centre registration), which is
-    # why the non-profiled variants are fine, and `ghc9141llvm` is
+    # why the non-profiled variants are fine, and the LLVM backend is
     # unaffected.  Dropping the merged object makes the RTS load the
     # `.a` members individually, which fits.
     #
@@ -69,7 +69,7 @@ let
     # remove this once GHC fixes the placement.
     ++ lib.optional (profiled && externalInterpreter
                   && stdenv.hostPlatform.isLinux
-                  && compiler-nix-name == "ghc9141") {
+                  && builtins.elem compiler-nix-name [ "ghc9141" "ghc9142" ]) {
       enableLibraryForGhci = false;
     };
     shell.nativeBuildInputs = [ buildPackages.haskell-nix.nix-tools-unchecked.exes.cabal ];
