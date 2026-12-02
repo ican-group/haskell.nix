@@ -380,9 +380,12 @@ let
             else ""
         }
         ${
-          # stable-ghc-9.14 (semaphore-compat 2) reports the `-jsem` protocol
-          # version it speaks; mainline 9.14.1 prints no such field.
+          # stable-ghc-9.14 and 9.14.2 (semaphore-compat 2) report the `-jsem`
+          # protocol version they speak; 9.14.1 and the ghc915 pin print no
+          # such field.
           if ghc.isStableHaskell or false
+             || (builtins.compareVersions ghc.version "9.14.2" >= 0
+                 && builtins.compareVersions ghc.version "9.15" < 0)
             then ''echo ',("Semaphore version","2")' ''
             else ""
         }
