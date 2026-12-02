@@ -144,6 +144,8 @@ in {
           sha256map =
             { "https://github.com/jgm/pandoc-citeproc"."0.17"
               = "0dxx8cp2xndpw3jwiawch2dkrkp15mil7pyx7dvd810pwc22pm2q"; };
+        An entry here takes precedence over a `--sha256` comment for the
+        same repository.
       '';
     };
     # FIXME is the last part of the description (`revision` blocks) still

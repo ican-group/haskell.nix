@@ -32,6 +32,8 @@
                      #       "https://raw.githubusercontent.com/input-output-hk/hackage-overlay-ghcjs/bfc363b9f879c360e0a0460ec0c18ec87222ec32"
                      #         = "sha256-g9xGgJqYmiczjxjQ5JOiK5KUUps+9+nlNGI/0SpSOpg=";
                      #     };
+                     # An entry here takes precedence over a `--sha256`
+                     # comment for the same repository.
 , inputMap ? {}
                      # An alternative to providing a `sha256` handy for flakes
                      # cabal.project file:
