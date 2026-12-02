@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-63311d32.js";
+            window.path_to_searchindex_js = "searchindex-e70cc7c9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -273,6 +273,14 @@ tutorial.  It used to be treated as a Hackage-style repository
 (<code>00-index.tar.gz ... does not exist</code>), or, without an <code>inputMap</code>
 entry, cabal could not write its cache into the read-only <code>CABAL_DIR</code>
 and the solver saw none of its packages.</p>
+</li>
+<li>
+<p>A <code>sha256map</code> entry now takes precedence over a <code>--sha256</code> comment in
+<code>cabal.project</code>, for both <code>source-repository-package</code> and
+<code>repository</code> stanzas.  A wrong hash in a <code>cabal.project</code> you cannot
+edit (one shipped on Hackage, or another project’s) can now be
+corrected with <code>sha256map</code>; before, the comment always won.  For
+#2305.</p>
 </li>
 </ul>
 <h2 id="november-30-2026"><a class="header" href="#november-30-2026">November 30, 2026</a></h2>

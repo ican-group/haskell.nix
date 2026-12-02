@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-63311d32.js";
+            window.path_to_searchindex_js = "../searchindex-e70cc7c9.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -274,6 +274,10 @@ let
 in
   pandoc.components.exes.pandoc
 </code></pre>
+<p>In a <code>cabal.project</code>, a <code>sha256map</code> entry takes precedence over a <code>--sha256</code>
+comment for the same repository, so it can also correct a wrong hash in a
+<code>cabal.project</code> you cannot edit (a trace notes when the two differ).  In a
+<code>stack.yaml</code> a <code># nix-sha256:</code> comment still wins over <code>sha256map</code>.</p>
 <h2 id="private-repositories"><a class="header" href="#private-repositories">Private repositories</a></h2>
 <p>A <code>--sha256</code> (or <code>sha256map</code>) makes haskell.nix fetch the repository with
 <code>fetchgit</code>, which runs inside the Nix build sandbox.  The sandbox has no
