@@ -1,0 +1,31 @@
+--- a/libraries/bytestring/cbits/is-valid-utf8.c
++++ b/libraries/bytestring/cbits/is-valid-utf8.c
+@@ -61,7 +61,7 @@ SUCH DAMAGE.
+ // 0x80 in every 'lane'.
+ static uint64_t const high_bits_mask = 0x8080808080808080ULL;
+
+-static inline uint64_t read_uint64(const uint64_t *p) {
++static inline uint64_t read_uint64(uint8_t const *p) {
+   uint64_t r;
+   memcpy(&r, p, 8);
+   return r;
+@@ -106,15 +106,14 @@ static inline int is_valid_utf8_fallback(uint8_t const *const src,
+       bool is_not_whitespace = byte > 32;
+       // If possible, do a block-check ahead.
+       if ((ptr + 32 < end) && is_not_whitespace) {
+-        uint64_t const *big_ptr = (uint64_t const *)ptr;
+         // Non-ASCII bytes have a set MSB. Thus, if we AND with 0x80 in every
+         // 'lane', we will get 0 if everything is ASCII, and something else
+         // otherwise.
+         uint64_t results[4] = {
+-            to_little_endian(read_uint64(big_ptr)) & high_bits_mask,
+-            to_little_endian(read_uint64((big_ptr + 1))) & high_bits_mask,
+-            to_little_endian(read_uint64((big_ptr + 2))) & high_bits_mask,
+-            to_little_endian(read_uint64((big_ptr + 3))) & high_bits_mask};
++            to_little_endian(read_uint64(ptr)) & high_bits_mask,
++            to_little_endian(read_uint64(ptr + 8)) & high_bits_mask,
++            to_little_endian(read_uint64(ptr + 16)) & high_bits_mask,
++            to_little_endian(read_uint64(ptr + 24)) & high_bits_mask};
+         if (results[0] == 0) {
+           ptr += 8;
+           if (results[1] == 0) {
