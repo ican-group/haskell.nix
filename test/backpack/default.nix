@@ -26,11 +26,13 @@ in lib.recurseIntoAttrs {
   build-mixins-v2 = projectV2.hsPkgs.backpack.components.exes.backpack-mixins;
 
   # Both instances of `greeter` must be linked, each with its own `Name`.
+  # The output is compared without `\r`: a Windows executable ends its
+  # lines with `\r\n`.
   run-mixins = stdenv.mkDerivation {
     name = "backpack-mixins-test";
     buildCommand = ''
       printf 'Hello, world!\nHello, backpack!\n' > expected
-      diff -u expected ${haskellLib.check mixins}/test-stdout
+      tr -d '\r' < ${haskellLib.check mixins}/test-stdout | diff -u expected -
       touch $out
     '';
     meta.platforms = lib.platforms.all;
