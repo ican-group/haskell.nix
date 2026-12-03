@@ -31,3 +31,20 @@ executable backpack
   mixins: backpack:consumer requires (Module as Mod)
   default-language: Haskell2010
   hs-source-dirs: exe
+
+library names
+  build-depends: base
+  exposed-modules: Names.World, Names.Backpack
+  default-language: Haskell2010
+  hs-source-dirs: names
+
+-- Two instances of another package's indefinite library, with the provided
+-- module renamed apart and the required signature filled by different modules.
+executable backpack-mixins
+  build-depends: base, greeter, backpack:names
+  main-is: Main.hs
+  mixins:
+    greeter (Greeter as Greeter.World) requires (Name as Names.World),
+    greeter (Greeter as Greeter.Backpack) requires (Name as Names.Backpack)
+  default-language: Haskell2010
+  hs-source-dirs: mixins

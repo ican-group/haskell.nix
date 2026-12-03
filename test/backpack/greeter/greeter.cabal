@@ -1,0 +1,13 @@
+cabal-version:       3.4
+name:                greeter
+version:             0.1.0.0
+license:             MIT
+build-type:          Simple
+
+-- An indefinite library in its own package: `backpack:backpack-mixins`
+-- instantiates it twice, renaming both what it provides and what it requires.
+library
+  build-depends: base
+  signatures: Name
+  exposed-modules: Greeter
+  default-language: Haskell2010
