@@ -211,7 +211,7 @@ QEMU's “core dumped” message alone does not prove that it wrote a core file.
 Investigation of [build 2014157](https://ci.zw3rk.com/build/2014157) on
 2026-10-02 isolated this failure to x86_64 QEMU running under Rosetta in
 nix-linux-builder's ARM64 Linux VM. The failing job was
-`x86_64-linux.unstable.ghc9141.aarch64-android-prebuilt.tests.th-dlls.build-profiled`.
+`x86_64-linux.unstable.ghc9142.aarch64-android-prebuilt.tests.th-dlls.build-profiled`.
 Reproductions reused the cached compiler, proxy, target interpreters, and
 package inputs:
 

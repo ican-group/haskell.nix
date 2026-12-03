@@ -101,11 +101,11 @@
         inherit (lib.systems.examples) aarch64-multiplatform-musl;
       } // lib.optionalAttrs (system == "aarch64-darwin"
           && nixpkgsName == "unstable"
-          && builtins.elem compiler-nix-name ["ghc9141" "ghc914-sh"]) {
+          && builtins.elem compiler-nix-name ["ghc9142" "ghc914-sh"]) {
         # darwin -> linux cross-compilation (compile side only — see the tests
         # gate in the cross section below), with target binaries run under
         # hyper-linux (`hl`) on Apple Silicon via the `hyper-linux` overlay.
-        # ghc9141 is the hadrian GHC 9.14; ghc914-sh the stable-haskell
+        # ghc9142 is the hadrian GHC 9.14; ghc914-sh the stable-haskell
         # cabalProject build.  Both the fully-static aarch64 (`aarch64-
         # multiplatform-musl`) and x86_64 (`musl64`) musl targets cross-compile;
         # note `hl` only *runs* aarch64 ELFs on this M1-class hardware (x86_64

@@ -2,7 +2,7 @@
 
 PYTHON ?= python3
 TIMEOUT ?= 600
-COMPILER ?= ghc9141
+COMPILER ?= ghc9142
 TEST_SUITE ?= unit-tests
 SYSTEM ?= x86_64-linux
 QEMU_ARG = $(if $(QEMU),--argstr qemu "$(QEMU)",)

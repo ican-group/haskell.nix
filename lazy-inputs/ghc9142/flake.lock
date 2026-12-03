@@ -1,0 +1,30 @@
+{
+  "nodes": {
+    "ghc9142": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796022393,
+        "narHash": "sha256-acucW+I9JXHRGsdbqk+aMB6rohLyHkY6WrgAZg7W1Cw=",
+        "ref": "ghc-9.14.2-iog",
+        "rev": "4639fd4387874d24e236db0ed3ed9e8642455677",
+        "revCount": 68701,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/stable-haskell/ghc"
+      },
+      "original": {
+        "ref": "ghc-9.14.2-iog",
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/stable-haskell/ghc"
+      }
+    },
+    "root": {
+      "inputs": {
+        "ghc9142": "ghc9142"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
