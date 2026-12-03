@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-e70cc7c9.js";
+            window.path_to_searchindex_js = "searchindex-3dbb5bff.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -1895,7 +1895,7 @@ QEMU’s “core dumped” message alone does not prove that it wrote a core fil
 <p>Investigation of <a href="https://ci.zw3rk.com/build/2014157">build 2014157</a> on
 2026-10-02 isolated this failure to x86_64 QEMU running under Rosetta in
 nix-linux-builder’s ARM64 Linux VM. The failing job was
-<code>x86_64-linux.unstable.ghc9141.aarch64-android-prebuilt.tests.th-dlls.build-profiled</code>.
+<code>x86_64-linux.unstable.ghc9142.aarch64-android-prebuilt.tests.th-dlls.build-profiled</code>.
 Reproductions reused the cached compiler, proxy, target interpreters, and
 package inputs:</p>
 <div class="table-wrapper">
@@ -3149,14 +3149,14 @@ really should use an instance of Nixpkgs provided by <code>haskell.nix</code> it
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.8.4</td><td><code>ghc98</code> or <code>ghc984</code></td><td>Yes</td></tr>
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.10.3</td><td><code>ghc910</code> or <code>ghc9103</code></td><td>Yes</td></tr>
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.12.4</td><td><code>ghc912</code> or <code>ghc9124</code></td><td>Yes</td></tr>
-<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.1</td><td><code>ghc914</code> or <code>ghc9141</code></td><td>Yes</td></tr>
-<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.1 (LLVM backend)</td><td><code>ghc914llvm</code> or <code>ghc9141llvm</code></td><td>Yes</td></tr>
+<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.2</td><td><code>ghc914</code> or <code>ghc9142</code></td><td>Yes</td></tr>
+<tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14.2 (LLVM backend)</td><td><code>ghc914llvm</code> or <code>ghc9142llvm</code></td><td>Yes</td></tr>
 <tr><td>unstable</td><td><code>nixpkgs-unstable</code></td><td>9.14 (<a href="https://github.com/stable-haskell/ghc">stable-haskell</a>)</td><td><code>ghc914-sh</code></td><td>Yes</td></tr>
 <tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.6.7</td><td><code>ghc96</code> or <code>ghc967</code></td><td>No</td></tr>
 <tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.8.4</td><td><code>ghc98</code> or <code>ghc984</code></td><td>No</td></tr>
 <tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.10.3</td><td><code>ghc910</code> or <code>ghc9103</code></td><td>No</td></tr>
 <tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.12.4</td><td><code>ghc912</code> or <code>ghc9124</code></td><td>No</td></tr>
-<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.14.1</td><td><code>ghc914</code> or <code>ghc9141</code></td><td>No</td></tr>
+<tr><td>26.05</td><td><code>nixpkgs-2605</code></td><td>9.14.2</td><td><code>ghc914</code> or <code>ghc9142</code></td><td>No</td></tr>
 </tbody>
 </table>
 </div>
@@ -8330,6 +8330,12 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-2-2026"><a class="header" href="#december-2-2026">December 2, 2026</a></h2>
+<ul>
+<li>Added GHC 9.14.2 (<code>ghc9142</code>).  <code>ghc914</code> (and <code>ghc914llvm</code>) now
+mean 9.14.2, and <code>ghc9141</code> now warns that 9.14.2 is the latest 9.14
+release.</li>
+</ul>
 <h2 id="december-1-2026"><a class="header" href="#december-1-2026">December 1, 2026</a></h2>
 <ul>
 <li>
