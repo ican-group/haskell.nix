@@ -1571,6 +1571,16 @@ ENDSCRIPT
         flags: +terminfo
       package text
         flags: +simdutf
+    ''
+    # As compiler/ghc/default.nix does for the hadrian GHCs
+    # (`disableLargeAddressSpace`): an RTS with the large address space
+    # reserves 1 TB at start-up, which iOS refuses ("memory allocation
+    # failed"), and aarch64-darwin GHCs build the libraries that go into iOS
+    # apps.  Appended rather than spliced in, so the project text (and every
+    # plan built from it) is unchanged on other platforms.
+    + lib.optionalString (hp.isDarwin && hp.isAarch64) ''
+      package rts
+        configure-options: --disable-large-address-space
     '';
 
     modules = [{
