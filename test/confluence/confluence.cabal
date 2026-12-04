@@ -1,0 +1,113 @@
+cabal-version: 3.0
+name:          confluence
+version:       0.1.0.0
+synopsis:      A tap-only puzzle about wave fronts meeting, built for many targets
+license:       MIT
+build-type:    Simple
+
+-- With a native darwin GHC cabal always sees os(osx); the iOS build of the
+-- library turns this on (see default.nix).
+flag ios
+  default: False
+  manual:  True
+
+-- haskell.nix's Android GHCs report the target OS as plain `linux`, so
+-- cabal sees os(linux) there, never os(android).  The android builds turn
+-- this on (see default.nix).
+flag android
+  default: False
+  manual:  True
+
+common shared
+  default-language: Haskell2010
+  build-depends:    base
+  ghc-options:      -Wall
+
+-- The `Platform` module (and, on mobile, `Exports`) is picked per target.
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    Confluence.Rng
+    Confluence.Game
+    Confluence.Scene
+    Confluence.Raster
+    Confluence.Ansi
+    Confluence.App
+    Confluence.SelfTest
+    Platform
+  if arch(javascript)
+    hs-source-dirs: platform/js
+  elif arch(wasm32)
+    hs-source-dirs: platform/wasm
+  elif os(windows)
+    hs-source-dirs:  platform/windows
+    c-sources:       cbits/windows/platform.c
+    extra-libraries: ntdll bcrypt
+  elif flag(android)
+    hs-source-dirs: platform/android platform/posix
+  elif os(osx) && flag(ios)
+    hs-source-dirs:  platform/ios
+    -- The C ABI of libconfluence.a (include/confluence.h).
+    exposed-modules: Exports
+    c-sources:       platform/ios/cbits/confluence_init.c
+    -- The oldest 64-bit iPhone CPU: no LSE atomics, which a native Mac
+    -- clang would otherwise emit.
+    cc-options:      -mcpu=apple-a7
+  elif os(osx)
+    hs-source-dirs: platform/darwin platform/posix
+  else
+    hs-source-dirs: platform/linux platform/posix
+    c-sources:      cbits/posix/linux.c
+
+-- Replays the built-in solutions; the output is identical on every target.
+executable confluence-selftest
+  import:         shared
+  hs-source-dirs: selftest
+  main-is:        Main.hs
+  build-depends:  confluence
+
+-- The interactive app: a terminal UI on posix, a GDI window on Windows and a
+-- canvas page for the web targets.
+executable confluence
+  import:         shared
+  main-is:        Main.hs
+  build-depends:  confluence
+  if arch(javascript)
+    hs-source-dirs: frontend/js
+    -- Needs GHC.JS.Foreign.Callback (GHC 9.8+).
+    if impl(ghc < 9.8)
+      buildable: False
+  elif arch(wasm32)
+    -- A browser reactor: no `main` export; web/boot-wasm.js calls
+    -- `_initialize` and then the JSFFI export `confluenceMain`.
+    hs-source-dirs: frontend/wasm
+    build-depends:  ghc-experimental
+    ghc-options:    -no-hs-main -optl-mexec-model=reactor
+                    -optl-Wl,--export=confluenceMain
+  elif os(windows)
+    hs-source-dirs:  frontend/windows
+    c-sources:       cbits/windows/window.c
+    extra-libraries: user32 gdi32
+  elif os(osx) && flag(ios)
+    buildable: False
+  else
+    -- Linux, macOS and Android: the terminal UI.
+    hs-source-dirs: frontend/posix platform/posix
+    other-modules:  Posix.Terminal
+    c-sources:      cbits/posix/terminal.c
+
+-- Android only: the JNI entry points for hosts/android, linked into
+-- libconfluence.so by nix/android.nix.  A separate (private) library
+-- because liblog and libjnigraphics exist only as shared libraries, while
+-- every android exe is linked statically; no exe depends on this one.
+library jni
+  import:          shared
+  hs-source-dirs:  platform/android/jni
+  build-depends:   confluence
+  if flag(android)
+    exposed-modules: Exports
+    c-sources:       platform/android/jni/onload.c
+    extra-libraries: log jnigraphics
+  else
+    buildable: False
