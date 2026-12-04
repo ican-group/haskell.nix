@@ -7,13 +7,12 @@
 # the C ABI (include/confluence.h) to replay the golden self-test, which
 # proves the exports, the RTS start-up and the RGBA renderer.
 #
-# CPU baseline: the hadrian aarch64-darwin GHCs build their C code for
-# apple-a7 (compiler/ghc/default.nix), the oldest 64-bit iPhone, and so do we
-# (cc-options in confluence.cabal, NIX_CFLAGS_COMPILE for libffi and gmp).
-# ghc914-sh does not (its RTS C code targets the M1 and may use LSE atomics,
-# which older iPhones lack); `ios-library` reports that, and fails only for
-# the compilers that should be clean.
-{ stdenv, lib, haskellLib, project, compiler-nix-name, expected, llvmStrip, sizeReport, ... }:
+# CPU baseline: the A12 (iPhone XS), the oldest iPhone iOS 18 runs on, and
+# what GHC's LLVM backend targets for `arm64-apple-darwin` (its llvm-targets
+# file).  Our C code (cc-options in confluence.cabal) and libffi and gmp
+# (NIX_CFLAGS_COMPILE) are built for it; a Mac's clang would otherwise target
+# the M1.
+{ stdenv, lib, haskellLib, project, expected, llvmStrip, sizeReport, ... }:
 
 let
   pkgs = project.pkgs;
@@ -21,16 +20,6 @@ let
 
   enabled = stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64
     && !haskellLib.isCrossHost;
-
-  # Code these compilers build needs an A12 (iPhone XS) or newer, so
-  # ios-library only counts the newer instructions:
-  #   * ghc914-sh compiles its C code (RTS, `base`'s cbits) for the build
-  #     machine rather than for apple-a7;
-  #   * GHC's LLVM backend targets `arm64-apple-darwin` with
-  #     `+v8.3a +lse +rcpc` (its llvm-targets file), and the llvm GHCs build
-  #     their own libraries with it.
-  a12Only = lib.hasSuffix "-sh" compiler-nix-name
-    || lib.hasSuffix "llvm" compiler-nix-name;
 
   # Cabal sees os(osx) here; the flag picks platform/ios and the exports.
   iosProject = project.appendModule {
@@ -51,15 +40,15 @@ let
     then iosProject.ghcWithPackages (ps: [ ps.confluence ])
     else iosProject.pkg-set.config.ghc.package;
 
-  # nixpkgs builds these for the Mac's default CPU (apple-m1); match the GHC
-  # libraries' apple-a7 baseline.  Use the cc-wrapper's per-platform
-  # variable, as a package may set `NIX_CFLAGS_COMPILE` itself.
-  a7 = drv: drv.overrideAttrs (old: {
+  # nixpkgs builds these for the Mac's default CPU (apple-m1); build them for
+  # the A12 baseline instead.  Use the cc-wrapper's per-platform variable, as
+  # a package may set `NIX_CFLAGS_COMPILE` itself.
+  a12 = drv: drv.overrideAttrs (old: {
     "NIX_CFLAGS_COMPILE_${stdenv.cc.suffixSalt}" =
-      (old."NIX_CFLAGS_COMPILE_${stdenv.cc.suffixSalt}" or "") + " -mcpu=apple-a7";
+      (old."NIX_CFLAGS_COMPILE_${stdenv.cc.suffixSalt}" or "") + " -mcpu=apple-a12";
   });
-  libffiStatic = a7 (pkgs.libffi.overrideAttrs (_: { dontDisableStatic = true; }));
-  gmpStatic = a7 (pkgs.gmp6.override { withStatic = true; });
+  libffiStatic = a12 (pkgs.libffi.overrideAttrs (_: { dontDisableStatic = true; }));
+  gmpStatic = a12 (pkgs.gmp6.override { withStatic = true; });
 
   # zw3rk/mobile-core-tools: rewrites LC_BUILD_VERSION (and the legacy
   # LC_VERSION_MIN_*) of each object in an archive from macOS to iOS.
@@ -197,7 +186,6 @@ in lib.optionalAttrs enabled {
       cp ${../hosts/ios/README.md} confluence-ios/README.md
       chmod -R u+w confluence-ios
 
-      lse=0
       for a in confluence-ios/lib/*.a; do
         ${mac2ios}/bin/mac2ios $a
         # Every Mach-O member must now have LC_BUILD_VERSION platform 2 (iOS).
@@ -208,17 +196,7 @@ in lib.optionalAttrs enabled {
           /cmd / { bv = 0 }
           bv && $1 == "platform" && ($2 == "2" || $2 == "IOS") { ok = 1 }
           END { done(); print a ": " n " objects, " bad + 0 " not iOS"; exit (bad > 0 || n == 0) }'
-        # ARMv8.1 atomics (LSE) and v8.3 RCPC loads, which an apple-a7
-        # cannot run.
-        n=$(${otool} -tv $a | grep -cE '\b(ldadd|ldclr|ldeor|ldset|ldsmax|ldsmin|ldumax|ldumin|swp|casp?|ldapu?r)(a|l|al)?(b|h)?\b' || true)
-        echo "$a: $n instructions newer than apple-a7"
-        lse=$((lse + n))
       done
-    '' + (if a12Only then ''
-      echo "warning: ${compiler-nix-name} does not build for apple-a7 ($lse newer instructions)"
-    '' else ''
-      [ $lse = 0 ] || { echo "$lse instructions newer than apple-a7: older iPhones cannot run them" >&2; exit 1; }
-    '') + ''
       mkdir -p $out/nix-support
       (cd confluence-ios && zip -r9 $out/confluence-ios.zip .)
       echo "file binary-dist $out/confluence-ios.zip" > $out/nix-support/hydra-build-products

@@ -46,13 +46,11 @@ printed to the Xcode console.
 
 ## Limitations
 
-- Compilers: the hadrian-built aarch64-darwin GHCs compile their C code (RTS,
-  `base`'s cbits) for `apple-a7`.  Two kinds do not, so their apps need an
-  A12 (iPhone XS) or newer, and the CI job only counts the newer
-  instructions: `ghc914-sh`, whose RTS may use ARMv8.1 atomics, and the
-  `llvm` GHCs, whose LLVM backend targets ARMv8.3 with atomics (GHC's
-  `llvm-targets`) for all Haskell code, their own libraries included.
-  Every haskell.nix aarch64-darwin GHC is built without the RTS's large
-  address space (a 1 TB reservation that iOS refuses); `confluence_init`
-  passes `-xr1g` in case the RTS has it anyway.
+- Devices: the A12 (iPhone XS) or newer, the oldest iPhone iOS 18 runs on.
+  Our C code, libffi and gmp are built for it, and GHC's LLVM backend
+  targets it.  `ghc914-sh` builds its RTS's C code for the M1 (as the A14,
+  iPhone 12), so its apps may need one of those.
+- Compilers: every haskell.nix aarch64-darwin GHC is built without the
+  RTS's large address space (a 1 TB reservation that iOS refuses);
+  `confluence_init` passes `-xr1g` in case the RTS has it anyway.
 - Only one game per process: the handle is global.

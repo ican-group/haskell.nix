@@ -51,9 +51,9 @@ library
     -- The C ABI of libconfluence.a (include/confluence.h).
     exposed-modules: Exports
     c-sources:       platform/ios/cbits/confluence_init.c
-    -- The oldest 64-bit iPhone CPU: no LSE atomics, which a native Mac
-    -- clang would otherwise emit.
-    cc-options:      -mcpu=apple-a7
+    -- The A12 baseline (see nix/ios.nix); a Mac's clang would otherwise
+    -- target the M1.
+    cc-options:      -mcpu=apple-a12
   elif os(osx)
     hs-source-dirs: platform/darwin platform/posix
   else
