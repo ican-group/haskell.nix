@@ -53,6 +53,10 @@ in
   pthread = if pkgs.stdenv.hostPlatform.isAndroid
     then [ (pkgs.buildPackages.writeTextDir "lib/libpthread.a" "!<arch>\n") ]
     else null;
+  # Android NDK system libraries: the sysroot provides them (as shared
+  # libraries only).
+  log = null;
+  jnigraphics = null;
   GL = [ libGL ];
   GLEW = [ glew ];
   GLU = [ libGLU ];
