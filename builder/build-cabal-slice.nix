@@ -1778,12 +1778,18 @@ stdenv.mkDerivation ({
       # into the staged store db?  Used below to route such deps through
       # the solver's installed-package index instead of the slicing repo
       # (empty-safe: composedDb is "" outside the staged layout).
+      #
+      # An indefinite backpack library (`indefinite: True`) does not count:
+      # cabal instantiates only source (Configured) units and hands back an
+      # installed indefinite one unchanged for every instantiation, so two
+      # mixins of it collide in `Graph.fromDistinctList`.  Leaving it to
+      # the repo lets this slice instantiate it from source.
       isComposedDep() {
         local vpin=$1 pv depConf
         [ -n "$composedDb" ] || return 1
         pv=''${vpin/ ==/-}
         for depConf in "$composedDb/$pv.conf" "$composedDb/$pv-"*.conf; do
-          [ -e "$depConf" ] && return 0
+          [ -e "$depConf" ] && ! grep -q '^indefinite: *True' "$depConf" && return 0
         done
         return 1
       }
@@ -2020,6 +2026,12 @@ ${lib.optionalString (metadataSourceFrags != []) ''
         }
         /^In order, the following / { capturing=1; next }
         capturing && /^$/ { capturing=0; next }
+        # A backpack instantiation (`(lib with Name=<uid>:<Mod>)`) of the
+        # indefinite library of a dependency is built here by design: there
+        # is no slice per instantiation (see the `+` unit-id note in the
+        # post-build check).  (No apostrophes: this is inside a
+        # single-quoted awk program.)
+        capturing && /^ - / && / \(lib(:[^ ]*)? with / { next }
         capturing && /^ - / {
           pkg_ver = $2
           # The stable-haskell Cabal fork prints the plan with a per-unit stage
@@ -3167,7 +3179,9 @@ ${lib.optionalString (metadataSourceFrags != []) ''
       # v2 doesn't yet have a slice-per-instantiation, so these
       # ride along inside the consuming slice's $out.  Exclude
       # them from the target-unit count so the check sees the
-      # slice's own target only.
+      # slice's own target only, and from the unexpected set: the
+      # instantiated library may belong to another package (a
+      # `mixins:` of a dependency's indefinite library).
       target_count=$(printf '%s\n' "$pairs" \
         | awk -v e="$expected_pkg" '$1 == e && $2 !~ /\+/' \
         | wc -l)
@@ -3177,7 +3191,7 @@ ${lib.optionalString (metadataSourceFrags != []) ''
               n = split(allowed, a, " ")
               for (i = 1; i <= n; i++) allowed_set[a[i]] = 1
             }
-            $1 != expected && !($1 in allowed_set) { print $2 }
+            $1 != expected && !($1 in allowed_set) && $2 !~ /\+/ { print $2 }
           ')
       # BUILD-stage units the fork planned in-slice (setup scopes /
       # build tools) are by-design byproducts, not divergence — see
