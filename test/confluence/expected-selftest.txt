@@ -1,0 +1,23 @@
+level 1 start fdbe2087
+level 1 tap 260 200 1e10ba54
+level 1 tap 220 280 427b7e3f
+level 1 tap 220 280 39d07007
+level 1 tap 251 464 defb5731
+level 1 won True defb5731
+level 2 start 61589af3
+level 2 tap 60 320 6fab9bd0
+level 2 tap 300 400 6f58e087
+level 2 tap 251 464 ba9fc8f
+level 2 won True ba9fc8f
+level 3 start e75d0f67
+level 3 tap 300 400 a9701348
+level 3 tap 300 400 1144c448
+level 3 tap 300 400 47af6288
+level 3 tap 300 400 361378a8
+level 3 tap 20 80 87bbcbaf
+level 3 tap 140 200 91f8bb98
+level 3 tap 140 200 85c029d8
+level 3 tap 140 200 bb19a728
+level 3 tap 140 200 85108310
+level 3 tap 251 464 e9f05c8b
+level 3 won True e9f05c8b

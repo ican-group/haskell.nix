@@ -166,6 +166,13 @@ in
      bcrypt = null;
      dnsapi = null;
    }
+# -- android
+# NDK system libraries: the sysroot provides them (as shared libraries
+# only).  Android only, so elsewhere they still give sysDepError.
+// lib.optionalAttrs pkgs.stdenv.hostPlatform.isAndroid {
+     log = null;
+     jnigraphics = null;
+   }
 # -- mingw32
 // { mingwex = null;
      # GHC 9.14's ghc-internal lists mingw32 in extra-libraries on Windows;

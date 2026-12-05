@@ -385,6 +385,7 @@ let
     gi-gtk = callTest ./gi-gtk { inherit util; };
     literate-haskell = callTest ./literate-haskell {};
     backpack = callTest ./backpack {};
+    confluence = callTest ./confluence {};
     unit = unitTests;
   };
 

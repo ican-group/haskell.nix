@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confluence (ghcjs)</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 16px; font-family: system-ui, sans-serif;
+         background: #1b1d24; color: #e8e8ee;
+         display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  canvas#confluence { width: min(360px, calc(100vw - 32px)); height: auto;
+                      aspect-ratio: 360 / 520; touch-action: none;
+                      image-rendering: pixelated; border-radius: 8px; }
+  pre#facts { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere;
+              font-size: 12px; opacity: 0.8; margin: 0; }
+  p { margin: 0; font-size: 14px; opacity: 0.8; }
+</style>
+</head>
+<body>
+<canvas id="confluence" width="360" height="520"></canvas>
+<p>Tap cells to place drops, tap a drop to change its delay, tap Release.
+   Built with the GHC JavaScript backend.</p>
+<pre id="facts">loading…</pre>
+<script src="all.js"></script>
+</body>
+</html>
