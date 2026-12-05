@@ -66,13 +66,13 @@ getApp :: IO App
 getApp = readIORef theApp >>= maybe (startLevel 1) return
 
 -- | @Native.new(level)@: start a new game.  A level below 1 picks one
--- from 'Platform.entropy'.  Also logs the platform facts.
+-- from 'Platform.entropy'.  'Platform.facts' writes the platform facts to
+-- logcat.
 foreign export ccall "Java_org_haskell_confluence_Native_new"
   jniNew :: JNIEnv -> JClass -> JInt -> IO ()
 jniNew :: JNIEnv -> JClass -> JInt -> IO ()
 jniNew _ _ lvl = do
-  fs <- Platform.facts
-  forM_ fs $ \(k, v) -> logInfo (k ++ ": " ++ v)
+  _ <- Platform.facts
   l <- if lvl >= 1 then return (fromIntegral lvl)
          else (\w -> 1 + fromIntegral (w `mod` (50 :: Word32))) <$> Platform.entropy
   () <$ startLevel l

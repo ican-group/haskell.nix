@@ -228,13 +228,16 @@ the library component:
 ```shell
 ghc -shared -threaded -flink-rts -no-hs-main \
   -hide-all-packages -package-db <db> -package-id <unit id> \
+  -optl-Wl,-u,JNI_OnLoad -optl-Wl,-u,Java_org_example_Native_tap \
   -optl-Wl,--version-script=exports.map -optl-Wl,-z,defs \
   Bundle.hs -o libmy-app.so
 ```
 
 Here `Bundle.hs` is an empty module, because GHC links only when it is
-given one. `-flink-rts` puts the RTS in the library. The version script
-exports only the `Java_*` symbols and `JNI_OnLoad`. `-z defs` makes a missing
+given one. `-flink-rts` puts the RTS in the library. Nothing in the
+library refers to the JNI entry points, so name each one with `-u`;
+otherwise the linker leaves out the archive members that define them.
+The version script exports only those symbols. `-z defs` makes a missing
 symbol a link error rather than a crash when the app loads the library.
 Only the NDK's system libraries (`libc`, `libm`, `libdl`, `liblog`,
 `libjnigraphics`, ...) can be left as dynamic dependencies. Everything

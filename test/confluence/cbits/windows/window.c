@@ -136,7 +136,7 @@ int confluence_run_window(const wchar_t *title, cf_tap_fn tap,
   wc.hIcon = LoadIconW(NULL, (LPCWSTR) IDI_APPLICATION);
   wc.lpszClassName = class_name;
   if (!RegisterClassExW(&wc))
-    return -1;
+    goto fail;
 
   /* Size the window so that its client area is the logical screen. */
   AdjustWindowRectEx(&rc, style, FALSE, 0);
@@ -144,8 +144,10 @@ int confluence_run_window(const wchar_t *title, cf_tap_fn tap,
                             CW_USEDEFAULT, CW_USEDEFAULT,
                             rc.right - rc.left, rc.bottom - rc.top,
                             NULL, NULL, inst, NULL);
-  if (!cf.hwnd)
-    return -1;
+  if (!cf.hwnd) {
+    UnregisterClassW(class_name, inst);
+    goto fail;
+  }
   ShowWindow(cf.hwnd, SW_SHOWNORMAL);
   UpdateWindow(cf.hwnd);
 
@@ -154,9 +156,15 @@ int confluence_run_window(const wchar_t *title, cf_tap_fn tap,
     DispatchMessageW(&msg);
   }
   cf.hwnd = NULL;
+  UnregisterClassW(class_name, inst);
   free(cf.pixels);
   cf.pixels = NULL;
   return (int) msg.wParam;
+
+fail:
+  free(cf.pixels);
+  cf.pixels = NULL;
+  return -1;
 }
 
 /* The self-test's GDI round trip, with no window: render into a DIB section

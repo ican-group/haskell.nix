@@ -101,11 +101,16 @@ getRandom =
       bs <- peekArray 4 p
       return (Just (foldl (\acc b -> (acc `shiftL` 8) .|. fromIntegral b) 0 bs))
 
+-- | Bionic's RTLD_NOW (dlfcn.h): 2 on 64-bit Android, 0 on 32-bit (where 2
+-- is RTLD_GLOBAL).
+rtldNow :: CInt
+rtldNow = if sizeOf (nullPtr :: Ptr ()) == 8 then 2 else 0
+
 -- | @__android_log_write(ANDROID_LOG_INFO, "confluence", msg)@, looked up
 -- in liblog.so at run time.
 logWriter :: IO (Maybe (String -> IO ()))
 logWriter = do
-  h <- withCString "liblog.so" $ \n -> c_dlopen n 2 -- RTLD_NOW
+  h <- withCString "liblog.so" $ \n -> c_dlopen n rtldNow
   if h == nullPtr then return Nothing else do
     f <- withCString "__android_log_write" (c_dlsym h)
     if f == nullPtr then return Nothing else do

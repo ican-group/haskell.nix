@@ -13,7 +13,9 @@
     let memory = null;
     const view = () => new DataView(memory.buffer);
     const bytes = () => new Uint8Array(memory.buffer);
-    const decoder = new TextDecoder();
+    // One streaming decoder per fd: a UTF-8 character can be split across
+    // two writes.
+    const decoders = { 1: new TextDecoder(), 2: new TextDecoder() };
     const pending = { 1: "", 2: "" };
     const writeLine = opts.writeLine ||
       ((fd, line) => (fd === 2 ? console.error : console.log)(line));
@@ -59,7 +61,7 @@
         for (let i = 0; i < iovsLen; i++) {
           const ptr = v.getUint32(iovs + 8 * i, true);
           const len = v.getUint32(iovs + 8 * i + 4, true);
-          pending[fd] += decoder.decode(bytes().slice(ptr, ptr + len));
+          pending[fd] += decoders[fd].decode(bytes().slice(ptr, ptr + len), { stream: true });
           total += len;
         }
         let nl;

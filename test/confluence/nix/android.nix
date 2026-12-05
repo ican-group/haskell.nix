@@ -112,7 +112,7 @@ let
           name = "confluence-android-so-link";
           nativeBuildInputs = [ jni.env ];
           buildCommand = linkFunction + ''
-            link_libconfluence ${jni.env}/bin/${stdenv.cc.targetPrefix}ghc \
+            link_libconfluence ${jni.env}/bin/${project.pkg-set.config.ghc.package.targetPrefix or ""}ghc \
               $out/android-so ${jni}/package.conf.d
           '';
           meta.platforms = lib.platforms.all;

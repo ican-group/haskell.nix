@@ -58,7 +58,7 @@ main = do
     [n] | Just lvl <- readMaybe n, lvl >= 1 -> runWindow lvl
     [] -> do
       e <- Platform.entropy
-      runWindow (1 + fromIntegral (e `mod` 9))
+      runWindow (1 + fromIntegral (e `mod` 50))
     _ -> do
       hPutStrLn stderr "usage: confluence.exe [level | --facts | --gdi-selftest]"
       exitFailure

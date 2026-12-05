@@ -20,7 +20,7 @@ let
   '';
 
   platformName =
-    if hp.isDarwin then "macOS arm64"
+    if hp.isDarwin then "macOS ${if hp.isAarch64 then "arm64" else hp.parsed.cpu.name}"
     else "Linux ${if hp.isMusl then "musl" else "glibc"} ${hp.parsed.cpu.name}"
       + lib.optionalString hp.isMusl " (static)";
 in lib.optionalAttrs enabled {
