@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-3dbb5bff.js";
+            window.path_to_searchindex_js = "../searchindex-599bc0b1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-2ec6e9f5.js"></script>
@@ -316,6 +316,103 @@ backend avoids GMP; haskell.nix’s GHC derivations build with it when
 overridden with <code>enableNativeBignum = true</code> (the default for JavaScript
 and WebAssembly).  haskell.nix does not cache GHCs built that way.</p>
 </blockquote>
+<h2 id="one-app-for-every-platform"><a class="header" href="#one-app-for-every-platform">One app for every platform</a></h2>
+<p>The <a href="https://github.com/ican-group/haskell.nix/tree/master/test/confluence"><code>confluence</code> test</a> is a small game
+built from one Cabal package for Linux, macOS, Windows, Android, iOS, the
+GHC JavaScript backend and WebAssembly. Each target gets an artifact that
+runs on it, and a check that its self-test prints the same output as every
+other target. It is a worked example of the points below, and its README
+lists the size of every artifact with every compiler CI builds.</p>
+<h3 id="platform-specific-code"><a class="header" href="#platform-specific-code">Platform-specific code</a></h3>
+<p>Pick each platform’s modules and C sources with Cabal conditionals:</p>
+<pre><code class="language-cabal">  if arch(javascript)
+    hs-source-dirs: platform/js
+  elif arch(wasm32)
+    hs-source-dirs: platform/wasm
+  elif os(windows)
+    hs-source-dirs: platform/windows
+  elif flag(android)
+    hs-source-dirs: platform/android
+  elif os(osx) &amp;&amp; flag(ios)
+    hs-source-dirs: platform/ios
+  elif os(osx)
+    hs-source-dirs: platform/darwin
+  else
+    hs-source-dirs: platform/linux
+</code></pre>
+<p>The Android GHCs report the target OS as plain <code>linux</code>, so with them
+<code>os(android)</code> is false. Select Android code with a manual flag, and set it in the
+project when building for Android:</p>
+<pre><code class="language-nix">cabalProjectLocal = lib.optionalString pkgs.stdenv.hostPlatform.isAndroid ''
+  package my-app
+    flags: +android
+'';
+</code></pre>
+<h3 id="android-a-jni-library"><a class="header" href="#android-a-jni-library">Android: a JNI library</a></h3>
+<p>An Android app loads Haskell code as a shared library (<code>lib&lt;name&gt;.so</code>).
+The JNI entry points can be plain <code>foreign export ccall</code> declarations named
+<code>Java_&lt;package&gt;_&lt;class&gt;_&lt;method&gt;</code>. Cabal refuses <code>foreign-library</code> on
+Android, so link the library with GHC from the package database that holds
+the library component:</p>
+<pre><code class="language-shell">ghc -shared -threaded -flink-rts -no-hs-main \
+  -hide-all-packages -package-db &lt;db&gt; -package-id &lt;unit id&gt; \
+  -optl-Wl,-u,JNI_OnLoad -optl-Wl,-u,Java_org_example_Native_tap \
+  -optl-Wl,--version-script=exports.map -optl-Wl,-z,defs \
+  Bundle.hs -o libmy-app.so
+</code></pre>
+<p>Here <code>Bundle.hs</code> is an empty module, because GHC links only when it is
+given one. <code>-flink-rts</code> puts the RTS in the library. Nothing in the
+library refers to the JNI entry points, so name each one with <code>-u</code>;
+otherwise the linker leaves out the archive members that define them.
+The version script exports only those symbols. <code>-z defs</code> makes a missing
+symbol a link error rather than a crash when the app loads the library.
+Only the NDK’s system libraries (<code>libc</code>, <code>libm</code>, <code>libdl</code>, <code>liblog</code>,
+<code>libjnigraphics</code>, …) can be left as dynamic dependencies. Everything
+else, including <code>libffi</code> and <code>libgmp</code>, has to be linked statically.
+<code>extra-libraries: log jnigraphics</code> needs no Nix package, because the NDK
+sysroot provides those libraries.</p>
+<p>With the default builder, the component’s <code>env</code> attribute is a GHC that
+sees the component’s dependencies, and the component’s own
+<code>package.conf.d</code> adds the component itself. With <code>builderVersion = 2</code>, the
+link has to run inside the component’s slice build (appended to its
+<code>buildPhase</code>), while the composed store of its dependencies still exists.
+The test’s <code>nix/android.nix</code> does both.</p>
+<p>The self-test executables are statically linked, so they also run under
+<code>qemu</code> in CI and with <code>adb shell</code> on a device.</p>
+<h3 id="ios-a-static-library"><a class="header" href="#ios-a-static-library">iOS: a static library</a></h3>
+<p>haskell.nix has no iOS cross target. Instead, build the library with the
+native <code>aarch64-darwin</code> GHC and a Cabal flag (Cabal sees <code>os(osx)</code>). Link it
+with <code>ghc -staticlib</code> into one archive, together with static <code>libffi</code> and
+<code>libgmp</code>. Then change the platform of every object from macOS to iOS with
+<code>mac2ios</code> from
+<a href="https://github.com/zw3rk/mobile-core-tools">zw3rk/mobile-core-tools</a>.
+Xcode links the archive into the app, and Swift calls the C functions the
+library exports.</p>
+<ul>
+<li><strong>CPU:</strong> a Mac’s clang builds C code for the M1. Pass <code>-mcpu</code> for the
+oldest iPhone you support, both in the package’s <code>cc-options</code> and for
+<code>libffi</code> and <code>gmp</code>. The test targets the A12 (iPhone XS), the oldest
+iPhone iOS 18 runs on and the CPU GHC’s LLVM backend targets.</li>
+<li><strong>Address space:</strong> an RTS built with the large address space reserves
+1 TB at start-up. iOS refuses that, and the app exits with “memory
+allocation failed”. haskell.nix builds its <code>aarch64-darwin</code> GHCs without
+it. With another GHC (9.10 or later), start the RTS with <code>-xr1g</code>, for
+example in the <code>rts_opts</code> of the <code>RtsConfig</code> passed to <code>hs_init_ghc</code>.</li>
+</ul>
+<p>Before the conversion the archive still links on macOS, so a small C
+program can test the library in CI.</p>
+<h3 id="javascript-and-webassembly"><a class="header" href="#javascript-and-webassembly">JavaScript and WebAssembly</a></h3>
+<p>The <code>ghcjs</code> executable is a JavaScript file that a web page can load,
+after removing its <code>#!</code> line. Google Closure Compiler in <code>ADVANCED</code> mode
+shrinks it to about a quarter of its size, given externs for the names GHC’s
+RTS uses (see the test’s <code>nix/web.nix</code>). For WebAssembly, see
+<a href="wasm.html">WebAssembly</a>.</p>
+<h3 id="artifact-size"><a class="header" href="#artifact-size">Artifact size</a></h3>
+<p>haskell.nix does not strip what it builds. <code>llvm-strip --strip-all</code>
+strips ELF, Mach-O, PE and wasm files alike, and on macOS it keeps the
+ad-hoc code signature valid. For Android libraries, use <code>--strip-unneeded</code>,
+which keeps the dynamic symbols. A stripped executable of the test is
+about 1.3–2.5 MB gzipped on Linux, macOS and Windows.</p>
 <h2 id="fixing-build-problems"><a class="header" href="#fixing-build-problems">Fixing build problems</a></h2>
 <p>Some packages need extra configuration to cross compile: patches, flags,
 or C libraries for the target.  Add these as
