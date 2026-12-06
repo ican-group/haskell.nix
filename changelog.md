@@ -1,6 +1,19 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 6, 2026
+
+  * The GHCs haskell.nix builds itself (all but `ghc914-sh`) have a
+    `.small` variant (`haskell-nix.compiler.ghc9142.small`): the same
+    compiler built without profiling libraries or Haddock documentation,
+    for dev shells, container images and CI caches.  It is a separate GHC
+    build.  Use it as a toolchain rather than as a project's
+    `compiler-nix-name`: it lists no profiled RTS ways, which
+    haskell.nix's eval-time stand-in for GHC assumes.  The GHC derivation
+    also takes `enableHaddockDocs ? true`, and `enableLibraryProfiling =
+    false` now takes effect for hadrian builds (GHC 9.4 and later),
+    which used to ignore it.  Existing compilers are unchanged.
+
 ## December 2, 2026
 
   * Added GHC 9.14.2 (`ghc9142`).  `ghc914` (and `ghc914llvm`) now

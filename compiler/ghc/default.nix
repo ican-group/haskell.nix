@@ -44,6 +44,11 @@ let self =
 
 , enableLibraryProfiling ? true
 
+# When false, Haddock documentation is not generated, reducing build time
+# and download size. For the legacy make build system this sets HADDOCK_DOCS=NO;
+# for Hadrian this switches from --docs=no-sphinx to --docs=none.
+, enableHaddockDocs ? true
+
 , enableDWARF ? false
 
 , enableIPE ? false
@@ -147,10 +152,15 @@ let
     let go = g: if g.isHaskellNixCompiler or false then go g.bootPkgs.ghc else g;
     in go ghc;
 
+  # sphinx and hscolour are only needed for documentation.  Dropped in place
+  # (not moved) so that the list, and the derivation, are unchanged when
+  # documentation is built.
   nativeBuildInputsWith = bootGhc: [
-    perl autoconf automake m4 python3 sphinx
-    bootGhc bootPkgs.alex bootPkgs.happy bootPkgs.hscolour
-    autoreconfHook ]
+    perl autoconf automake m4 python3 ]
+  ++ lib.optional enableHaddockDocs sphinx
+  ++ [ bootGhc bootPkgs.alex bootPkgs.happy ]
+  ++ lib.optional enableHaddockDocs bootPkgs.hscolour
+  ++ [ autoreconfHook ]
   ++ lib.optional useLdLld llvmPackages.bintools
   ++ lib.optional (targetPlatform.isWasm) nodejs;
 
@@ -278,7 +288,7 @@ let
     CrossCompilePrefix = ${targetPrefix}
   '' + lib.optionalString isCrossTarget ''
     Stage1Only = ${if targetPlatform.system == hostPlatform.system then "NO" else "YES"}
-  '' + lib.optionalString (isCrossTarget || targetPlatform.isMusl) ''
+  '' + lib.optionalString (isCrossTarget || targetPlatform.isMusl || !enableHaddockDocs) ''
     HADDOCK_DOCS = NO
   '' + ''
     BUILD_SPHINX_HTML = NO
@@ -492,10 +502,15 @@ let
           + lib.optionalString useLLVM "+llvm"
           + lib.optionalString enableDWARF "+debug_info"
           + lib.optionalString ((enableNativeBignum && hadrianHasNativeBignumFlavour) || targetPlatform.isGhcjs || targetPlatform.isWasm) "+native_bignum"
-          + lib.optionalString (targetPlatform.isGhcjs || targetPlatform.isWasm) "+no_profiled_libs"
+          # +no_profiled_libs must be applied whenever profiling is disabled,
+          # not just for GHCJS/Wasm. The legacy BUILD_PROF_LIBS=NO in buildMK
+          # is ignored by Hadrian; this transformer is the Hadrian-native way.
+          + lib.optionalString (!enableLibraryProfiling || targetPlatform.isGhcjs || targetPlatform.isWasm) "+no_profiled_libs"
           + lib.optionalString enableIPE "+ipe"
           + lib.concatStrings extraFlavourTransformers
-      } --docs=no-sphinx -j --verbose"
+      # --docs=no-sphinx: skip Sphinx but still build Haddock HTML (default)
+      # --docs=none: skip all docs including Haddock (for .small variant)
+      } --docs=${if enableHaddockDocs then "no-sphinx" else "none"} -j --verbose"
       # This is needed to prevent $GCC from emitting out of line atomics.
       # Those would then result in __aarch64_ldadd1_sync and others being referenced, which
       # we don't handle in the RTS properly yet. Until we figure out how to _properly_ deal
@@ -1190,6 +1205,17 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
     smallAddressSpace = lib.makeOverridable self (args // {
       disableLargeAddressSpace = true;
     });
+
+    # The same GHC without profiling libraries or Haddock documentation: a
+    # much smaller closure, for dev shells, container images and CI caches
+    # that never profile.  A toolchain, not a project compiler: its `settings`
+    # no longer list the profiled RTS ways, which lib/dummy-ghc.nix assumes
+    # every hadrian GHC has, so a project planned with it could disagree with
+    # the real compiler.
+    small = lib.makeOverridable self (args // {
+      enableLibraryProfiling = false;
+      enableHaddockDocs = false;
+    });
   } // lib.optionalAttrs (ghc.isHaskellNixCompiler or false) {
     # Checks that configuring with `configureGhc` instead of `ghc` does not
     # change the eval-time trees: builds both again with `ghc` and compares.
@@ -1334,16 +1360,18 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
     ${hadrian}/bin/hadrian ${hadrianArgs} stage1:lib:libiserv
   '' + lib.optionalString targetPlatform.isMusl ''
     ${hadrian}/bin/hadrian ${hadrianArgs} stage1:lib:terminfo
-  '' + lib.optionalString (installStage1 && !haskell-nix.haskellLib.isCrossTarget) ''
+  '' + lib.optionalString (installStage1 && !haskell-nix.haskellLib.isCrossTarget) (''
     ${hadrian}/bin/hadrian ${hadrianArgs} stage2:exe:iserv
+  '' + lib.optionalString enableLibraryProfiling ''
     ${hadrian}/bin/hadrian ${hadrianArgs} _build/stage1/${
         lib.optionalString (builtins.compareVersions ghc-version "9.9" < 0) "lib/"}bin/ghc-iserv-prof
+  '' + ''
     pushd _build/stage1/bin
     for exe in *; do
       mv $exe ${targetPrefix}$exe
     done
     popd
-  '' + ''
+  '') + ''
     runHook postBuild
   '';
 
