@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-599bc0b1.js";
+            window.path_to_searchindex_js = "searchindex-7d81491d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -176,6 +176,18 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-6-2026"><a class="header" href="#december-6-2026">December 6, 2026</a></h2>
+<ul>
+<li>The GHCs haskell.nix builds itself (all but <code>ghc914-sh</code>) have a
+<code>.small</code> variant (<code>haskell-nix.compiler.ghc9142.small</code>): the same
+compiler built without profiling libraries or Haddock documentation,
+for dev shells, container images and CI caches.  It is a separate GHC
+build.  Use it as a toolchain rather than as a project’s
+<code>compiler-nix-name</code>: it lists no profiled RTS ways, which
+haskell.nix’s eval-time stand-in for GHC assumes.  The GHC derivation
+also takes <code>enableHaddockDocs ? true</code>, and <code>enableLibraryProfiling = false</code> now takes effect for hadrian builds (GHC 9.4 and later),
+which used to ignore it.  Existing compilers are unchanged.</li>
+</ul>
 <h2 id="december-2-2026"><a class="header" href="#december-2-2026">December 2, 2026</a></h2>
 <ul>
 <li>Added GHC 9.14.2 (<code>ghc9142</code>).  <code>ghc914</code> (and <code>ghc914llvm</code>) now
