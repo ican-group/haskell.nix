@@ -49,6 +49,14 @@ let self =
 # for Hadrian this switches from --docs=no-sphinx to --docs=none.
 , enableHaddockDocs ? true
 
+# The profiling libraries go to a separate `prof` output, and `out` refers
+# to neither `prof` nor `doc`: `out` on its own is a GHC without profiling or
+# docs (`.small`), from the same build.  The derivation this returns is the
+# whole GHC (`out` and `prof` merged with symlinks, docs in `doc`), usable
+# wherever an unsplit GHC is.  Only for hadrian builds that have profiling
+# libraries (see `split` below).
+, splitOutputs ? true
+
 , enableDWARF ? false
 
 , enableIPE ? false
@@ -392,6 +400,10 @@ let
   targetCC = builtins.head toolsForTarget;
 
   useHadrian = builtins.compareVersions ghc-version "9.4" >= 0;
+
+  # `splitOutputs`, where there is something to split.
+  split = splitOutputs && useHadrian && enableLibraryProfiling
+    && !targetPlatform.isGhcjs && !targetPlatform.isWasm;
   # Indicates if we are installing by copying the hadrian stage1 output
   # I think we want to _always_ just install stage1. For now let's do this
   # for musl only; but I'd like to stay far away from the unnecessary
@@ -582,7 +594,66 @@ let
       else targetCC.bintools.bintools;
   };
 
+
+  # The GHC as a whole, from a split build: its `out` and `prof`
+  # trees merged with symlinks, and the full package database (saved in
+  # `prof` by `postFixup`) pointing into the merged tree.  The bin scripts
+  # call the real executables with `-B` this tree's libdir, so GHC finds
+  # this package database.
+  #
+  # Everything but the derivation itself (`version`, `doc`, `prof`, the
+  # passthru attributes, ...) is the build's: the combined derivation is laid
+  # over the build's attributes.
+  combineOutputs = build: haskell-nix.haskellLib.makeCompilerDeps (build // combinedTree build // rec {
+    inherit (build) meta;
+    passthru = build.passthru // { inherit small split-build; };
+    small = build.out;
+    split-build = build;
+  });
+  combinedTree = build: buildPackages.runCommand build.name {} ''
+    mkdir $out
+    ${buildPackages.lndir}/bin/lndir -silent ${build.out} $out
+    ${buildPackages.lndir}/bin/lndir -silent ${build.prof} $out
+    rm -rf $out/package.conf.d.full $out/${packageConfDir}
+    mkdir $out/${packageConfDir}
+    for f in ${build.prof}/package.conf.d.full/*.conf; do
+      sed -e "s|${build.out}/|$out/|g" $f > $out/${packageConfDir}/''${f##*/}
+    done
+    for f in ${build.out}/bin/*; do
+      b=''${f##*/}
+      if [ -L "$f" ]; then
+        # e.g. ghc -> ghc-9.14.2: keep it pointing at this tree's copy.
+        t=$(readlink "$f")
+        case $t in
+          ${build.out}/*) t=$out/''${t#${build.out}/} ;;
+        esac
+        rm $out/bin/$b
+        ln -s "$t" $out/bin/$b
+      elif head -c2 "$f" | grep -q '#!'; then
+        rm $out/bin/$b
+        sed -e "s|${build.out}/|$out/|g" $f > $out/bin/$b
+        chmod +x $out/bin/$b
+      else
+        case $b in
+          *ghc-pkg*)
+            rm $out/bin/$b
+            printf '#!${buildPackages.runtimeShell}\nexec %s --global-package-db %s "$@"\n' \
+              "$f" "$out/${packageConfDir}" > $out/bin/$b
+            chmod +x $out/bin/$b ;;
+          *ghc|*ghc-[0-9]*|*ghci|*ghci-[0-9]*|*runghc*|*runhaskell*)
+            rm $out/bin/$b
+            printf '#!${buildPackages.runtimeShell}\nexec %s -B%s "$@"\n' \
+              "$f" "$out/${libDir}" > $out/bin/$b
+            chmod +x $out/bin/$b ;;
+        esac
+      fi
+    done
+    $out/bin/${targetPrefix}ghc-pkg recache
+    $out/bin/${targetPrefix}ghc-pkg check
+  '';
+
 in
+(build: if split then combineOutputs build else build) (
 haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
   version = ghc-version;
   name = "${targetPrefix}ghc-${version}" + lib.optionalString (useLLVM) "-llvm";
@@ -772,7 +843,31 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         }/bin/node"
   '';
 
-  outputs = [ "out" "doc" "generated" ];
+  outputs = [ "out" "doc" "generated" ] ++ lib.optional split "prof";
+
+  # Only for a split build: move the profiling files to `prof` (at the
+  # same relative paths), after saving the full package database there for
+  # `combineOutputs`, and drop the `haddock-*` fields (paths into `doc`) from
+  # `out`'s package database, so that `out` refers to neither.
+  postFixup = if !split then null else ''
+    mkdir -p $prof
+    cp -r $out/${packageConfDir} $prof/package.conf.d.full
+    rm -f $prof/package.conf.d.full/package.cache*
+    (cd $out && find . \( -type f -o -type l \) \( -name '*.p_hi' -o -name '*.p_dyn_hi' \
+        -o -name '*_p.a' -o -name '*_p-ghc*.so' -o -name '*_p-ghc*.dylib' -o -name '*ghc-iserv-prof*' \) -print0 \
+      | while IFS= read -r -d "" f; do
+          mkdir -p "$prof/''${f%/*}"
+          mv "$f" "$prof/$f"
+        done)
+    for f in $out/${packageConfDir}/*.conf; do
+      awk '/^haddock-(interfaces|html):/ { skip = 1; next }
+           skip && /^[ \t]/ { next }
+           { skip = 0; print }' "$f" > "$f.tmp"
+      mv "$f.tmp" "$f"
+    done
+    $out/bin/${targetPrefix}ghc-pkg recache
+    echo "moved to prof: $(find $prof -type f | wc -l) files"
+  '';
 
   # Make sure we never relax`$PATH` and hooks support for compatibility.
   strictDeps = true;
@@ -1019,11 +1114,13 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         preConfigure
         configurePlatforms
         configureFlags
-        outputs
         ;
 
       # Including all the outputs (not just $out) causes `mkDerivation` to use the nixpkgs multiple-outputs.sh hook.
-      # This hook changes the arguments passed to `configure`.
+      # This hook changes the arguments passed to `configure`.  Not `prof`
+      # (a split build), which neither the hook nor `configure` uses: the
+      # configured tree is the same with or without the split.
+      outputs = [ "out" "doc" "generated" ];
       installPhase = ''
         cp -r . $out
         mkdir $doc
@@ -1208,10 +1305,13 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
 
     # The same GHC without profiling libraries or Haddock documentation: a
     # much smaller closure, for dev shells, container images and CI caches
-    # that never profile.  A toolchain, not a project compiler: its `settings`
-    # no longer list the profiled RTS ways, which lib/dummy-ghc.nix assumes
-    # every hadrian GHC has, so a project planned with it could disagree with
-    # the real compiler.
+    # that never profile.  For a split build `combineOutputs` replaces this
+    # with the build's own `out` (no second build).  Otherwise (make-built
+    # GHCs, `splitOutputs = false`) it is a separate build, and a toolchain
+    # rather than a project compiler: its `settings` no longer list the
+    # profiled RTS ways, which lib/dummy-ghc.nix assumes every hadrian GHC
+    # has, so a project planned with it could disagree with the real
+    # compiler.
     small = lib.makeOverridable self (args // {
       enableLibraryProfiling = false;
       enableHaddockDocs = false;
@@ -1453,5 +1553,5 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         cd $out
         rm -rf $out/build
       '';
-}));
+})));
 in self
