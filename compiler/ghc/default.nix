@@ -46,7 +46,7 @@ let self =
 
 # When false, Haddock documentation is not generated, reducing build time
 # and download size. For the legacy make build system this sets HADDOCK_DOCS=NO;
-# for Hadrian this switches from --docs=no-sphinx to --docs=nothing.
+# for Hadrian this switches from --docs=no-sphinx to --docs=none.
 , enableHaddockDocs ? true
 
 , enableDWARF ? false
@@ -152,14 +152,15 @@ let
     let go = g: if g.isHaskellNixCompiler or false then go g.bootPkgs.ghc else g;
     in go ghc;
 
+  # sphinx and hscolour are only needed for documentation.  Dropped in place
+  # (not moved) so that the list, and the derivation, are unchanged when
+  # documentation is built.
   nativeBuildInputsWith = bootGhc: [
-    perl autoconf automake m4 python3
-    bootGhc bootPkgs.alex bootPkgs.happy
-    autoreconfHook ]
-  # sphinx generates Sphinx (reST) docs; always disabled in practice but kept
-  # as a build input for completeness. hscolour provides hyperlinked source
-  # for Haddock. Neither is needed without documentation.
-  ++ lib.optionals enableHaddockDocs [ sphinx bootPkgs.hscolour ]
+    perl autoconf automake m4 python3 ]
+  ++ lib.optional enableHaddockDocs sphinx
+  ++ [ bootGhc bootPkgs.alex bootPkgs.happy ]
+  ++ lib.optional enableHaddockDocs bootPkgs.hscolour
+  ++ [ autoreconfHook ]
   ++ lib.optional useLdLld llvmPackages.bintools
   ++ lib.optional (targetPlatform.isWasm) nodejs;
 
@@ -508,8 +509,8 @@ let
           + lib.optionalString enableIPE "+ipe"
           + lib.concatStrings extraFlavourTransformers
       # --docs=no-sphinx: skip Sphinx but still build Haddock HTML (default)
-      # --docs=nothing: skip all docs including Haddock (for .small variant)
-      } --docs=${if enableHaddockDocs then "no-sphinx" else "nothing"} -j --verbose"
+      # --docs=none: skip all docs including Haddock (for .small variant)
+      } --docs=${if enableHaddockDocs then "no-sphinx" else "none"} -j --verbose"
       # This is needed to prevent $GCC from emitting out of line atomics.
       # Those would then result in __aarch64_ldadd1_sync and others being referenced, which
       # we don't handle in the RTS properly yet. Until we figure out how to _properly_ deal
@@ -1205,12 +1206,12 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
       disableLargeAddressSpace = true;
     });
 
-    # A minimal GHC variant without profiling libraries or Haddock documentation.
-    # Significantly reduces closure size and download requirements, suitable for
-    # CI caches, Docker images, and cross-compilation toolchains where profiling
-    # and documentation are not needed.
-    #
-    # Usage: pkgs.haskell-nix.compiler.ghc967.small
+    # The same GHC without profiling libraries or Haddock documentation: a
+    # much smaller closure, for dev shells, container images and CI caches
+    # that never profile.  A toolchain, not a project compiler: its `settings`
+    # no longer list the profiled RTS ways, which lib/dummy-ghc.nix assumes
+    # every hadrian GHC has, so a project planned with it could disagree with
+    # the real compiler.
     small = lib.makeOverridable self (args // {
       enableLibraryProfiling = false;
       enableHaddockDocs = false;
@@ -1359,16 +1360,18 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
     ${hadrian}/bin/hadrian ${hadrianArgs} stage1:lib:libiserv
   '' + lib.optionalString targetPlatform.isMusl ''
     ${hadrian}/bin/hadrian ${hadrianArgs} stage1:lib:terminfo
-  '' + lib.optionalString (installStage1 && !haskell-nix.haskellLib.isCrossTarget) ''
+  '' + lib.optionalString (installStage1 && !haskell-nix.haskellLib.isCrossTarget) (''
     ${hadrian}/bin/hadrian ${hadrianArgs} stage2:exe:iserv
+  '' + lib.optionalString enableLibraryProfiling ''
     ${hadrian}/bin/hadrian ${hadrianArgs} _build/stage1/${
         lib.optionalString (builtins.compareVersions ghc-version "9.9" < 0) "lib/"}bin/ghc-iserv-prof
+  '' + ''
     pushd _build/stage1/bin
     for exe in *; do
       mv $exe ${targetPrefix}$exe
     done
     popd
-  '' + ''
+  '') + ''
     runHook postBuild
   '';
 
