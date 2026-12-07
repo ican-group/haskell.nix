@@ -1891,6 +1891,13 @@ final: prev: {
             # and `ghc-boot-packages`); caching the derivation here means those
             # evals substitute it instead of rebuilding it via IFD.
             ghc-generated = ghc.generated-light;
+          } // final.lib.optionalAttrs (ghc ? split-build) {
+            # A split GHC (`splitOutputs` in compiler/ghc/default.nix): `ghc`
+            # above is the combined derivation, which needs only the build's
+            # `out`, `prof` and `doc`.  Root the build's `generated` output
+            # too, or Hydra never copies it to the cache, and anything that
+            # asks for it rebuilds the whole GHC.
+            ghc-split-generated = ghc.split-build.generated;
           } // final.lib.optionalAttrs (ifdLevel > 0 && ghc ? configured-src-check) {
             # Cross compilers configure those eval-time trees with a nixpkgs
             # boot GHC; check they match what the real boot GHC gives.
