@@ -15,7 +15,8 @@
 # `<system>.<shell><SUFFIX>`.  The registry stores a blob once however many
 # manifests list it.
 #
-# Needs: nix-store, zstd, oras, jq.  $DEVX_ORAS_FLAGS goes on every oras
+# $DEVX_COMMIT, if set, is recorded in each shell's manifest (the workflow's
+# promote job reads it).  Needs: nix-store, zstd, oras, jq.  $DEVX_ORAS_FLAGS goes on every oras
 # command (e.g. --plain-http for a local test registry).
 set -euo pipefail
 
@@ -69,13 +70,15 @@ for index in "$@"; do
   done
   printf '%s\n' "${descriptors[@]}" | jq -s \
     --arg type "$shellType" --arg emptyDigest "$emptyDigest" \
-    --arg env "$(jq -r .env "$index")" --arg compiler "$(jq -r .compiler "$index")" '{
+    --arg env "$(jq -r .env "$index")" --arg compiler "$(jq -r .compiler "$index")" \
+    --arg commit "${DEVX_COMMIT:-}" '{
       schemaVersion: 2,
       mediaType: "application/vnd.oci.image.manifest.v1+json",
       artifactType: $type,
       config: { mediaType: "application/vnd.oci.empty.v1+json", digest: $emptyDigest, size: 2 },
       layers: .,
-      annotations: { "org.haskell-nix.devx.env": $env, "org.haskell-nix.devx.compiler": $compiler }
+      annotations: ({ "org.haskell-nix.devx.env": $env, "org.haskell-nix.devx.compiler": $compiler }
+        + if $commit == "" then {} else { "org.haskell-nix.devx.commit": $commit } end)
     }' > "$work/manifest.json"
   oras manifest push "$repo:$system.$shell$suffix" "$work/manifest.json" > /dev/null
   echo "pushed $system.$shell$suffix"

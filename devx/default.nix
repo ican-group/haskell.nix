@@ -86,10 +86,24 @@ let
       forbidden = lib.optionals (smallOf full != full)
         ([ full ] ++ lib.optionals (full ? split-build) [ full.split-build.prof full.split-build.doc ]);
     }) shellSpecs;
+  # This system's shells, for the publishing workflow: a Hydra build product,
+  # so the workflow can read it without Nix.
+  catalogue = pkgs.runCommand "devx-catalogue-${system}" {
+    json = builtins.toJSON {
+      inherit system;
+      shells = lib.mapAttrs (_: spec: { inherit (spec) compiler iog; }) shellSpecs;
+    };
+    passAsFile = [ "json" ];
+  } ''
+    mkdir -p $out/nix-support
+    cp $jsonPath $out/catalogue.json
+    echo "file catalogue $out/catalogue.json" > $out/nix-support/hydra-build-products
+  '';
 in {
-  inherit pkgs shells envs bundles;
+  inherit pkgs shells envs bundles catalogue;
   layers = { inherit base; iog = iogLayer; } // lib.genAttrs config.compilers ghcLayer;
   hydraJobs = bundles // {
+    inherit catalogue;
     required = pkgs.releaseTools.aggregate {
       name = "devx-${system}";
       constituents = lib.attrValues bundles;
