@@ -1,0 +1,239 @@
+name: devx
+
+# Publishes the devx shells (./devx) Hydra built for a master commit to
+# ghcr.io/ican-group/devx, tests them on GitHub runners, and then moves each
+# shell's `<system>.<shell>` tag to them.
+#
+# Like upload-artifacts.yml, this starts on hydra-github-bridge's `hydra`
+# commit status: once Hydra has finished a commit (`success`, or `failure`
+# when some unrelated job failed), the shells whose bundle jobs succeeded are
+# published.  Each shell's bundle job (`<system>.devx.<shell>`) has already
+# tested the shell in the Hydra sandbox, and its index.json build product
+# lists the store paths of each of the shell's layers.
+#
+#   resolve   finds the eval, the shells and their index.json products;
+#   publish   (per system) fetches the shells' closures from cache.zw3rk.com
+#             and pushes the layers that are not in the registry yet, then
+#             each shell as `<system>.<shell>-<commit12>`;
+#   test      installs some of them with .github/actions/devx and builds a
+#             program in each;
+#   promote   tags them `<system>.<shell>`, unless that tag already points
+#             at a newer commit.
+
+on:
+  status:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "A master commit Hydra has finished (default: master)"
+        default: ""
+      repository:
+        description: "The registry repository to publish to"
+        default: "ican-group/devx"
+
+permissions:
+  contents: read
+  statuses: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  HYDRA: https://ci.zw3rk.com
+  REGISTRY: ghcr.io
+  DEVX_REPOSITORY: ${{ inputs.repository || 'ican-group/devx' }}
+
+jobs:
+  resolve:
+    # Every commit status starts this workflow; only a finished `hydra` one
+    # needs a runner.
+    if: >-
+      github.event_name != 'status' ||
+      (github.event.context == 'hydra' && github.event.state != 'pending')
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+      version: ${{ steps.find.outputs.version }}
+      systems: ${{ steps.find.outputs.systems }}
+      tests: ${{ steps.find.outputs.tests }}
+    steps:
+      - name: Find the eval and the shells
+        id: find
+        run: |
+          set -euo pipefail
+          repo=${{ github.repository }}
+          if [ "${{ github.event_name }}" = status ]; then
+            commit=${{ github.event.sha }}
+            url="${{ github.event.target_url }}"
+          else
+            commit=$(gh api "repos/$repo/commits/${{ inputs.commit || 'master' }}" --jq .sha)
+            hydra=$(gh api "repos/$repo/commits/$commit/statuses" \
+                      --jq 'map(select(.context == "hydra")) | first // {}')
+            case "$(jq -r '.state // "none"' <<<"$hydra")" in
+              success|failure|error) ;;
+              *) echo "::error::Hydra has not finished $commit"; exit 1 ;;
+            esac
+            url=$(jq -r .target_url <<<"$hydra")
+          fi
+          # Only master commits: a pull request's shells are not published.
+          case "$(gh api "repos/$repo/compare/$commit...master" --jq .status)" in
+            identical|ahead) ;;
+            *) echo "::notice::$commit is not on master"; echo "systems=[]" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          evalid=$(sed -n 's#.*/eval/\([0-9][0-9]*\).*#\1#p' <<<"$url")
+          [ -n "$evalid" ] || { echo "::error::no Hydra evaluation in '$url'"; exit 1; }
+          echo "commit $commit, eval $evalid"
+
+          mkdir -p indexes
+          systems='[]' tests='[]'
+          for system in x86_64-linux aarch64-darwin; do
+            job=$(curl -sfL --retry 3 --retry-delay 5 -H 'Accept: application/json' \
+                    "$HYDRA/eval/$evalid/job/$system.devx.catalogue") \
+              || { echo "::warning::no devx catalogue for $system in eval $evalid"; continue; }
+            bid=$(jq -r .id <<<"$job")
+            [ "$(jq -r .buildstatus <<<"$job")" = 0 ] || { echo "::warning::$system.devx.catalogue (build $bid) did not succeed"; continue; }
+            curl -fsSL --retry 5 --retry-all-errors -o catalogue.json "$HYDRA/build/$bid/download/1"
+            shells='[]'
+            for shell in $(jq -r '.shells | keys[]' catalogue.json); do
+              job=$(curl -sfL --retry 3 --retry-delay 5 -H 'Accept: application/json' \
+                      "$HYDRA/eval/$evalid/job/$system.devx.$shell") || continue
+              bid=$(jq -r .id <<<"$job")
+              if [ "$(jq -r .finished <<<"$job")" != 1 ] || [ "$(jq -r .buildstatus <<<"$job")" != 0 ]; then
+                echo "::warning::$system.devx.$shell (build $bid) did not succeed; not published"
+                continue
+              fi
+              want=$(jq -er '.buildproducts["1"].sha256hash' <<<"$job")
+              curl -fsSL --retry 5 --retry-all-errors -o "indexes/$system.$shell.json" "$HYDRA/build/$bid/download/1"
+              [ "$(sha256sum "indexes/$system.$shell.json" | cut -d' ' -f1)" = "$want" ] \
+                || { echo "::error::index.json of build $bid does not match its sha256"; exit 1; }
+              jq -r '.buildoutputs.out.path' <<<"$job" >> "indexes/$system.bundles"
+              shells=$(jq -c --arg s "$shell" '. + [$s]' <<<"$shells")
+            done
+            [ "$shells" = '[]' ] && continue
+            systems=$(jq -c --arg s "$system" '. + [$s]' <<<"$systems")
+            # Test every compiler's `-iog` shell (which has all the layers)
+            # and the first plain one.
+            runner=$([ "$system" = aarch64-darwin ] && echo macos-latest || echo ubuntu-latest)
+            tests=$(jq -c --arg sys "$system" --arg runner "$runner" --argjson shells "$shells" \
+              --slurpfile cat catalogue.json '
+              . + [ $shells[] as $s | $cat[0].shells[$s] as $info
+                    | select($info.iog or ($s == ($shells | map(select(test("-iog$") | not)) | first)))
+                    | {system: $sys, runner: $runner, shell: $s, compiler: $info.compiler, iog: $info.iog} ]' <<<"$tests")
+          done
+          {
+            echo "commit=$commit"
+            echo "version=${commit:0:12}"
+            echo "systems=$systems"
+            echo "tests=$tests"
+          } >> "$GITHUB_OUTPUT"
+          echo "systems: $systems"; echo "tests: $tests"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.find.outputs.systems != '[]'
+        with:
+          name: devx-indexes
+          path: indexes/
+
+  publish:
+    needs: resolve
+    if: needs.resolve.outputs.systems != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.resolve.outputs.systems) }}
+    concurrency:
+      group: devx-publish-${{ matrix.system }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: devx-indexes
+          path: indexes/
+      - uses: ./.github/actions/install-nix
+      - name: Install oras
+        run: nix-env -f '<nixpkgs>' -iA oras
+      # hydra-attic-bridge copies what Hydra built to cache.zw3rk.com some
+      # time after the build: retry until every path is there.
+      - name: Fetch the shells
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if xargs nix-store -r < "indexes/${{ matrix.system }}.bundles" > /dev/null; then exit 0; fi
+            echo "not all paths are in the cache yet (attempt $attempt); waiting"
+            sleep 120
+          done
+          exit 1
+      - name: Push
+        env:
+          DEVX_COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          echo "${{ github.token }}" | oras login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+          scripts/devx/publish.sh "$REGISTRY/$DEVX_REPOSITORY" "-${DEVX_COMMIT:0:12}" \
+            indexes/${{ matrix.system }}.*.json
+
+  test:
+    needs: [resolve, publish]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.resolve.outputs.tests) }}
+    defaults:
+      run:
+        shell: devx {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/devx
+        with:
+          compiler: ${{ matrix.compiler }}
+          iog: ${{ matrix.iog }}
+          version: ${{ needs.resolve.outputs.version }}
+          repository: ${{ env.DEVX_REPOSITORY }}
+      - name: Build and run a program
+        env:
+          DEVX_TEST_SRC: devx/test/hello
+          DEVX_IOG: ${{ matrix.iog && '1' || '' }}
+        run: bash devx/test/run.sh
+
+  promote:
+    needs: [resolve, test]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: devx-promote
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: devx-indexes
+          path: indexes/
+      - uses: ./.github/actions/install-nix
+      - name: Install oras
+        run: nix-env -f '<nixpkgs>' -iA oras
+      - name: Move the tags
+        env:
+          COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          set -euo pipefail
+          echo "${{ github.token }}" | oras login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
+          repo="$REGISTRY/$DEVX_REPOSITORY"
+          for index in indexes/*.json; do
+            tag=$(jq -r '"\(.system).\(.shell)"' "$index")
+            old=$(oras manifest fetch "$repo:$tag" 2> /dev/null \
+                    | jq -r '.annotations["org.haskell-nix.devx.commit"] // ""' || true)
+            if [ -n "$old" ] && ! git merge-base --is-ancestor "$old" "$COMMIT"; then
+              echo "$tag stays at $old (newer than $COMMIT)"
+              continue
+            fi
+            oras tag "$repo:$tag-${COMMIT:0:12}" "$tag" > /dev/null
+            echo "$tag -> ${COMMIT:0:12}"
+          done

@@ -1,0 +1,79 @@
+name: "devx"
+description: >
+  Install a haskell.nix devx shell (a GHC, cabal and the common C libraries,
+  optionally the IOG libraries and tools) from ghcr.io/ican-group/devx, and
+  put its `devx` script on PATH, so later steps can run in it with
+  `shell: devx {0}`.  The shell's layers are shared between shells: a layer
+  already in the Nix store is not downloaded again.
+
+inputs:
+  compiler:
+    description: "Compiler: ghc96, ghc98, ghc910, ghc912 or ghc914."
+    default: "ghc912"
+  iog:
+    description: "Include the IOG libraries and tools (`-iog` shell)."
+    default: "false"
+  version:
+    description: >
+      Empty for the latest tested shell, or the first 12 characters of the
+      haskell.nix commit whose shell to use.
+    default: ""
+  platform:
+    description: "Nix system of the shell (default: this runner's)."
+    default: ""
+  registry:
+    default: "ghcr.io"
+  repository:
+    default: "ican-group/devx"
+  install-nix:
+    description: "Install Nix first (set to false if the job already has it)."
+    default: "true"
+
+outputs:
+  tag:
+    description: "The tag that was installed."
+    value: ${{ steps.fetch.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: "Install Nix"
+      if: inputs.install-nix == 'true'
+      uses: input-output-hk/install-nix-action@v20
+      with:
+        # Importing a store path that is not signed needs a trusted user.
+        extra_nix_config: |
+          trusted-users = root runner
+
+    - name: "Install the devx shell"
+      id: fetch
+      shell: bash
+      env:
+        DEVX_COMPILER: ${{ inputs.compiler }}
+        DEVX_IOG: ${{ inputs.iog }}
+        DEVX_VERSION: ${{ inputs.version }}
+        DEVX_PLATFORM: ${{ inputs.platform }}
+        DEVX_REGISTRY: ${{ inputs.registry }}
+        DEVX_REPOSITORY: ${{ inputs.repository }}
+      run: |
+        set -euo pipefail
+        platform=$DEVX_PLATFORM
+        if [ -z "$platform" ]; then
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=x86_64-linux ;;
+            Linux-ARM64) platform=aarch64-linux ;;
+            macOS-ARM64) platform=aarch64-darwin ;;
+            macOS-X64) platform=x86_64-darwin ;;
+            *) echo "::error::no devx shells for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
+          esac
+        fi
+        tag="$platform.$DEVX_COMPILER"
+        [ "$DEVX_IOG" = true ] && tag="$tag-iog"
+        [ -n "$DEVX_VERSION" ] && tag="$tag-$DEVX_VERSION"
+        for tool in jq zstd curl; do
+          command -v "$tool" > /dev/null || { echo "::error::devx needs $tool"; exit 1; }
+        done
+        export DEVX_BIN="$RUNNER_TEMP/devx-bin"
+        "$GITHUB_ACTION_PATH/fetch.sh" "$DEVX_REGISTRY" "$DEVX_REPOSITORY" "$tag"
+        echo "$DEVX_BIN" >> "$GITHUB_PATH"
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"

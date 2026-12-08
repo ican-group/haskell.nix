@@ -400,6 +400,10 @@
             { nix-tools = nix-tools-hydraJobs.${system} or { };
               nix-tools-sh = nix-tools-sh-hydraJobs.${system} or { };
             }
+          # The devx shells (./devx), which .github/workflows/devx.yml
+          # publishes once Hydra has built them.
+          // lib.optionalAttrs (ifdLevel > 2 && self.devx ? ${system})
+            { devx = self.devx.${system}.hydraJobs; }
           # Fail CI if a compiler enters/leaves the matrix without the README
           # CI-status table's generator being updated to match.  Only needs to
           # run on one system (the compiler dimension is system-independent).
@@ -412,6 +416,11 @@
               };
             }
         );
+
+        # Layered dev shells for CI (see ./devx/default.nix), e.g.
+        #   nix develop .#devx.x86_64-linux.shells.ghc912-iog
+        devx = lib.genAttrs (import ./devx/config.nix).systems (system:
+          import ./devx { haskellNix = self; inherit system evalSystem; });
 
         devShells = forEachSystemPkgs (pkgs:
           let
