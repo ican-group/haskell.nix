@@ -109,14 +109,20 @@ jobs:
             done
             [ "$shells" = '[]' ] && continue
             systems=$(jq -c --arg s "$system" '. + [$s]' <<<"$systems")
-            # Test every compiler's `-iog` shell (which has all the layers)
-            # and the first plain one.
+            # On Linux, test every compiler's `-iog` shell (which has all
+            # the layers) and the first plain one.  macOS arm64 runners are
+            # scarce (jobs waiting for one get cancelled after 15 minutes),
+            # so there only one `-iog` shell: every layer kind, and the
+            # Hydra bundle job has already tested each shell in the sandbox.
             runner=$([ "$system" = aarch64-darwin ] && echo macos-latest || echo ubuntu-latest)
             tests=$(jq -c --arg sys "$system" --arg runner "$runner" --argjson shells "$shells" \
               --slurpfile cat catalogue.json '
-              . + [ $shells[] as $s | $cat[0].shells[$s] as $info
-                    | select($info.iog or ($s == ($shells | map(select(test("-iog$") | not)) | first)))
-                    | {system: $sys, runner: $runner, shell: $s, compiler: $info.compiler, iog: $info.iog} ]' <<<"$tests")
+              ($shells | map(select(test("-iog$")))) as $iog
+              | ($shells | map(select(test("-iog$") | not)) | first) as $plain
+              | . + [ $shells[] as $s | $cat[0].shells[$s] as $info
+                      | select(if $sys == "aarch64-darwin" then $s == $iog[0]
+                               else $info.iog or $s == $plain end)
+                      | {system: $sys, runner: $runner, shell: $s, compiler: $info.compiler, iog: $info.iog} ]' <<<"$tests")
           done
           {
             echo "commit=$commit"
@@ -205,15 +211,25 @@ jobs:
           DEVX_IOG: ${{ matrix.iog && '1' || '' }}
         run: bash devx/test/run.sh
 
+  # Per system, so that one system's test jobs (e.g. waiting for a scarce
+  # macOS runner) do not hold back the other's tags.  Runs even when some
+  # test jobs did not succeed, and promotes a system only if all of its did.
   promote:
-    needs: [resolve, test]
+    needs: [resolve, publish, test]
+    if: >-
+      !cancelled() && needs.publish.result == 'success'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.resolve.outputs.systems) }}
     concurrency:
-      group: devx-promote
+      group: devx-promote-${{ matrix.system }}
       cancel-in-progress: false
     permissions:
       contents: read
       packages: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -230,9 +246,16 @@ jobs:
           COMMIT: ${{ needs.resolve.outputs.commit }}
         run: |
           set -euo pipefail
+          # This system's test jobs (named `test (<system>, ...)`).
+          results=$(gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" \
+                      --jq ".jobs[] | select(.name | startswith(\"test (${{ matrix.system }},\")) | .conclusion")
+          if [ -z "$results" ] || grep -qv '^success$' <<<"$results"; then
+            echo "::warning::not every ${{ matrix.system }} test succeeded ($(sort <<<"$results" | uniq -c | xargs)); its tags stay where they are"
+            exit 0
+          fi
           echo "${{ github.token }}" | oras login "$REGISTRY" -u "${{ github.actor }}" --password-stdin
           repo="$REGISTRY/$DEVX_REPOSITORY"
-          for index in indexes/*.json; do
+          for index in indexes/${{ matrix.system }}.*.json; do
             tag=$(jq -r '"\(.system).\(.shell)"' "$index")
             old=$(oras manifest fetch "$repo:$tag" 2> /dev/null \
                     | jq -r '.annotations["org.haskell-nix.devx.commit"] // ""' || true)
