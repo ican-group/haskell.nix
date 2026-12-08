@@ -28,6 +28,11 @@ inputs:
   install-nix:
     description: "Install Nix first (set to false if the job already has it)."
     default: "true"
+  token:
+    description: >
+      A token that can read the package (e.g. `github.token` in a job with
+      `packages: read`), for a private package.  Public packages need none.
+    default: ""
 
 outputs:
   tag:
@@ -55,6 +60,7 @@ runs:
         DEVX_PLATFORM: ${{ inputs.platform }}
         DEVX_REGISTRY: ${{ inputs.registry }}
         DEVX_REPOSITORY: ${{ inputs.repository }}
+        DEVX_TOKEN: ${{ inputs.token }}
       run: |
         set -euo pipefail
         platform=$DEVX_PLATFORM
