@@ -1,6 +1,20 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 7, 2026
+
+  * Hadrian-built GHCs (9.4 and later) now put their profiling libraries
+    in a separate `prof` output, and their `out` output no longer refers
+    to `prof` or `doc`.  `haskell-nix.compiler.<ghc>` is still the whole
+    GHC: a small derivation that merges `out` and `prof` with symlinks
+    (docs in `doc`), with the same closure as before.  `.small` is now
+    that build's `out` (1.2 GiB instead of 3.2 GiB for ghc9142 on
+    x86_64-linux), so it no longer needs a second GHC build, and it keeps
+    the profiled RTS ways in its `settings` (`-prof` fails for want of
+    the libraries).  The JavaScript and WebAssembly GHCs, which have no
+    profiling libraries, are not split.  `splitOutputs = false` restores
+    the old single build.  Every hadrian GHC is rebuilt once.
+
 ## December 6, 2026
 
   * The GHCs haskell.nix builds itself (all but `ghc914-sh`) have a
