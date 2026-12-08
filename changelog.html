@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-7d81491d.js";
+            window.path_to_searchindex_js = "searchindex-c1038a22.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-2ec6e9f5.js"></script>
@@ -176,6 +176,20 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-7-2026"><a class="header" href="#december-7-2026">December 7, 2026</a></h2>
+<ul>
+<li>Hadrian-built GHCs (9.4 and later) now put their profiling libraries
+in a separate <code>prof</code> output, and their <code>out</code> output no longer refers
+to <code>prof</code> or <code>doc</code>.  <code>haskell-nix.compiler.&lt;ghc&gt;</code> is still the whole
+GHC: a small derivation that merges <code>out</code> and <code>prof</code> with symlinks
+(docs in <code>doc</code>), with the same closure as before.  <code>.small</code> is now
+that build’s <code>out</code> (1.2 GiB instead of 3.2 GiB for ghc9142 on
+x86_64-linux), so it no longer needs a second GHC build, and it keeps
+the profiled RTS ways in its <code>settings</code> (<code>-prof</code> fails for want of
+the libraries).  The JavaScript and WebAssembly GHCs, which have no
+profiling libraries, are not split.  <code>splitOutputs = false</code> restores
+the old single build.  Every hadrian GHC is rebuilt once.</li>
+</ul>
 <h2 id="december-6-2026"><a class="header" href="#december-6-2026">December 6, 2026</a></h2>
 <ul>
 <li>The GHCs haskell.nix builds itself (all but <code>ghc914-sh</code>) have a
