@@ -5,7 +5,9 @@
 #   fetch.sh REGISTRY REPOSITORY TAG
 #
 # e.g. fetch.sh ghcr.io ican-group/devx x86_64-linux.ghc912-iog.  Uses an
-# anonymous pull token (public packages), or none if $DEVX_NO_TOKEN is set
+# anonymous pull token (public packages), one obtained with $DEVX_TOKEN
+# (e.g. a workflow's GITHUB_TOKEN with `packages: read`, for a private
+# package), or none if $DEVX_NO_TOKEN is set
 # (a local test registry).  Layers are imported in manifest order, skipping
 # any whose marker path is already in the store.
 #
@@ -20,7 +22,9 @@ trap 'rm -rf "$work"' EXIT
 
 auth=()
 if [ -z "${DEVX_NO_TOKEN:-}" ]; then
-  token=$(curl -fsSL "$scheme://$registry/token?scope=repository:$repository:pull" | jq -r .token)
+  credentials=()
+  [ -n "${DEVX_TOKEN:-}" ] && credentials=(-u "token:$DEVX_TOKEN")
+  token=$(curl -fsSL "${credentials[@]}" "$scheme://$registry/token?scope=repository:$repository:pull" | jq -r .token)
   auth=(-H "Authorization: Bearer $token")
 fi
 

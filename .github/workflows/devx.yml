@@ -178,6 +178,11 @@ jobs:
   test:
     needs: [resolve, publish]
     runs-on: ${{ matrix.runner }}
+    # `packages: read` so the action can pull the shells with the job's
+    # token while the package is private.
+    permissions:
+      contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix:
@@ -193,6 +198,7 @@ jobs:
           iog: ${{ matrix.iog }}
           version: ${{ needs.resolve.outputs.version }}
           repository: ${{ env.DEVX_REPOSITORY }}
+          token: ${{ github.token }}
       - name: Build and run a program
         env:
           DEVX_TEST_SRC: devx/test/hello
