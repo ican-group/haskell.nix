@@ -21,7 +21,29 @@ let
   smallOf = ghc: ghc.small or ghc;
   # One cabal for every shell on a system: haskell.nix's own (the
   # stable-haskell fork, built with nixpkgs' GHC), which Hydra builds anyway.
-  cabal = pkgs.pkgsBuildBuild.haskell-nix.v2-cabal-install;
+  v2-cabal-install = pkgs.pkgsBuildBuild.haskell-nix.v2-cabal-install;
+  # On macOS the cabal binary links its Haskell libraries statically but
+  # keeps their store paths as strings (the install directories of the
+  # generated Paths_* modules).  Those make the libraries, and through them
+  # the nixpkgs GHC that built them (about 2.9 GiB with its docs), part of
+  # every shell.  Nothing uses the paths at run time, so drop them, as
+  # nixpkgs' justStaticExecutables does.  (remove-references-to re-signs
+  # the binary on macOS.)  The Linux binary has no such references.
+  cabal =
+    if !pkgs.stdenv.hostPlatform.isDarwin then v2-cabal-install
+    else pkgs.runCommand "${v2-cabal-install.name}-without-library-references" {
+      nativeBuildInputs = [ pkgs.buildPackages.removeReferencesTo ];
+      inherit (v2-cabal-install) meta;
+    } ''
+      cp -r ${v2-cabal-install} $out
+      chmod -R u+w $out
+      libs=$(grep -aho '/nix/store/[a-z0-9]\{32\}-[A-Za-z0-9._+-]*-lib-[A-Za-z0-9._+-]*' -r $out | sort -u)
+      echo "removing references to:" $libs
+      find $out -type f | while read -r f; do
+        for lib in $libs; do remove-references-to -t "$lib" "$f"; done
+      done
+      $out/bin/cabal --numeric-version
+    '';
   iog = import ./iog.nix { inherit pkgs; };
 
   # The inputs every shell has (shell.nix adds the same ones).
