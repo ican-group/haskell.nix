@@ -1891,7 +1891,7 @@ final: prev: {
             # and `ghc-boot-packages`); caching the derivation here means those
             # evals substitute it instead of rebuilding it via IFD.
             ghc-generated = ghc.generated-light;
-          } // final.lib.optionalAttrs (ghc ? split-build) {
+          } // final.lib.optionalAttrs (ifdLevel > 0 && ghc ? split-build) {
             # A split GHC (`splitOutputs` in compiler/ghc/default.nix): `ghc`
             # above is the combined derivation, which needs only the build's
             # `out`, `prof` and `doc`.  Root the build's `generated` output
