@@ -100,6 +100,14 @@ let
     else if target == "static" then [ (p.openssl.override { static = true; }) p.pcre2 p.zlib ]
     else [ p.openssl p.pcre2 p.zlib ];
 
+  # The build machine's tools a cross shell gets (shell.nix).  Usually the
+  # same derivations as the base layer's, but not always (on macOS the
+  # JavaScript package set's curl is another one), so the target layers list
+  # them too: whatever is not in base lands there rather than in each
+  # shell's env layer.
+  crossBuildTools = target: with targetPkgs.${target}.buildPackages;
+    [ curl cacert perl which openssl ];
+
   # A layer is named by a small derivation that refers to its roots.  With
   # their `dev`, `bin` and `lib` outputs: a shell's build inputs bring those
   # in (stdenv picks `dev` for buildInputs, which propagates the rest).
@@ -119,13 +127,14 @@ let
     ] ++ cLibs "native");
     # The cross target's C toolchain (and, for static, its libraries).
     target-static = mkLayer "target-static" [ "base" ]
-      ([ targetPkgs.static.stdenv targetPkgs.static.pkgsBuildHost.pkg-config ] ++ cLibs "static");
+      ([ targetPkgs.static.stdenv targetPkgs.static.pkgsBuildHost.pkg-config ] ++ cLibs "static"
+        ++ crossBuildTools "static");
     # emscripten (with its clang, llvm, binaryen, openjdk and python: about
     # 3 GiB) is the JavaScript GHCs' C toolchain; shared here rather than
     # repeated in each compiler's layer.
     target-js = mkLayer "target-js" [ "base" ]
-      [ targetPkgs.js.stdenv targetPkgs.js.pkgsBuildHost.pkg-config targetPkgs.js.buildPackages.nodejs
-        targetPkgs.js.pkgsBuildBuild.emscripten ];
+      ([ targetPkgs.js.stdenv targetPkgs.js.pkgsBuildHost.pkg-config targetPkgs.js.buildPackages.nodejs
+        targetPkgs.js.pkgsBuildBuild.emscripten ] ++ crossBuildTools "js");
     iog = mkLayer "iog" [ "base" ] (iog.native.libraries ++ iog.native.tools);
     iog-static = mkLayer "iog-static" [ "base" "target-static" ] iog.static.libraries;
   } // lib.listToAttrs (lib.concatMap (c:
