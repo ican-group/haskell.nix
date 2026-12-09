@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c1038a22.js";
+            window.path_to_searchindex_js = "searchindex-8d5dd7aa.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-2ec6e9f5.js"></script>
+        <script src="toc-dd1d8f38.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -6516,6 +6516,153 @@ itself), and wrong for <code>haskell-language-server</code> and other tools that
 use the GHC API.  Add them with <code>nativeBuildInputs</code>.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
+<h1 id="devx-shells"><a class="header" href="#devx-shells">devx shells</a></h1>
+<p>The devx shells are ready-made Haskell development shells for CI. Each
+shell has a GHC and <code>cabal</code>, plus the C libraries Haskell packages most
+often need. Depending on the variant, it can also have:</p>
+<ul>
+<li>HLS and hlint;</li>
+<li>the IOG libraries and tools;</li>
+<li>a static (musl) or JavaScript toolchain.</li>
+</ul>
+<p>haskell.nix builds them on Hydra (the <code>devx</code> jobs), and
+<code>.github/workflows/devx.yml</code> publishes them to
+<a href="https://github.com/orgs/ican-group/packages/container/package/devx"><code>ghcr.io/ican-group/devx</code></a>.
+A GitHub Actions job installs one with the <code>devx</code> action, which needs no
+Nix evaluation and no binary cache:</p>
+<pre><code class="language-yaml">jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: devx {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ican-group/haskell.nix/.github/actions/devx@master
+        with:
+          compiler: ghc912
+          iog: true
+      - run: cabal update
+      - run: cabal build all
+</code></pre>
+<p>Each step with <code>shell: devx {0}</code> runs in the shell. As with GitHub’s
+<code>bash</code>, a step stops at its first failing command.</p>
+<h2 id="shells"><a class="header" href="#shells">Shells</a></h2>
+<p>Shell names have the form <code>&lt;compiler&gt;[-static|-js][-tools][-iog]</code>.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>&lt;compiler&gt;</code></td><td><code>ghc96</code>, <code>ghc98</code>, <code>ghc910</code>, <code>ghc912</code>, <code>ghc914</code> (GHC 9.14.2), or <code>ghc914-sh</code> (the stable-haskell GHC 9.14).</td></tr>
+<tr><td><code>-static</code></td><td><code>cabal</code> builds fully static executables with musl (x86_64-linux only).</td></tr>
+<tr><td><code>-js</code></td><td><code>cabal</code> builds with the GHC JavaScript backend; programs run with <code>node</code>.</td></tr>
+<tr><td><code>-tools</code></td><td>Adds <code>haskell-language-server</code> and <code>hlint</code>.</td></tr>
+<tr><td><code>-iog</code></td><td>Adds the IOG libraries and tools (below).</td></tr>
+</tbody>
+</table>
+</div>
+<p>Which combinations exist:</p>
+<ul>
+<li><code>-tools</code> is for native shells only, and only where HLS or hlint
+supports the compiler. That rules out <code>ghc914</code> and <code>ghc914-sh</code> for
+now: HLS doesn’t support GHC 9.14.2 yet, and hlint stops at 9.12.</li>
+<li>There are no <code>-js</code> shells for <code>ghc910</code> or <code>ghc914-sh</code>, and no <code>-js-iog</code>
+shells.</li>
+<li><code>ghc914-sh</code> has native shells only.</li>
+</ul>
+<p>That gives 34 shells on x86_64-linux and 24 on aarch64-darwin. The
+catalogue (the <code>devx.catalogue</code> Hydra job) lists them.</p>
+<p>The <code>-iog</code> shells have:</p>
+<ul>
+<li>libraries: <code>libblst</code>, <code>libsodium</code> (the VRF fork), <code>secp256k1</code>, <code>lmdb</code>
+and <code>snappy</code>; on Linux also <code>liburing</code> and, except for static shells,
+systemd’s libraries;</li>
+<li>tools: <code>cbor-diag</code>, <code>cddl</code>, <code>gh</code>, <code>icu</code>, <code>jq</code>, <code>protobuf</code> and <code>yq</code>.</li>
+</ul>
+<p>The shells’ GHCs have no profiling libraries or documentation (each is the
+GHC’s <code>.small</code> output where it has one). So <code>cabal --enable-profiling</code> and
+<code>-prof</code> fail in them. Use a haskell.nix project for profiling builds.</p>
+<p>Inside a shell, <code>DEVX_GHC</code>, <code>DEVX_TARGET</code>, <code>DEVX_IOG</code> and <code>DEVX_TOOLS</code> say
+what it is. The shell sets <code>CABAL_DIR</code> to <code>~/.cabal-devx</code>; a cross shell
+uses <code>~/.cabal-devx-static</code> or <code>~/.cabal-devx-js</code>. In a cross shell,
+<code>cabal</code> passes the target’s compiler and tools, so a plain <code>cabal build</code>
+works. The compiler itself is <code>$DEVX_GHC</code>, e.g.
+<code>x86_64-unknown-linux-musl-ghc</code>.</p>
+<h2 id="action-inputs"><a class="header" href="#action-inputs">Action inputs</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Input</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>compiler</code></td><td><code>ghc912</code></td><td>The compiler (above).</td></tr>
+<tr><td><code>target</code></td><td>(empty)</td><td>Empty for native executables, or <code>static</code> or <code>js</code>.</td></tr>
+<tr><td><code>tools</code></td><td><code>false</code></td><td><code>true</code> for a <code>-tools</code> shell.</td></tr>
+<tr><td><code>iog</code></td><td><code>false</code></td><td><code>true</code> for an <code>-iog</code> shell.</td></tr>
+<tr><td><code>version</code></td><td>(empty)</td><td>Empty for the latest tested shell. Otherwise the first 12 characters of the haskell.nix commit whose shell to use.</td></tr>
+<tr><td><code>platform</code></td><td>the runner’s</td><td>The Nix system (<code>x86_64-linux</code> or <code>aarch64-darwin</code>).</td></tr>
+<tr><td><code>install-nix</code></td><td><code>true</code></td><td>Set to <code>false</code> if the job has already installed Nix. The importing user must be a trusted Nix user.</td></tr>
+<tr><td><code>token</code></td><td>(empty)</td><td>Only needed if the package is private.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The action’s <code>tag</code> output is the tag it installed, e.g.
+<code>x86_64-linux.ghc912-iog</code>.</p>
+<h2 id="how-the-shells-are-published"><a class="header" href="#how-the-shells-are-published">How the shells are published</a></h2>
+<p>A shell is made of layers. Each layer is a <code>nix-store --export</code> of some
+store paths, compressed with zstd. Shells share layers:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Layer</th><th>What it holds</th><th>How many</th></tr>
+</thead>
+<tbody>
+<tr><td><code>base</code></td><td>The C toolchain and libraries, and <code>cabal</code></td><td>one per system</td></tr>
+<tr><td><code>iog</code>, <code>iog-static</code></td><td>The IOG libraries and tools</td><td>one each per system</td></tr>
+<tr><td><code>target-static</code>, <code>target-js</code></td><td>The musl or emscripten toolchain</td><td>one each per system</td></tr>
+<tr><td><code>ghc-&lt;compiler&gt;[-static|-js]</code></td><td>The GHC</td><td>one per GHC</td></tr>
+<tr><td><code>tools-&lt;compiler&gt;</code></td><td>HLS and hlint, built with that GHC</td><td>one per GHC</td></tr>
+<tr><td><code>env</code></td><td>The shell’s <code>devx</code> script</td><td>one per shell</td></tr>
+</tbody>
+</table>
+</div>
+<p>The action downloads only the layers that aren’t already in the Nix store.
+So after one shell, another shell with the same GHC needs only a few
+megabytes.</p>
+<p>For each master commit, once Hydra has built it, the workflow does the
+following:</p>
+<ol>
+<li>It pushes the layers that are new, and each shell as an OCI manifest
+tagged <code>&lt;system&gt;.&lt;shell&gt;-&lt;commit12&gt;</code>.</li>
+<li>It tests the shells on GitHub runners, using the action and
+<code>devx/test/run.sh</code>.</li>
+<li>Only then does it move each mutable <code>&lt;system&gt;.&lt;shell&gt;</code> tag forward.</li>
+</ol>
+<p>A weekly cleanup (<code>.github/workflows/devx-cleanup.yml</code>) deletes the shells
+of all but the 10 most recent commits, and the layers that only those
+shells used.</p>
+<h2 id="using-a-shell-with-nix"><a class="header" href="#using-a-shell-with-nix">Using a shell with Nix</a></h2>
+<p>The shells are also flake outputs:</p>
+<pre><code class="language-bash">nix develop github:ican-group/haskell.nix#devx.x86_64-linux.shells.ghc912-iog
+</code></pre>
+<p>This evaluates haskell.nix and fetches the shell from the Hydra cache,
+rather than from the registry.</p>
+<h2 id="differences-from-githubinput-output-hkdevx"><a class="header" href="#differences-from-githubinput-output-hkdevx">Differences from github:input-output-hk/devx</a></h2>
+<p>The shells replace the ones built in the
+<a href="https://github.com/ican-group/devx">devx</a> repository. The differences:</p>
+<ul>
+<li>The action is <code>ican-group/haskell.nix/.github/actions/devx</code>. Its inputs
+are <code>compiler</code>, <code>target</code>, <code>tools</code> and <code>iog</code>, not a shell name.</li>
+<li>HLS and hlint are no longer in every shell. Ask for them with
+<code>tools: true</code>. The old shells without them (<code>-minimal</code>) are now the
+default.</li>
+<li>There are no devcontainer images.</li>
+<li>The GHCs have no profiling libraries.</li>
+<li>There are no x86_64-darwin or aarch64-linux shells yet.</li>
+</ul>
+<div style="break-before: page; page-break-before: always;"></div>
 <h1 id="troubleshooting-1"><a class="header" href="#troubleshooting-1">Troubleshooting</a></h1>
 <h2 id="issues-with-building-and-garbage-collection"><a class="header" href="#issues-with-building-and-garbage-collection">Issues with building and garbage-collection</a></h2>
 <h3 id="why-am-i-building-ghc"><a class="header" href="#why-am-i-building-ghc">Why am I building GHC?</a></h3>
@@ -8427,6 +8574,23 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-10-2026"><a class="header" href="#december-10-2026">December 10, 2026</a></h2>
+<ul>
+<li>Ready-made CI shells (“devx”): a GHC (its <code>.small</code> variant), cabal,
+the common C libraries and optionally HLS and hlint, the IOG
+libraries, or a static (musl) or JavaScript toolchain.  Hydra builds
+them and they are published to <code>ghcr.io/ican-group/devx</code> for each
+master commit; the <code>ican-group/haskell.nix/.github/actions/devx</code>
+action installs one in a GitHub Actions job (<code>shell: devx {0}</code>).
+They are also flake outputs
+(<code>nix develop .#devx.x86_64-linux.shells.ghc912-iog</code>).  See
+<a href="https://ican-group.github.io/haskell.nix/reference/devx.html">devx shells</a>.</li>
+<li>The flake’s <code>devShells</code> are now those of the compilers CI tests
+(<code>ghc967</code>, <code>ghc984</code>, <code>ghc9103</code>, <code>ghc9124</code>, <code>ghc9142</code>, <code>ghc9142llvm</code>,
+<code>ghc914-sh</code>), all with the default compiler’s cabal-install.  Every
+<code>nix develop</code> of the flake used to fail evaluating the shells of
+older GHCs.</li>
+</ul>
 <h2 id="december-7-2026"><a class="header" href="#december-7-2026">December 7, 2026</a></h2>
 <ul>
 <li>Hadrian-built GHCs (9.4 and later) now put their profiling libraries

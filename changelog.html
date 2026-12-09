@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-c1038a22.js";
+            window.path_to_searchindex_js = "searchindex-8d5dd7aa.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-2ec6e9f5.js"></script>
+        <script src="toc-dd1d8f38.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -176,6 +176,23 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-10-2026"><a class="header" href="#december-10-2026">December 10, 2026</a></h2>
+<ul>
+<li>Ready-made CI shells (“devx”): a GHC (its <code>.small</code> variant), cabal,
+the common C libraries and optionally HLS and hlint, the IOG
+libraries, or a static (musl) or JavaScript toolchain.  Hydra builds
+them and they are published to <code>ghcr.io/ican-group/devx</code> for each
+master commit; the <code>ican-group/haskell.nix/.github/actions/devx</code>
+action installs one in a GitHub Actions job (<code>shell: devx {0}</code>).
+They are also flake outputs
+(<code>nix develop .#devx.x86_64-linux.shells.ghc912-iog</code>).  See
+<a href="https://ican-group.github.io/haskell.nix/reference/devx.html">devx shells</a>.</li>
+<li>The flake’s <code>devShells</code> are now those of the compilers CI tests
+(<code>ghc967</code>, <code>ghc984</code>, <code>ghc9103</code>, <code>ghc9124</code>, <code>ghc9142</code>, <code>ghc9142llvm</code>,
+<code>ghc914-sh</code>), all with the default compiler’s cabal-install.  Every
+<code>nix develop</code> of the flake used to fail evaluating the shells of
+older GHCs.</li>
+</ul>
 <h2 id="december-7-2026"><a class="header" href="#december-7-2026">December 7, 2026</a></h2>
 <ul>
 <li>Hadrian-built GHCs (9.4 and later) now put their profiling libraries
