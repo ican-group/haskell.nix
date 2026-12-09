@@ -401,9 +401,12 @@ let
 
   useHadrian = builtins.compareVersions ghc-version "9.4" >= 0;
 
-  # `splitOutputs`, where there is something to split.
+  # `splitOutputs`, where there is something to split.  Not when the GHC
+  # runs on another platform than the build's: postFixup and the combined
+  # GHC run its ghc-pkg.
   split = splitOutputs && useHadrian && enableLibraryProfiling
-    && !targetPlatform.isGhcjs && !targetPlatform.isWasm;
+    && !targetPlatform.isGhcjs && !targetPlatform.isWasm
+    && stdenv.hostPlatform.config == stdenv.buildPlatform.config;
   # Indicates if we are installing by copying the hadrian stage1 output
   # I think we want to _always_ just install stage1. For now let's do this
   # for musl only; but I'd like to stay far away from the unnecessary
@@ -604,12 +607,22 @@ let
   # Everything but the derivation itself (`version`, `doc`, `prof`, the
   # passthru attributes, ...) is the build's: the combined derivation is laid
   # over the build's attributes.
-  combineOutputs = build: haskell-nix.haskellLib.makeCompilerDeps (build // combinedTree build // rec {
-    inherit (build) meta;
-    passthru = build.passthru // { inherit small split-build; };
-    small = build.out;
-    split-build = build;
-  });
+  #
+  # `overrideAttrs` changes the build (and splits and combines the result),
+  # not the derivation that merges its outputs.
+  combineOutputs = build:
+    let
+      # The build's `out`: a GHC with no profiling libraries or docs.  A
+      # compiler like the others (`cachedDeps`), whose own `.small` is itself
+      # rather than the separately built non-profiling GHC.
+      small = haskell-nix.haskellLib.makeCompilerDeps (build.out // { inherit small; });
+    in haskell-nix.haskellLib.makeCompilerDeps (build // combinedTree build // rec {
+      inherit (build) meta;
+      passthru = build.passthru // { inherit small split-build; };
+      inherit small;
+      split-build = build;
+      overrideAttrs = f: combineOutputs (haskell-nix.haskellLib.makeCompilerDeps (build.overrideAttrs f));
+    });
   combinedTree = build: buildPackages.runCommand build.name {} ''
     mkdir $out
     ${buildPackages.lndir}/bin/lndir -silent ${build.out} $out
