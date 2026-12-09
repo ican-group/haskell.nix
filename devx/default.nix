@@ -86,8 +86,16 @@ let
   # A stable-haskell GHC's cross compilers have no boot libraries of their
   # own (haskell.nix builds them per project), so a plain one in a shell
   # cannot build anything: those get native shells only.
+  #
+  # And no `js` for GHC 9.10, which ci.nix leaves out too (its JavaScript
+  # programs abort at start-up with current emscripten: "'HEAP8' was not
+  # exported").
   targetsFor = c:
-    if (compilerFor "native" c).isStableHaskell or false then [ "native" ] else targets;
+    let ghc = compilerFor "native" c;
+    in if ghc.isStableHaskell or false then [ "native" ]
+    else lib.filter (t: !(t == "js"
+      && builtins.compareVersions ghc.version "9.10" >= 0
+      && builtins.compareVersions ghc.version "9.11" < 0)) targets;
 
   iog = {
     native = import ./iog.nix { inherit pkgs; };
