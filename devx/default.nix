@@ -1,24 +1,42 @@
 # Layered dev shells ("devx") for CI: a GHC, cabal, the common C libraries
 # and, for `-iog` shells, the libraries and tools Cardano projects need.
-# Each shell is published as an OCI artifact whose layers (base, ghc, iog,
-# env) are shared with the other shells that use them, so a runner downloads
-# a GHC once per compiler rather than once per shell
-# (.github/workflows/devx.yml, .github/actions/devx).
+# Each shell is published as an OCI artifact whose layers are shared with
+# the other shells that use them, so a runner downloads a GHC once per
+# compiler rather than once per shell (.github/workflows/devx.yml,
+# .github/actions/devx).
 #
-# The package set is built the way ci.nix builds it, so the shells use the
-# very GHC derivations Hydra already builds for CI; the shells use their
-# `.small` variant (no profiling libraries or docs).
+# Shells are named `<compiler>[-static|-js][-tools][-iog]`:
+#   -static  build fully static executables with musl (x86_64-linux);
+#   -js      build with the GHC JavaScript backend;
+#   -tools   with HLS (where it supports the compiler) and hlint;
+#   -iog     with the IOG libraries and tools.
+#
+# The package sets are built the way ci.nix builds them (including its
+# `musl64` and `ghcjs` cross targets), so the shells use the very GHC
+# derivations Hydra already builds for CI, and their `.small` variant (no
+# profiling libraries or docs) where the GHC has one.
 { haskellNix, system, evalSystem ? "x86_64-linux" }:
 let
   inherit (haskellNix.inputs.nixpkgs) lib;
   config = import ./config.nix;
   nixpkgsArgs = import ../ci-nixpkgs-args.nix { inherit haskellNix lib; };
-  pkgs = import haskellNix.inputs.nixpkgs-unstable (nixpkgsArgs // { inherit system; });
+  importPkgs = args: import haskellNix.inputs.nixpkgs-unstable (nixpkgsArgs // { inherit system; } // args);
+  pkgs = importPkgs {};
+  targetPkgs = {
+    native = pkgs;
+    static = importPkgs { crossSystem = lib.systems.examples.musl64; };
+    js = importPkgs { crossSystem = lib.systems.examples.ghcjs; };
+  };
+  targets = config.targets.${system};
+  suffix = target: lib.optionalString (target != "native") "-${target}";
 
-  compilerFor = c: pkgs.haskell-nix.compiler.${pkgs.haskell-nix.resolve-compiler-name c};
-  # A hadrian GHC's `.small` is its split build's `out` output; others build
-  # it separately.
-  smallOf = ghc: ghc.small or ghc;
+  resolve = pkgs.haskell-nix.resolve-compiler-name;
+  compilerFor = target: c: targetPkgs.${target}.buildPackages.haskell-nix.compiler.${resolve c};
+  # A split hadrian GHC's `.small` is its build's `out` output (no second
+  # build).  Others (stable-haskell, the JavaScript GHCs, which have no
+  # profiling libraries anyway) are used as they are.
+  smallOf = ghc: if ghc ? split-build then ghc.small else ghc;
+
   # One cabal for every shell on a system: haskell.nix's own (the
   # stable-haskell fork, built with nixpkgs' GHC), which Hydra builds anyway.
   v2-cabal-install = pkgs.pkgsBuildBuild.haskell-nix.v2-cabal-install;
@@ -44,23 +62,41 @@ let
       done
       $out/bin/cabal --numeric-version
     '';
-  iog = import ./iog.nix { inherit pkgs; };
 
-  # The inputs every shell has (shell.nix adds the same ones).
-  baseRoots = [
-    pkgs.stdenv
-    pkgs.bash
-    cabal
-    pkgs.stdenv.cc.cc.lib
-    pkgs.curl
-    pkgs.cacert
-    (lib.getDev pkgs.openssl)
-    (lib.getDev pkgs.pcre2)
-    (lib.getDev pkgs.zlib)
-    pkgs.pkg-config
-    pkgs.perl
-    pkgs.which
-  ];
+  # HLS and hlint, built with the shell's small GHC: HLS keeps a reference to
+  # the GHC it was built with (ghc-paths), so built with the full one it
+  # would bring that back into the shell.  HLS only where CI builds it (see
+  # build.nix).
+  toolsFor = c:
+    let
+      ghc = compilerFor "native" c;
+      between = a: b: builtins.compareVersions ghc.version a >= 0 && builtins.compareVersions ghc.version b < 0;
+      args = {
+        inherit evalSystem;
+        compilerSelection = p: lib.mapAttrs (_: smallOf) p.haskell-nix.compiler;
+      };
+      hls = between "9.0" "9.15" && !(between "9.14.2" "9.14.3") && !(ghc.isStableHaskell or false);
+      # hlint's latest release (its ghc-lib-parser) does not support 9.14 yet.
+      hlint = builtins.compareVersions ghc.version "9.14" < 0;
+    in lib.optional hls (pkgs.haskell-nix.tool (resolve c) "haskell-language-server" args)
+      ++ lib.optional hlint (pkgs.haskell-nix.tool (resolve c) "hlint" args);
+
+  # A stable-haskell GHC's cross compilers have no boot libraries of their
+  # own (haskell.nix builds them per project), so a plain one in a shell
+  # cannot build anything: those get native shells only.
+  targetsFor = c:
+    if (compilerFor "native" c).isStableHaskell or false then [ "native" ] else targets;
+
+  iog = {
+    native = import ./iog.nix { inherit pkgs; };
+    static = import ./iog.nix { pkgs = targetPkgs.static; };
+  };
+
+  # The C libraries a shell links against (shell.nix uses the same).
+  cLibs = target: let p = targetPkgs.${target}; in
+    if target == "js" then []
+    else if target == "static" then [ (p.openssl.override { static = true; }) p.pcre2 p.zlib ]
+    else [ p.openssl p.pcre2 p.zlib ];
 
   # A layer is named by a small derivation that refers to its roots.  With
   # their `dev`, `bin` and `lib` outputs: a shell's build inputs bring those
@@ -74,46 +110,84 @@ let
     };
   };
 
-  base = mkLayer "base" [] baseRoots;
-  iogLayer = mkLayer "iog" [ "base" ] iog.buildInputs;
-  ghcLayer = c: mkLayer "ghc-${c}" [ "base" ] [ (smallOf (compilerFor c)) ];
+  layers = {
+    base = mkLayer "base" [] ([
+      pkgs.stdenv pkgs.bash cabal pkgs.stdenv.cc.cc.lib pkgs.curl pkgs.cacert
+      pkgs.pkg-config pkgs.perl pkgs.which
+    ] ++ cLibs "native");
+    # The cross target's C toolchain (and, for static, its libraries).
+    target-static = mkLayer "target-static" [ "base" ]
+      ([ targetPkgs.static.stdenv targetPkgs.static.pkgsBuildHost.pkg-config ] ++ cLibs "static");
+    # emscripten (with its clang, llvm, binaryen, openjdk and python: about
+    # 3 GiB) is the JavaScript GHCs' C toolchain; shared here rather than
+    # repeated in each compiler's layer.
+    target-js = mkLayer "target-js" [ "base" ]
+      [ targetPkgs.js.stdenv targetPkgs.js.pkgsBuildHost.pkg-config targetPkgs.js.buildPackages.nodejs
+        targetPkgs.js.pkgsBuildBuild.emscripten ];
+    iog = mkLayer "iog" [ "base" ] (iog.native.libraries ++ iog.native.tools);
+    iog-static = mkLayer "iog-static" [ "base" "target-static" ] iog.static.libraries;
+  } // lib.listToAttrs (lib.concatMap (c:
+    map (target: lib.nameValuePair "ghc-${c}${suffix target}"
+      (mkLayer "ghc-${c}${suffix target}" ([ "base" ] ++ lib.optional (target != "native") "target-${target}")
+        [ (smallOf (compilerFor target c)) ]))
+      (targetsFor c)
+    ++ lib.optional (toolsFor c != []) (lib.nameValuePair "tools-${c}"
+      (mkLayer "tools-${c}" [ "base" "ghc-${c}" ] (toolsFor c))))
+    config.compilers);
 
-  variants = c: {
-    ${c} = { iog = false; layers = [ base (ghcLayer c) ]; };
-    "${c}-iog" = { iog = true; layers = [ base (ghcLayer c) iogLayer ]; };
-  };
-
-  shellSpecs = lib.concatMapAttrs (c: _:
-    lib.mapAttrs (_: v: v // { compiler = c; }) (variants c))
-    (lib.genAttrs config.compilers (_: null));
+  # Every shell of every compiler and target.  `layers` lists ancestors
+  # before descendants.
+  shellSpecs = lib.listToAttrs (lib.concatMap (c: lib.concatMap (target:
+    let
+      ghcLayers = [ layers.base ] ++ lib.optional (target != "native") layers."target-${target}"
+        ++ [ layers."ghc-${c}${suffix target}" ];
+      iogLayers = if target == "static" then [ layers.iog layers.iog-static ] else [ layers.iog ];
+      spec = tools: withIog: lib.nameValuePair
+        "${c}${suffix target}${lib.optionalString tools "-tools"}${lib.optionalString withIog "-iog"}" {
+          compiler = c;
+          inherit target tools;
+          iog = withIog;
+          layers = ghcLayers ++ lib.optional tools layers."tools-${c}" ++ lib.optionals withIog iogLayers;
+        };
+      hasTools = target == "native" && toolsFor c != [];
+    in [ (spec false false) ]
+      ++ lib.optional (target != "js") (spec false true)
+      ++ lib.optionals hasTools [ (spec true false) (spec true true) ])
+    (targetsFor c)) config.compilers);
 
   shells = lib.mapAttrs (name: spec: import ./shell.nix {
-    inherit pkgs name cabal;
-    ghc = smallOf (compilerFor spec.compiler);
-    iog = if spec.iog then iog else null;
+    inherit name cabal;
+    inherit (spec) target;
+    pkgs = targetPkgs.${spec.target};
+    ghc = smallOf (compilerFor spec.target spec.compiler);
+    iog = if !spec.iog then null
+      else { inherit (iog.${if spec.target == "static" then "static" else "native"}) libraries; inherit (iog.native) tools; };
+    tools = lib.optionals spec.tools (toolsFor spec.compiler);
+    libs = cLibs spec.target;
   }) shellSpecs;
 
   envs = lib.mapAttrs (_: shell: import ./env-script.nix { inherit pkgs shell; }) shells;
 
   bundles = lib.mapAttrs (name: spec:
-    let full = compilerFor spec.compiler;
+    let full = compilerFor spec.target spec.compiler;
     in import ./bundle.nix {
       inherit pkgs name;
-      inherit (spec) layers iog;
+      inherit (spec) layers;
       inherit (config) maxEnvLayerNarSize;
       compiler-nix-name = spec.compiler;
       env = envs.${name};
       # The full GHC must not sneak back in (e.g. through a tool that keeps
       # the GHC it was built with).
-      forbidden = lib.optionals (smallOf full != full)
-        ([ full ] ++ lib.optionals (full ? split-build) [ full.split-build.prof full.split-build.doc ]);
+      forbidden = lib.optionals (full ? split-build)
+        [ full full.split-build.prof full.split-build.doc ];
     }) shellSpecs;
+
   # This system's shells, for the publishing workflow: a Hydra build product,
   # so the workflow can read it without Nix.
   catalogue = pkgs.runCommand "devx-catalogue-${system}" {
     json = builtins.toJSON {
       inherit system;
-      shells = lib.mapAttrs (_: spec: { inherit (spec) compiler iog; }) shellSpecs;
+      shells = lib.mapAttrs (_: spec: { inherit (spec) compiler target iog tools; }) shellSpecs;
     };
     passAsFile = [ "json" ];
   } ''
@@ -122,8 +196,7 @@ let
     echo "file catalogue $out/catalogue.json" > $out/nix-support/hydra-build-products
   '';
 in {
-  inherit pkgs shells envs bundles catalogue;
-  layers = { inherit base; iog = iogLayer; } // lib.genAttrs config.compilers ghcLayer;
+  inherit pkgs targetPkgs shells envs bundles catalogue layers;
   hydraJobs = bundles // {
     inherit catalogue;
     required = pkgs.releaseTools.aggregate {

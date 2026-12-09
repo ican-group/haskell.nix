@@ -20,6 +20,8 @@
 # command (e.g. --plain-http for a local test registry).
 set -euo pipefail
 
+# DEVX_ORAS_FLAGS is split into words on purpose.
+# shellcheck disable=SC2086
 oras() {
   case $1 in
     blob|manifest) command oras "$1" "$2" ${DEVX_ORAS_FLAGS:-} "${@:3}" ;;

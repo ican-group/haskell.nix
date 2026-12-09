@@ -1,0 +1,42 @@
+name: devx cleanup
+
+# Deletes devx shells of old commits, and the layers only they used, from
+# ghcr.io/ican-group/devx (scripts/devx/cleanup.sh).  The shells the
+# `<system>.<shell>` tags point at, and those of the most recent commits,
+# are kept.
+
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "How many recent commits' shells to keep"
+        default: "10"
+      dry-run:
+        description: "Only list what would be deleted"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: devx-cleanup
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install-nix
+      - name: Install oras
+        run: nix-env -f '<nixpkgs>' -iA oras
+      - name: Clean up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "${{ github.token }}" | oras login ghcr.io -u "${{ github.actor }}" --password-stdin
+          scripts/devx/cleanup.sh ican-group devx "${{ inputs.keep || '10' }}" \
+            ${{ (github.event_name == 'workflow_dispatch' && inputs.dry-run) && '--dry-run' || '' }}
