@@ -8,8 +8,16 @@ description: >
 
 inputs:
   compiler:
-    description: "Compiler: ghc96, ghc98, ghc910, ghc912 or ghc914."
+    description: "Compiler: ghc96, ghc98, ghc910, ghc912, ghc914 or ghc914-sh."
     default: "ghc912"
+  target:
+    description: >
+      Empty for native executables, `static` for fully static ones built
+      with musl (x86_64-linux), or `js` for the GHC JavaScript backend.
+    default: ""
+  tools:
+    description: "Include HLS (where it supports the compiler) and hlint (`-tools` shell)."
+    default: "false"
   iog:
     description: "Include the IOG libraries and tools (`-iog` shell)."
     default: "false"
@@ -55,6 +63,8 @@ runs:
       shell: bash
       env:
         DEVX_COMPILER: ${{ inputs.compiler }}
+        DEVX_TARGET_INPUT: ${{ inputs.target }}
+        DEVX_TOOLS_INPUT: ${{ inputs.tools }}
         DEVX_IOG: ${{ inputs.iog }}
         DEVX_VERSION: ${{ inputs.version }}
         DEVX_PLATFORM: ${{ inputs.platform }}
@@ -74,6 +84,8 @@ runs:
           esac
         fi
         tag="$platform.$DEVX_COMPILER"
+        [ -n "$DEVX_TARGET_INPUT" ] && tag="$tag-$DEVX_TARGET_INPUT"
+        [ "$DEVX_TOOLS_INPUT" = true ] && tag="$tag-tools"
         [ "$DEVX_IOG" = true ] && tag="$tag-iog"
         [ -n "$DEVX_VERSION" ] && tag="$tag-$DEVX_VERSION"
         for tool in jq zstd curl; do

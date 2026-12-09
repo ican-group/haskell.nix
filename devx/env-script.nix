@@ -64,7 +64,10 @@ in pkgs.writeTextFile {
 
     ${shell.shellHook or ""}
 
+    # The script given (a GitHub step's, with `shell: devx {0}`) stops at the
+    # first failing command, as with GitHub's own `bash` shell.
     if [ -n "''${1:-}" ]; then
+      set -eo pipefail
       source "$1"
     fi
   '';

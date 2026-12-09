@@ -1,31 +1,34 @@
 # The libraries and tools of the `-iog` shells, from ican-group/devx's
-# iog-libs.nix.  One layer per system, shared by every compiler.
+# iog-libs.nix.  One layer per system (and one more for the static, musl,
+# libraries), shared by every compiler.
 #
-# The crypto libraries come from iohk-nix's `crypto` overlay (a lazy input,
-# see lazy-inputs/iohk-nix), applied to a copy of the package set so that the
-# package set the compilers come from is not changed.
+# `pkgs` is the package set the libraries are for: the native one, or the
+# musl one of the `static` shells.  The tools are always the build
+# machine's.  The crypto libraries come from iohk-nix's `crypto` overlay (a
+# lazy input, see lazy-inputs/iohk-nix), applied to a copy of the package set
+# so that the package set the compilers come from is not changed.
 { pkgs }:
 let
   inherit (pkgs) lib;
   iohk-nix = pkgs.haskell-nix.sources.iohk-nix;
   p = pkgs.extend iohk-nix.overlays.crypto;
-in rec {
-  # Linked into Cardano components.
-  libraries = [
+  musl = p.stdenv.hostPlatform.isMusl;
+in {
+  # Linked into Cardano components.  For musl they must have static
+  # archives (snappy only builds them when asked); systemd does not support
+  # musl.
+  libraries = map lib.getDev ([
     p.libblst
     p.libsodium-vrf
     p.secp256k1
     p.lmdb
-    p.snappy
+    (if musl then p.snappy.override { static = true; } else p.snappy)
   ] ++ lib.optionals p.stdenv.hostPlatform.isLinux [
     p.liburing
+  ] ++ lib.optionals (p.stdenv.hostPlatform.isLinux && !musl) [
     p.systemdLibs
-  ];
+  ]);
 
   # Not linked: for scripts and CI steps.
-  tools = with p; [ cbor-diag cddl gh icu jq protobuf yq-go ];
-
-  # What the shell's buildInputs get: the libraries' dev outputs (headers and
-  # pkg-config files, which refer to the libraries) and the tools.
-  buildInputs = map lib.getDev libraries ++ tools;
+  tools = with p.buildPackages; [ cbor-diag cddl gh icu jq protobuf yq-go ];
 }

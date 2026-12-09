@@ -109,20 +109,24 @@ jobs:
             done
             [ "$shells" = '[]' ] && continue
             systems=$(jq -c --arg s "$system" '. + [$s]' <<<"$systems")
-            # On Linux, test every compiler's `-iog` shell (which has all
-            # the layers) and the first plain one.  macOS arm64 runners are
-            # scarce (jobs waiting for one get cancelled after 15 minutes),
-            # so there only one `-iog` shell: every layer kind, and the
-            # Hydra bundle job has already tested each shell in the sandbox.
+            # On Linux, test every shell that has the IOG layers, and the
+            # JavaScript ones (which have none): every layer of every shell.
+            # macOS arm64 runners are scarce (jobs waiting for one get
+            # cancelled after 15 minutes), so there only one shell with the
+            # most layer kinds (-tools-iog); the Hydra bundle job has already
+            # tested each shell in the sandbox.
             runner=$([ "$system" = aarch64-darwin ] && echo macos-latest || echo ubuntu-latest)
             tests=$(jq -c --arg sys "$system" --arg runner "$runner" --argjson shells "$shells" \
               --slurpfile cat catalogue.json '
-              ($shells | map(select(test("-iog$")))) as $iog
-              | ($shells | map(select(test("-iog$") | not)) | first) as $plain
-              | . + [ $shells[] as $s | $cat[0].shells[$s] as $info
-                      | select(if $sys == "aarch64-darwin" then $s == $iog[0]
-                               else $info.iog or $s == $plain end)
-                      | {system: $sys, runner: $runner, shell: $s, compiler: $info.compiler, iog: $info.iog} ]' <<<"$tests")
+              $cat[0].shells as $info
+              | (($shells | map(select($info[.].tools and $info[.].iog)) | first)
+                 // ($shells | map(select($info[.].iog)) | first)) as $mac
+              | . + [ $shells[] as $s | $info[$s] as $i
+                      | select(if $sys == "aarch64-darwin" then $s == $mac
+                               else $i.iog or $i.target == "js" end)
+                      | { system: $sys, runner: $runner, shell: $s, compiler: $i.compiler,
+                          target: (if $i.target == "native" then "" else $i.target end),
+                          tools: $i.tools, iog: $i.iog } ]' <<<"$tests")
           done
           {
             echo "commit=$commit"
@@ -201,6 +205,8 @@ jobs:
       - uses: ./.github/actions/devx
         with:
           compiler: ${{ matrix.compiler }}
+          target: ${{ matrix.target }}
+          tools: ${{ matrix.tools }}
           iog: ${{ matrix.iog }}
           version: ${{ needs.resolve.outputs.version }}
           repository: ${{ env.DEVX_REPOSITORY }}
@@ -208,7 +214,6 @@ jobs:
       - name: Build and run a program
         env:
           DEVX_TEST_SRC: devx/test/hello
-          DEVX_IOG: ${{ matrix.iog && '1' || '' }}
         run: bash devx/test/run.sh
 
   # Per system, so that one system's test jobs (e.g. waiting for a scarce
