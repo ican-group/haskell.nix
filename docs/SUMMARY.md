@@ -28,6 +28,7 @@
     - [Project options](./reference/project-options.md)
     - [Module options](./reference/modules.md)
     - [Tools](./reference/tools.md)
+    - [devx shells](./reference/devx.md)
     - [Troubleshooting](./troubleshooting.md)
 - [Templates / Abstraction](./template/index.html)
     - [IOHKs nix library](./template/iohk-nix.md)

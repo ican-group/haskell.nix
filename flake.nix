@@ -428,16 +428,19 @@
               pkgs.mkShell {
                 buildInputs = [
                   pkgs.nixVersions.latest
-                  pkgs.haskell-nix.cabal-install.${compiler-nix-name}
+                  # One cabal-install (built with the default compiler) works
+                  # with every GHC: cabal-install's plan for the newer ones
+                  # does not solve.
+                  pkgs.haskell-nix.cabal-install.${defaultCompiler}
                   pkgs.haskell-nix.compiler.${compiler-nix-name}
                 ];
               };
-            shells = lib.genAttrs (
-              # Exclude compilers that are too old to be supported.  Those
-              # attributes throw (see `traceWarnOld` in overlays/bootstrap.nix),
-              # which would break `nix flake check`.
-              lib.filter (n: (builtins.tryEval pkgs.haskell-nix.compiler.${n}.version).success)
-                (lib.attrNames pkgs.haskell-nix.compiler))
+            # The compilers CI tests (the GHCs older than those no longer
+            # evaluate with current nixpkgs, and with an error `tryEval`
+            # cannot catch, which broke every `nix develop` of this flake).
+            shells = lib.genAttrs
+              (map pkgs.haskell-nix.resolve-compiler-name
+                [ "ghc96" "ghc98" "ghc910" "ghc912" "ghc914" "ghc914llvm" "ghc914-sh" ])
               mkHaskellNixShell;
           in
           shells // { default = shells.${defaultCompiler}; });

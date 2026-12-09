@@ -1,6 +1,23 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 10, 2026
+
+  * Ready-made CI shells ("devx"): a GHC (its `.small` variant), cabal,
+    the common C libraries and optionally HLS and hlint, the IOG
+    libraries, or a static (musl) or JavaScript toolchain.  Hydra builds
+    them and they are published to `ghcr.io/ican-group/devx` for each
+    master commit; the `ican-group/haskell.nix/.github/actions/devx`
+    action installs one in a GitHub Actions job (`shell: devx {0}`).
+    They are also flake outputs
+    (`nix develop .#devx.x86_64-linux.shells.ghc912-iog`).  See
+    [devx shells](https://ican-group.github.io/haskell.nix/reference/devx.html).
+  * The flake's `devShells` are now those of the compilers CI tests
+    (`ghc967`, `ghc984`, `ghc9103`, `ghc9124`, `ghc9142`, `ghc9142llvm`,
+    `ghc914-sh`), all with the default compiler's cabal-install.  Every
+    `nix develop` of the flake used to fail evaluating the shells of
+    older GHCs.
+
 ## December 7, 2026
 
   * Hadrian-built GHCs (9.4 and later) now put their profiling libraries
