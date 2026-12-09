@@ -53,9 +53,11 @@ for index in "$@"; do
     tag="layer.$system.$name.${key:0:16}"
     if ! oras manifest fetch "$repo:$tag" > "$work/layer.json" 2> /dev/null; then
       echo "exporting $tag ($(jq ".layers[$i].paths | length" "$index") paths)"
-      jq -r ".layers[$i].paths[]" "$index" > "$work/paths"
-      # --export writes the paths in the order given: dependencies first.
-      xargs nix-store --export < "$work/paths" | zstd -q -12 -T0 > "$work/layer.zst"
+      # One `--export` (xargs could split the list over several, whose
+      # concatenated streams `--import` would stop reading after the first).
+      # It writes the paths in the order given: dependencies first.
+      mapfile -t paths < <(jq -r ".layers[$i].paths[]" "$index")
+      nix-store --export "${paths[@]}" | zstd -q -12 -T0 > "$work/layer.zst"
       (cd "$work" && oras push --artifact-type "$layerType" \
         --annotation "org.haskell-nix.devx.layer=$name" \
         --annotation "org.haskell-nix.devx.key=$key" \

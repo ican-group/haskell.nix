@@ -35,6 +35,12 @@ devx_cabal() { cabal --config-file="$work/cabal.config" --offline "$@"; }
 devx_cabal build -v0 exe:hello
 exe=$(devx_cabal -v0 list-bin exe:hello)
 [ "$(run "$exe")" = "Hello from devx" ]
+# `cabal run ... -- args` (in a cross shell the wrapper must still give cabal
+# the target's compiler).  Not for js: `cabal run` would rely on the
+# executable's `#!/usr/bin/env node` line.
+if [ "$target" != js ]; then
+  [ "$(devx_cabal -v0 run exe:hello -- --ignored-argument)" = "Hello from devx" ]
+fi
 
 # A static shell's executables have no dynamic section (no interpreter, no
 # shared libraries).

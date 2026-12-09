@@ -22,10 +22,12 @@ let
   nixpkgsArgs = import ../ci-nixpkgs-args.nix { inherit haskellNix lib; };
   importPkgs = args: import haskellNix.inputs.nixpkgs-unstable (nixpkgsArgs // { inherit system; } // args);
   pkgs = importPkgs {};
+  # The same nixpkgs version's systems as ci.nix uses (they can differ
+  # between nixpkgs versions).
   targetPkgs = {
     native = pkgs;
-    static = importPkgs { crossSystem = lib.systems.examples.musl64; };
-    js = importPkgs { crossSystem = lib.systems.examples.ghcjs; };
+    static = importPkgs { crossSystem = pkgs.lib.systems.examples.musl64; };
+    js = importPkgs { crossSystem = pkgs.lib.systems.examples.ghcjs; };
   };
   targets = config.targets.${system};
   suffix = target: lib.optionalString (target != "native") "-${target}";

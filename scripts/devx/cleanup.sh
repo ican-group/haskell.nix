@@ -8,7 +8,8 @@
 #   * the shells of the KEEP most recently published commits
 #     (`<system>.<shell>-<commit12>` tags);
 #   * every layer (`layer.*` tag) whose blob a kept shell lists;
-#   * untagged versions less than a day old (a publish in progress);
+#   * untagged and layer versions less than a day old (a publish in
+#     progress pushes, or reuses, layers before the shells that list them);
 # and deletes every other version.  Needs gh (with a token that can delete
 # the package's versions), oras (logged in to ghcr.io) and jq.
 set -euo pipefail
@@ -53,8 +54,10 @@ while read -r v; do
   id=$(jq -r .id <<<"$v") digest=$(jq -r .digest <<<"$v")
   tags=$(jq -r '.tags | join(",")' <<<"$v")
   created=$(date -u -d "$(jq -r .created <<<"$v")" +%s)
-  if [ -z "$tags" ]; then
+  if [ -z "$tags" ] || [[ $tags == layer.* ]]; then
     [ $((now - created)) -lt 86400 ] && continue
+  fi
+  if [ -z "$tags" ]; then
     why="untagged"
   elif [[ $tags == layer.* ]]; then
     blob=$(oras manifest fetch "$repo@$digest" | jq -r '.layers[0].digest')

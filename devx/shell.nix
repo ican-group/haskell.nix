@@ -34,9 +34,7 @@ let
   };
 
   # For a cross shell, `cabal` builds with the target's tools (and, for
-  # `static`, links executables statically).  Commands that do not build
-  # anything get no extra flags.  The command is the first argument that is
-  # not an option (`cabal --offline build ...`).
+  # `static`, links executables statically): see cabal-cross.sh.
   crossFlags = lib.concatStringsSep " " ([
     "--with-compiler=${prefix}ghc"
     "--with-hc-pkg=${prefix}ghc-pkg"
@@ -45,21 +43,9 @@ let
     "--with-pkg-config=${prefix}pkg-config"
     "--enable-executable-static"
   ]);
-  cabalForTarget = if !cross then cabal else buildPkgs.writeShellScriptBin "cabal" ''
-    command=
-    for arg in "$@"; do
-      case "$arg" in
-        -*) ;;
-        *) command=$arg; break ;;
-      esac
-    done
-    case "$command" in
-      build|run|test|bench|install|repl|exec|list-bin|haddock|configure|freeze|target|v2-*|new-*)
-        exec ${cabal}/bin/cabal "$@" ${crossFlags} ;;
-      *)
-        exec ${cabal}/bin/cabal "$@" ;;
-    esac
-  '';
+  cabalForTarget = if !cross then cabal else buildPkgs.writeShellScriptBin "cabal"
+    (builtins.replaceStrings [ "@cabal@" "@flags@" ] [ "${cabal}/bin/cabal" crossFlags ]
+      (builtins.readFile ./cabal-cross.sh));
 in
 pkgs.mkShell {
   name = "devx-${name}";
