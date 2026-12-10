@@ -13,13 +13,17 @@ let
   iohk-nix = pkgs.haskell-nix.sources.iohk-nix;
   p = pkgs.extend iohk-nix.overlays.crypto;
   musl = p.stdenv.hostPlatform.isMusl;
+  # Without iohk-nix's separate `debug` output (the shells don't use it): on
+  # the Apple builders' Linux VMs, the only aarch64-linux builders Hydra has,
+  # patchShebangs cannot rewrite the sources it copies there (zw3rk/infra#42).
+  libsodium-vrf = p.libsodium-vrf.overrideAttrs { separateDebugInfo = false; };
 in {
   # Linked into Cardano components.  For musl they must have static
   # archives (snappy only builds them when asked); systemd does not support
   # musl.
   libraries = map lib.getDev ([
     p.libblst
-    p.libsodium-vrf
+    libsodium-vrf
     p.secp256k1
     p.lmdb
     (if musl then p.snappy.override { static = true; } else p.snappy)
