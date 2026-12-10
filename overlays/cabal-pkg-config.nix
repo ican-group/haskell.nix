@@ -16,9 +16,12 @@ let
   # the `.name`.  Some packages like `icu` have the correct version in
   # `.name` but no `.version`.
   getVersion = p: p.pc-version or p.version or (builtins.parseDrvName (p.name or "")).version;
-  pkgconfigPkgs =
+  pkgconfMap = import ../lib/pkgconf-nixpkgs-map.nix final;
+  pkgconfigPkgs = selectPkgconfigPkgs null;
+  selectPkgconfigPkgs = packages:
     final.lib.filterAttrs (_name: p: __length p > 0 && getVersion (__head p) != "")
-      (import ../lib/pkgconf-nixpkgs-map.nix final);
+    (if packages == null then pkgconfMap
+     else builtins.intersectAttrs (final.lib.genAttrs packages (_: null)) pkgconfMap);
 in
 {
   # systemd's `libsystemd.pc` reports only the major version (e.g. `259`),
@@ -102,9 +105,10 @@ in
   # issues we should first try to fix `lib/pkgconf-nixpkgs-map.nix`
   # or the package.  If that does not work we may need a way to include
   # overrides here.
-  allPkgConfigWrapper =
-    # `getVersion` / `pkgconfigPkgs` are shared with
-    # `cabalPkgConfigWrapperFor` below — see the file-level `let`.
+  allPkgConfigWrapper = final.allPkgConfigWrapperFor null;
+
+  allPkgConfigWrapperFor = packages:
+    let pkgConfigPkgs = selectPkgconfigPkgs packages; in
     prev.pkg-config.overrideAttrs (attrs:
       let
         # These vars moved from attrs to attrs.env in nixpkgs adc8900df1758eda56abd68f7d781d1df74fa531
@@ -129,7 +133,7 @@ in
         cat <<EOF2
         ${final.pkgs.lib.concatStrings (map (name: ''
           ${name}
-        '') (__attrNames pkgconfigPkgs))
+        '') (__attrNames pkgConfigPkgs))
          }EOF2
         elif [[ "\$1" == "--modversion" ]]; then
           OUTPUT=\$(mktemp)
@@ -137,7 +141,7 @@ in
         cat <<EOF2
         ${final.pkgs.lib.concatStrings (map (p: ''
           ${getVersion (builtins.head p)}
-        '') (__attrValues pkgconfigPkgs))
+        '') (__attrValues pkgConfigPkgs))
         }EOF2
         else
           $out/bin/${targetPrefix}${baseBinName}-wrapped "\$@"
@@ -178,7 +182,7 @@ in
   # slice's hash moves with those names' versions and with nothing else.
   cabalPkgConfigWrapperFor = names: prev.pkg-config.overrideAttrs (attrs: (
   let
-    metaPkgs = builtins.intersectAttrs (final.lib.genAttrs names (_: null)) pkgconfigPkgs;
+    metaPkgs = selectPkgconfigPkgs names;
     # These vars moved from attrs to attrs.env in nixpkgs adc8900df1758eda56abd68f7d781d1df74fa531
     # ... and then 706de783c83f3e24e5ea2a28e1249320aa19f57e moved them to attrs.passthru
     # Support all three for the time being.

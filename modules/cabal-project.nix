@@ -232,6 +232,16 @@ in {
         `ghc-internal`, for example, panics GHC.
       '';
     };
+
+    pkgConfigPackages = mkOption {
+      type = nullOr (listOf str);
+      default = null;
+      description = ''
+        An explicit list of packages whose pkg-config modules we will make available to the cabal solver.
+        'null' will select all known packages.
+      '';
+    };
+
     prepopulateHackageIndex = mkOption {
       type = bool;
       default = true;
