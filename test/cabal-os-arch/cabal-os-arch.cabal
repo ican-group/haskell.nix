@@ -1,0 +1,35 @@
+cabal-version: 2.4
+name:          cabal-os-arch
+version:       0.1.0.0
+license:       BSD-3-Clause
+build-type:    Simple
+
+library
+  exposed-modules:  OsArch
+  build-depends:    base
+  default-language: Haskell2010
+  include-dirs:     include
+  if os(linux)
+    cpp-options: -DCABAL_OS_LINUX
+  if os(android)
+    cpp-options: -DCABAL_OS_ANDROID
+  if os(windows)
+    cpp-options: -DCABAL_OS_WINDOWS
+  if os(osx)
+    cpp-options: -DCABAL_OS_OSX
+  if os(wasi)
+    cpp-options: -DCABAL_OS_WASI
+  if os(ghcjs)
+    cpp-options: -DCABAL_OS_GHCJS
+  if arch(x86_64)
+    cpp-options: -DCABAL_ARCH_X86_64
+  if arch(i386)
+    cpp-options: -DCABAL_ARCH_I386
+  if arch(aarch64)
+    cpp-options: -DCABAL_ARCH_AARCH64
+  if arch(arm)
+    cpp-options: -DCABAL_ARCH_ARM
+  if arch(wasm32)
+    cpp-options: -DCABAL_ARCH_WASM32
+  if arch(javascript)
+    cpp-options: -DCABAL_ARCH_JAVASCRIPT

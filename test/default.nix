@@ -263,6 +263,7 @@ let
     cabal-project-imports = callTest ./cabal-project-imports {};
     build-jobs = callTest ./build-jobs {};
     dummy-ghc-info = callTest ./dummy-ghc-info {};
+    cabal-os-arch = callTest ./cabal-os-arch {};
     ghc-small = callTest ./ghc-small {};
     dummy-ghc-pkg-dump = callTest ./dummy-ghc-pkg-dump {};
     check-datadir = callTest ./check-datadir {};
