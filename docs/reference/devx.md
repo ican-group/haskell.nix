@@ -55,7 +55,11 @@ Which combinations exist:
   shells.
 * `ghc914-sh` has native shells only.
 
-That gives 34 shells on x86_64-linux and 24 on aarch64-darwin. The
+On aarch64-linux (GitHub's `ubuntu-24.04-arm` runners) there are, for
+now, only native shells of `ghc914` and `ghc914-sh`.
+
+That gives 34 shells on x86_64-linux, 24 on aarch64-darwin and 4 on
+aarch64-linux. The
 catalogue (the `devx.catalogue` Hydra job) lists them.
 
 The `-iog` shells have:
@@ -84,7 +88,7 @@ works. The compiler itself is `$DEVX_GHC`, e.g.
 | `tools` | `false` | `true` for a `-tools` shell. |
 | `iog` | `false` | `true` for an `-iog` shell. |
 | `version` | (empty) | Empty for the latest tested shell. Otherwise the first 12 characters of the haskell.nix commit whose shell to use. |
-| `platform` | the runner's | The Nix system (`x86_64-linux` or `aarch64-darwin`). |
+| `platform` | the runner's | The Nix system (`x86_64-linux`, `aarch64-darwin` or `aarch64-linux`). |
 | `install-nix` | `true` | Set to `false` if the job has already installed Nix. The importing user must be a trusted Nix user. |
 | `token` | (empty) | Only needed if the package is private. |
 
@@ -144,4 +148,5 @@ The shells replace the ones built in the
   default.
 * There are no devcontainer images.
 * The GHCs have no profiling libraries.
-* There are no x86_64-darwin or aarch64-linux shells yet.
+* There are no x86_64-darwin shells, and aarch64-linux has only
+  `ghc914` and `ghc914-sh` shells so far.
