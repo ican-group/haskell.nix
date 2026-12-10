@@ -576,6 +576,23 @@ let
       #        disableLargeAddress space conditional on iOS = true.
       + lib.optionalString (stdenv.targetPlatform.isDarwin && stdenv.targetPlatform.isAarch64)
         " '*.*.ghc.c.opts += -optc-mcpu=apple-a7 -optc-march=armv8-a+norcpc'"
+      # Since GHC 9.10 the rts has its own configure script, which decides
+      # USE_LARGE_ADDRESS_SPACE, and hadrian runs it through Cabal without
+      # the top-level configure's flags: the `--disable-large-address-space`
+      # in `configureFlags` is ignored ("unrecognized options").  So
+      # `disableLargeAddressSpace` (and `smallAddressSpace`) did nothing, and
+      # the Android rts reserved 1 TiB at start-up.  Pass it to the rts
+      # configure too.  Only for 64-bit targets: the rts never uses the large
+      # address space on 32-bit ones.
+      #
+      # Not yet for aarch64-darwin, where `disableLargeAddressSpace` defaults
+      # to true for every target (meant for iOS, see the FIXME above) and so
+      # would take the 1 TiB reservation away from native macOS compilers
+      # too.  That default needs deciding first.
+      + lib.optionalString (disableLargeAddressSpace && targetPlatform.is64bit
+          && !(targetPlatform.isDarwin && targetPlatform.isAarch64)
+          && builtins.compareVersions ghc-version "9.10" >= 0)
+        " '*.rts.cabal.configure.opts += --configure-option=--disable-large-address-space'"
       + lib.optionalString (targetPlatform.isAndroid && targetPlatform.isAarch32)
         " 'stage1.*.ghc.c.opts += -optc-march=armv7-a -optc-mfloat-abi=softfp -optc-mfpu=vfpv3-d16'"
       + lib.optionalString (targetPlatform.isAndroid && targetPlatform.isAarch64)
