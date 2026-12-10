@@ -2635,6 +2635,23 @@ ENDSCRIPT
   crossCompiler =
     let
       targetTriple = tp.config;
+      # ghc-toolchain writes its own triple as the `target platform string`,
+      # and it has no Android OS and spells 32-bit ARM `armv7`, so to Cabal the
+      # Android targets were `os(linux)` and not `arch(arm)`.  Rewrite it to
+      # what lib/ghc-android-platform-string.nix (which says why) and the
+      # plan-time dummy ghc report.  A string with its own leading newline,
+      # appended to the line before rather than given a line of its own, so
+      # the script is byte-identical for every other target.
+      fixAndroidPlatformString = settingsFile:
+        let s = import ../lib/ghc-android-platform-string.nix tp;
+        in lib.optionalString (tp.isAndroid or false) ("\n" + ''
+          sed -i 's|("target platform string","[^"]*")|("target platform string","${s}")|' \
+            ${settingsFile}
+          grep -qF '("target platform string","${s}")' ${settingsFile} || {
+            echo "could not rewrite the target platform string in ${settingsFile}" >&2
+            grep -F '"target platform string"' ${settingsFile} >&2
+            exit 1
+          }'');
       # Raw stage2 executables of the native compiler.  The wrappers call
       # these rather than ${nativeSghc914}/bin/ghc{,-pkg} because the native
       # wrappers inject the NATIVE global package db (-package-db/
@@ -2812,7 +2829,7 @@ ENDSCRIPT
       $tdir/lib/settings
 
     ${fixRtsWays "$tdir/lib/settings"}
-    ${addTargetDials "$tdir/lib/settings"}
+    ${addTargetDials "$tdir/lib/settings"}${fixAndroidPlatformString "$tdir/lib/settings"}
 
     ${lib.optionalString targetNeedsLLVM ''
     # ── LLVM backend ─────────────────────────────────────────────────────

@@ -46,8 +46,10 @@ in
   m = []; # Included with ghc
   pcap = [ libpcap ];
   # Available by default, except on Android: Bionic provides the pthread
-  # functions from libc and has no libpthread, but Cabal treats Android as
-  # os(linux), so packages such as crypton ask for `extra-libraries: pthread`.
+  # functions from libc and has no libpthread, but packages ask for
+  # `extra-libraries: pthread` anyway (crypton did under `os(linux)`, which
+  # GHC 9.10+ and ghc914-sh made true for Android until #2712; see
+  # lib/ghc-android-platform-string.nix).
   # An empty archive satisfies `-lpthread` without changing the package
   # source (patching it would move its v2 UnitId away from plan-nix).
   pthread = if pkgs.stdenv.hostPlatform.isAndroid

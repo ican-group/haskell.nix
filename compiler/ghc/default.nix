@@ -414,19 +414,9 @@ let
   # value for us.
   installStage1 = useHadrian && (with haskell-nix.haskellLib; isCrossTarget || isNativeMusl);
 
-  # The `target platform string` an Android GHC should report.  GHC >= 9.10
-  # writes ghc-toolchain's triple there, and ghc-toolchain has no Android OS
-  # (GHC's `ArchOS` maps it to `OSLinux`) and spells 32-bit ARM `armv7`, so
-  # `ghc --info` says `armv7-unknown-linux` / `aarch64-unknown-linux` where
-  # 9.8 said `arm-unknown-linux-android` / `aarch64-unknown-linux-android`.
-  # Cabal takes `arch` and `os` for package conditionals from that string
-  # (`platformFromTriple` of `Target platform`), and knows neither `armv7` nor
-  # plain `linux` as Android, so `arch(arm)` and `os(android)` were false in
-  # every package (e.g. jpeg-turbo lost its NEON sources).  GHC itself only
-  # reads the string for `--info`.  `lib/dummy-ghc.nix` must report the same
-  # (`tests.dummy-ghc-info`).
-  androidTargetPlatformString =
-    "${if targetPlatform.isAarch32 then "arm" else targetPlatform.parsed.cpu.name}-${targetPlatform.parsed.vendor.name}-linux-android";
+  # The `target platform string` an Android GHC should report; see
+  # lib/ghc-android-platform-string.nix for why GHC >= 9.10 needs it rewritten.
+  androidTargetPlatformString = import ../../lib/ghc-android-platform-string.nix targetPlatform;
 
   # What the installed compiler actually ships, for the eval-time
   # stand-ins (`ghc-pre-existing`, lib/dummy-ghc.nix).
