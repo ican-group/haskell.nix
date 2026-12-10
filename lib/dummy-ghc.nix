@@ -40,11 +40,16 @@ let
   #   * WASI targets reported as `wasm32-unknown-wasi`, not nixpkgs'
   #     `wasm32-unknown-wasip1` (wasi32): configure's GHC_CONVERT_OS
   #     and ghc-toolchain's stringEncodeOS both spell the OS `wasi`.
+  #   * Android targets reported as `<cpu>-unknown-linux-android`, with
+  #     32-bit ARM as `arm`, not `armv7`: what GHC <= 9.8 reports, and
+  #     what compiler/ghc/default.nix writes into the settings of newer
+  #     ones (see `androidTargetPlatformString` there for why).  Not for
+  #     stable-haskell, whose settings are not rewritten.
   #
   # Mirror those normalisations here so the dummy and real `--info`
   # outputs match — verified by `tests.dummy-ghc-info` on
-  # musl32 (i686), armv7a-android-prebuilt (armv7a), and ucrt64
-  # (x86_64-w64-mingw32).
+  # musl32 (i686), armv7a-android-prebuilt (arm-...-linux-android),
+  # and ucrt64 (x86_64-w64-mingw32).
   platformString = p: with p.parsed;
     let
       cpuName =
