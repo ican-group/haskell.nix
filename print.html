@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8d5dd7aa.js";
+            window.path_to_searchindex_js = "searchindex-e4c7c00c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -6572,7 +6572,10 @@ now: HLS doesn’t support GHC 9.14.2 yet, and hlint stops at 9.12.</li>
 shells.</li>
 <li><code>ghc914-sh</code> has native shells only.</li>
 </ul>
-<p>That gives 34 shells on x86_64-linux and 24 on aarch64-darwin. The
+<p>On aarch64-linux (GitHub’s <code>ubuntu-24.04-arm</code> runners) there are, for
+now, only native shells of <code>ghc914</code> and <code>ghc914-sh</code>.</p>
+<p>That gives 34 shells on x86_64-linux, 24 on aarch64-darwin and 4 on
+aarch64-linux. The
 catalogue (the <code>devx.catalogue</code> Hydra job) lists them.</p>
 <p>The <code>-iog</code> shells have:</p>
 <ul>
@@ -6602,7 +6605,7 @@ works. The compiler itself is <code>$DEVX_GHC</code>, e.g.
 <tr><td><code>tools</code></td><td><code>false</code></td><td><code>true</code> for a <code>-tools</code> shell.</td></tr>
 <tr><td><code>iog</code></td><td><code>false</code></td><td><code>true</code> for an <code>-iog</code> shell.</td></tr>
 <tr><td><code>version</code></td><td>(empty)</td><td>Empty for the latest tested shell. Otherwise the first 12 characters of the haskell.nix commit whose shell to use.</td></tr>
-<tr><td><code>platform</code></td><td>the runner’s</td><td>The Nix system (<code>x86_64-linux</code> or <code>aarch64-darwin</code>).</td></tr>
+<tr><td><code>platform</code></td><td>the runner’s</td><td>The Nix system (<code>x86_64-linux</code>, <code>aarch64-darwin</code> or <code>aarch64-linux</code>).</td></tr>
 <tr><td><code>install-nix</code></td><td><code>true</code></td><td>Set to <code>false</code> if the job has already installed Nix. The importing user must be a trusted Nix user.</td></tr>
 <tr><td><code>token</code></td><td>(empty)</td><td>Only needed if the package is private.</td></tr>
 </tbody>
@@ -6660,7 +6663,8 @@ are <code>compiler</code>, <code>target</code>, <code>tools</code> and <code>iog
 default.</li>
 <li>There are no devcontainer images.</li>
 <li>The GHCs have no profiling libraries.</li>
-<li>There are no x86_64-darwin or aarch64-linux shells yet.</li>
+<li>There are no x86_64-darwin shells, and aarch64-linux has only
+<code>ghc914</code> and <code>ghc914-sh</code> shells so far.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="troubleshooting-1"><a class="header" href="#troubleshooting-1">Troubleshooting</a></h1>
@@ -8585,6 +8589,10 @@ action installs one in a GitHub Actions job (<code>shell: devx {0}</code>).
 They are also flake outputs
 (<code>nix develop .#devx.x86_64-linux.shells.ghc912-iog</code>).  See
 <a href="https://ican-group.github.io/haskell.nix/reference/devx.html">devx shells</a>.</li>
+<li>devx shells for aarch64-linux (GitHub’s <code>ubuntu-24.04-arm</code> runners):
+native <code>ghc914</code> and <code>ghc914-sh</code> shells for now.  Hydra builds them
+(<code>hydraJobs.aarch64-linux.devx</code>) although CI does not otherwise cover
+aarch64-linux.</li>
 <li>The flake’s <code>devShells</code> are now those of the compilers CI tests
 (<code>ghc967</code>, <code>ghc984</code>, <code>ghc9103</code>, <code>ghc9124</code>, <code>ghc9142</code>, <code>ghc9142llvm</code>,
 <code>ghc914-sh</code>), all with the default compiler’s cabal-install.  Every

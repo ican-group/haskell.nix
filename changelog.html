@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-8d5dd7aa.js";
+            window.path_to_searchindex_js = "searchindex-e4c7c00c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -187,6 +187,10 @@ action installs one in a GitHub Actions job (<code>shell: devx {0}</code>).
 They are also flake outputs
 (<code>nix develop .#devx.x86_64-linux.shells.ghc912-iog</code>).  See
 <a href="https://ican-group.github.io/haskell.nix/reference/devx.html">devx shells</a>.</li>
+<li>devx shells for aarch64-linux (GitHub’s <code>ubuntu-24.04-arm</code> runners):
+native <code>ghc914</code> and <code>ghc914-sh</code> shells for now.  Hydra builds them
+(<code>hydraJobs.aarch64-linux.devx</code>) although CI does not otherwise cover
+aarch64-linux.</li>
 <li>The flake’s <code>devShells</code> are now those of the compilers CI tests
 (<code>ghc967</code>, <code>ghc984</code>, <code>ghc9103</code>, <code>ghc9124</code>, <code>ghc9142</code>, <code>ghc9142llvm</code>,
 <code>ghc914-sh</code>), all with the default compiler’s cabal-install.  Every
