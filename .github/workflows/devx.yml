@@ -84,7 +84,7 @@ jobs:
 
           mkdir -p indexes
           systems='[]' tests='[]'
-          for system in x86_64-linux aarch64-darwin; do
+          for system in x86_64-linux aarch64-darwin aarch64-linux; do
             job=$(curl -sfL --retry 3 --retry-delay 5 -H 'Accept: application/json' \
                     "$HYDRA/eval/$evalid/job/$system.devx.catalogue") \
               || { echo "::warning::no devx catalogue for $system in eval $evalid"; continue; }
@@ -115,7 +115,11 @@ jobs:
             # cancelled after 15 minutes), so there only one shell with the
             # most layer kinds (-tools-iog); the Hydra bundle job has already
             # tested each shell in the sandbox.
-            runner=$([ "$system" = aarch64-darwin ] && echo macos-latest || echo ubuntu-latest)
+            case "$system" in
+              aarch64-darwin) runner=macos-latest ;;
+              aarch64-linux) runner=ubuntu-24.04-arm ;;
+              *) runner=ubuntu-latest ;;
+            esac
             tests=$(jq -c --arg sys "$system" --arg runner "$runner" --argjson shells "$shells" \
               --slurpfile cat catalogue.json '
               $cat[0].shells as $info

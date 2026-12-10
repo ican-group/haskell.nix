@@ -415,7 +415,11 @@
                 scriptFile = ./scripts/update-ci-status.sh;
               };
             }
-        );
+        )
+        # The devx shells of systems with no other jobs (aarch64-linux).
+        // lib.optionalAttrs (ifdLevel > 2 && !runningHydraEvalTest) (lib.genAttrs
+          (lib.filter (system: !builtins.elem system systems) (import ./devx/config.nix).systems)
+          (system: { devx = self.devx.${system}.hydraJobs; }));
 
         # Layered dev shells for CI (see ./devx/default.nix), e.g.
         #   nix develop .#devx.x86_64-linux.shells.ghc912-iog

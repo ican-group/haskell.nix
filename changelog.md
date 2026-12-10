@@ -12,6 +12,10 @@ that will impact users.
     They are also flake outputs
     (`nix develop .#devx.x86_64-linux.shells.ghc912-iog`).  See
     [devx shells](https://ican-group.github.io/haskell.nix/reference/devx.html).
+  * devx shells for aarch64-linux (GitHub's `ubuntu-24.04-arm` runners):
+    native `ghc914` and `ghc914-sh` shells for now.  Hydra builds them
+    (`hydraJobs.aarch64-linux.devx`) although CI does not otherwise cover
+    aarch64-linux.
   * The flake's `devShells` are now those of the compilers CI tests
     (`ghc967`, `ghc984`, `ghc9103`, `ghc9124`, `ghc9142`, `ghc9142llvm`,
     `ghc914-sh`), all with the default compiler's cabal-install.  Every

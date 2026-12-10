@@ -30,6 +30,7 @@ let
     js = importPkgs { crossSystem = pkgs.lib.systems.examples.ghcjs; };
   };
   targets = config.targets.${system};
+  compilers = config.compilersFor.${system} or config.compilers;
   suffix = target: lib.optionalString (target != "native") "-${target}";
 
   resolve = pkgs.haskell-nix.resolve-compiler-name;
@@ -152,7 +153,7 @@ let
       (targetsFor c)
     ++ lib.optional (toolsFor c != []) (lib.nameValuePair "tools-${c}"
       (mkLayer "tools-${c}" [ "base" "ghc-${c}" ] (toolsFor c))))
-    config.compilers);
+    compilers);
 
   # Every shell of every compiler and target.  `layers` lists ancestors
   # before descendants.
@@ -172,7 +173,7 @@ let
     in [ (spec false false) ]
       ++ lib.optional (target != "js") (spec false true)
       ++ lib.optionals hasTools [ (spec true false) (spec true true) ])
-    (targetsFor c)) config.compilers);
+    (targetsFor c)) compilers);
 
   shells = lib.mapAttrs (name: spec: import ./shell.nix {
     inherit name cabal;
