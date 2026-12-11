@@ -277,6 +277,17 @@ let
 
   targetNumactl = targetPackages.numactl or numactl;
 
+  targetLlvm =
+    if targetPlatform.isAndroid && targetPlatform.isAarch32 && builtins.compareVersions ghc-version "9.12.3" >= 0
+      then llvmPackages.llvm.overrideAttrs (old: {
+        patches = (old.patches or []) ++ [ ../../overlays/patches/llvm-19-arm-asmprinter-null-subtarget.patch ];
+        # Skipped as for ghc914-sh's patched LLVM (`llvmForTarget` in
+        # overlays/stable-haskell.nix, which says why): this instance is only
+        # the target's llc/opt pair.
+        doCheck = false;
+      })
+      else llvmPackages.llvm;
+
   # TODO(@Ericson2314) Make unconditional
   targetPrefix = lib.optionalString
     (targetPlatform != hostPlatform) (
@@ -393,7 +404,7 @@ let
     if targetPlatform.isGhcjs
       then [ buildPackages.emscripten ]
     else if hostPlatform == buildPlatform
-      then [ targetPackages.stdenv.cc ] ++ lib.optionals useLLVM ([llvmPackages.llvm] ++ lib.optional (!targetPlatform.useAndroidPrebuilt) llvmPackages.clang)
+      then [ targetPackages.stdenv.cc ] ++ lib.optionals useLLVM ([targetLlvm] ++ lib.optional (!targetPlatform.useAndroidPrebuilt) llvmPackages.clang)
     else assert targetPlatform == hostPlatform; # build != host == target
       [ stdenv.cc ] ++ lib.optional useLLVM buildLlvmPackages.llvm;
 
@@ -413,6 +424,10 @@ let
   # bindist logic as we can. It's slow, and buggy, and doesn't provide any
   # value for us.
   installStage1 = useHadrian && (with haskell-nix.haskellLib; isCrossTarget || isNativeMusl);
+
+  # The `target platform string` an Android GHC should report; see
+  # lib/ghc-android-platform-string.nix for why GHC >= 9.10 needs it rewritten.
+  androidTargetPlatformString = import ../../lib/ghc-android-platform-string.nix targetPlatform;
 
   # What the installed compiler actually ships, for the eval-time
   # stand-ins (`ghc-pre-existing`, lib/dummy-ghc.nix).
@@ -561,6 +576,23 @@ let
       #        disableLargeAddress space conditional on iOS = true.
       + lib.optionalString (stdenv.targetPlatform.isDarwin && stdenv.targetPlatform.isAarch64)
         " '*.*.ghc.c.opts += -optc-mcpu=apple-a7 -optc-march=armv8-a+norcpc'"
+      # Since GHC 9.10 the rts has its own configure script, which decides
+      # USE_LARGE_ADDRESS_SPACE, and hadrian runs it through Cabal without
+      # the top-level configure's flags: the `--disable-large-address-space`
+      # in `configureFlags` is ignored ("unrecognized options").  So
+      # `disableLargeAddressSpace` (and `smallAddressSpace`) did nothing, and
+      # the Android rts reserved 1 TiB at start-up.  Pass it to the rts
+      # configure too.  Only for 64-bit targets: the rts never uses the large
+      # address space on 32-bit ones.
+      #
+      # Not yet for aarch64-darwin, where `disableLargeAddressSpace` defaults
+      # to true for every target (meant for iOS, see the FIXME above) and so
+      # would take the 1 TiB reservation away from native macOS compilers
+      # too.  That default needs deciding first.
+      + lib.optionalString (disableLargeAddressSpace && targetPlatform.is64bit
+          && !(targetPlatform.isDarwin && targetPlatform.isAarch64)
+          && builtins.compareVersions ghc-version "9.10" >= 0)
+        " '*.rts.cabal.configure.opts += --configure-option=--disable-large-address-space'"
       + lib.optionalString (targetPlatform.isAndroid && targetPlatform.isAarch32)
         " 'stage1.*.ghc.c.opts += -optc-march=armv7-a -optc-mfloat-abi=softfp -optc-mfpu=vfpv3-d16'"
       + lib.optionalString (targetPlatform.isAndroid && targetPlatform.isAarch64)
@@ -777,8 +809,8 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         echo -n "${buildMK}" > mk/build.mk
         sed -i -e 's|-isysroot /Developer/SDKs/MacOSX10.5.sdk||' configure
     '' + lib.optionalString useLLVM ''
-        export LLC="${llvmPackages.llvm}/bin/llc"
-        export OPT="${llvmPackages.llvm}/bin/opt"
+        export LLC="${targetLlvm}/bin/llc"
+        export OPT="${targetLlvm}/bin/opt"
     '' + lib.optionalString (!stdenv.hostPlatform.isDarwin) ''
         export NIX_LDFLAGS+=" -rpath $out/lib/${targetPrefix}ghc-${ghc-version}"
     '' + lib.optionalString stdenv.hostPlatform.isDarwin ''
@@ -1520,6 +1552,13 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         substituteInPlace $out/lib/settings \
           --replace ',("dllwrap command", "/bin/false")' ',("dllwrap command", "${targetCC.bintools.targetPrefix}dllwrap")' \
           --replace ',("windres command", "/bin/false")' ',("windres command", "${targetCC.bintools.targetPrefix}windres")'
+      ''
+      # Report Android targets the way GHC <= 9.8 did; see
+      # `androidTargetPlatformString`.  The grep makes a settings format the
+      # sed does not match fail the build instead of silently doing nothing.
+      + lib.optionalString (targetPlatform.isAndroid) ''
+        sed -i 's|("target platform string", "[^"]*")|("target platform string", "${androidTargetPlatformString}")|' $out/lib/settings
+        grep -qF '("target platform string", "${androidTargetPlatformString}")' $out/lib/settings
       ''
       else ''
         runHook preInstall

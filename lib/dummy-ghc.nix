@@ -40,11 +40,16 @@ let
   #   * WASI targets reported as `wasm32-unknown-wasi`, not nixpkgs'
   #     `wasm32-unknown-wasip1` (wasi32): configure's GHC_CONVERT_OS
   #     and ghc-toolchain's stringEncodeOS both spell the OS `wasi`.
+  #   * Android targets reported as `<cpu>-unknown-linux-android`, with
+  #     32-bit ARM as `arm`, not `armv7`: what GHC <= 9.8 reports, and
+  #     what compiler/ghc/default.nix and overlays/stable-haskell.nix
+  #     write into the settings of newer ones (see
+  #     lib/ghc-android-platform-string.nix for why).
   #
   # Mirror those normalisations here so the dummy and real `--info`
   # outputs match — verified by `tests.dummy-ghc-info` on
-  # musl32 (i686), armv7a-android-prebuilt (armv7a), and ucrt64
-  # (x86_64-w64-mingw32).
+  # musl32 (i686), armv7a-android-prebuilt (arm-...-linux-android),
+  # and ucrt64 (x86_64-w64-mingw32).
   platformString = p: with p.parsed;
     let
       cpuName =
@@ -57,7 +62,9 @@ let
         else if p.isWasi then "wasi"
         else kernel.name;
     in
-      "${cpuName}-${vendorName}-${kernelName}";
+      if p.isAndroid
+        then import ./ghc-android-platform-string.nix p
+        else "${cpuName}-${vendorName}-${kernelName}";
   # The stable-haskell fork brands its `--info` with `Edition` (hardcoded in
   # compiler/GHC/Driver/Session.hs), emitted by every ghc914-sh (native and
   # cross).  Match it so the dummy `--info` equals the real ghc914-sh `--info`

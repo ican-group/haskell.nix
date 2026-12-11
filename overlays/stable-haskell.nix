@@ -2455,13 +2455,6 @@ ENDSCRIPT
   # of IR reproduce it and LLVM 17..21 are all affected, so there is no
   # version to move to.
   #
-  # `overlays/patches/ghc-armv7a-android-llvm-fix.patch` is the other way out
-  # and is already applied to the bootstrap GHCs (overlays/bootstrap.nix): it
-  # makes `llvm.global_ctors` non-builtin so `aliasify` renames it and LLVM
-  # never sees the special global.  That dodges the crash by not emitting the
-  # initializers at all, which silently drops cost-centre / IPE / ticky / HPC
-  # registration.  Patching llc keeps them working.
-  #
   # Overriding here rather than in the package set keeps the rebuild to this
   # one derivation -- nothing else uses this instance, it is only ever the
   # llc/opt pair named in a cross target's settings.
@@ -2635,6 +2628,23 @@ ENDSCRIPT
   crossCompiler =
     let
       targetTriple = tp.config;
+      # ghc-toolchain writes its own triple as the `target platform string`,
+      # and it has no Android OS and spells 32-bit ARM `armv7`, so to Cabal the
+      # Android targets were `os(linux)` and not `arch(arm)`.  Rewrite it to
+      # what lib/ghc-android-platform-string.nix (which says why) and the
+      # plan-time dummy ghc report.  A string with its own leading newline,
+      # appended to the line before rather than given a line of its own, so
+      # the script is byte-identical for every other target.
+      fixAndroidPlatformString = settingsFile:
+        let s = import ../lib/ghc-android-platform-string.nix tp;
+        in lib.optionalString (tp.isAndroid or false) ("\n" + ''
+          sed -i 's|("target platform string","[^"]*")|("target platform string","${s}")|' \
+            ${settingsFile}
+          grep -qF '("target platform string","${s}")' ${settingsFile} || {
+            echo "could not rewrite the target platform string in ${settingsFile}" >&2
+            grep -F '"target platform string"' ${settingsFile} >&2
+            exit 1
+          }'');
       # Raw stage2 executables of the native compiler.  The wrappers call
       # these rather than ${nativeSghc914}/bin/ghc{,-pkg} because the native
       # wrappers inject the NATIVE global package db (-package-db/
@@ -2812,7 +2822,7 @@ ENDSCRIPT
       $tdir/lib/settings
 
     ${fixRtsWays "$tdir/lib/settings"}
-    ${addTargetDials "$tdir/lib/settings"}
+    ${addTargetDials "$tdir/lib/settings"}${fixAndroidPlatformString "$tdir/lib/settings"}
 
     ${lib.optionalString targetNeedsLLVM ''
     # ── LLVM backend ─────────────────────────────────────────────────────

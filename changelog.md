@@ -1,6 +1,25 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 11, 2026
+
+  * Android targets are reported to Cabal as Android again with GHC 9.10
+    and later (hadrian and `ghc914-sh`), as they were up to 9.8:
+    `os(android)` and, on armv7a, `arch(arm)` are now true and `os(linux)`
+    is false.  The compilers had been reporting `armv7-unknown-linux` /
+    `aarch64-unknown-linux`.  An Android project whose dependencies
+    have been taking their `os(linux)` branches will now take their
+    Android ones, which may change what they build.
+  * armv7a-android with GHC 9.12.3 and later: module initializers run
+    again.  Foreign exports are registered and cost-centre, IPE and HPC
+    data are set up.
+  * armv7a-android with GHC 9.14: bytestring's UTF-8 validation no longer
+    crashes (SIGBUS) on unaligned input.
+  * Android with GHC 9.10 and later: `disableLargeAddressSpace` (and so
+    `.smallAddressSpace`) takes effect again on 64-bit targets.
+  * Android with GHC 9.14: libraries are passed to the linker in a
+    deterministic order, so builds are reproducible across machines.
+
 ## December 10, 2026
 
   * Ready-made CI shells ("devx"): a GHC (its `.small` variant), cabal,

@@ -282,10 +282,6 @@ in {
                 ++ onAndroid (fromUntil "9.8.3" "9.10"  ./patches/ghc/ghc-9.8.3-iog.patch)
                 ++ onAndroid (fromUntil "9.6" "9.9" ./patches/ghc/ghc-9.6-debug-secno.patch)
                 ++ onAndroid (from "9.8.1" ./patches/ghc/ghc-9.8-android-convert-os.patch)
-                # Revert https://gitlab.haskell.org/ghc/ghc/-/merge_requests/14157
-                # as it seems to break armv7a-android with llvm 19 and 21.
-                # Hopefully this patch will not be needed for llvm 22.
-                ++ onAndroid (onAarch32 (from "9.12.3" ./patches/ghc-armv7a-android-llvm-fix.patch))
 
                 # Allow loading static external plugins into cross compilers.
                 # Not upstream in any released GHC (9.14.1 still panics in
@@ -382,6 +378,15 @@ in {
 
                 ++ onAndroid (from      "9.6"            ./patches/ghc/ghc-9.6-COMPAT_R_ARM_PREL31.patch)
                 ++ onAndroid (from      "9.10"           ./patches/ghc/ghc-9.10-ignore-libc.patch)
+                ++ onAndroid (onAarch32 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-bytestring-is-valid-utf8-unaligned.patch))
+                # Every compiler since 9.8 passes libraries to the linker in
+                # package-database order, which differs between machines
+                # (GHC #26838, fixed after 9.14).  Backported to 9.14 on
+                # Android only for now: that is where it was seen
+                # (unreproducible .so files), and these compilers rebuild for
+                # the patches above anyway.  9.10 and 9.12 have the same code
+                # and are left for a change covering every platform.
+                ++ onAndroid (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-deterministic-preload-units.patch)
                 # unbreak modern clang with proper _atomic declarations.
                 ++ onAndroid (fromUntil "9.6"  "9.6.5"   ./patches/ghc/7db8c9927fae3369fc4ecff68f80c4cb32eea757.patch)
 

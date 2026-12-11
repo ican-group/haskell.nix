@@ -1,0 +1,19 @@
+Backport of GHC commit a8aa18688d2a ("Fix determinism of linker arguments",
+GHC #26838), which sorts the explicitly requested units so the linker sees
+the libraries in the same order on every machine.  Upstream adds `sort` to
+the Data.List import; 9.14.1 and 9.14.2 import different names from it but
+both import `sortOn`, so `sortOn id` gives the same order with one patch.
+
+--- a/compiler/GHC/Unit/State.hs
++++ b/compiler/GHC/Unit/State.hs
+@@ -1679,7 +1679,9 @@ mkUnitState logger cfg = do
+   -- NB: preload IS important even for type-checking, because we
+   -- need the correct include path to be set.
+   --
+-  let preload1 = nonDetKeysUniqMap (filterUniqMap (isJust . uv_explicit) vis_map)
++  -- NB: Sorting keys here to ensure a deterministic order for the linker.
++  --
++  let preload1 = sortOn id $ nonDetKeysUniqMap (filterUniqMap (isJust . uv_explicit) vis_map)
+ 
+       -- add default preload units if they can be found in the db
+       basicLinkedUnits = fmap (RealUnit . Definite)

@@ -1,0 +1,46 @@
+Backport the emitXXStructor and GetARMGVSymbol changes of the LLVM 22 fix
+for a module with @llvm.global_ctors and no function definitions.
+Upstream: https://github.com/llvm/llvm-project/commit/4d1f2492d26f8c2fad0eee2a141c7e0bbbc4c868
+
+--- a/lib/Target/ARM/ARMAsmPrinter.cpp
++++ b/lib/Target/ARM/ARMAsmPrinter.cpp
+@@ -92,7 +92,7 @@
+
+   const MCExpr *E = MCSymbolRefExpr::create(GetARMGVSymbol(GV,
+                                                            ARMII::MO_NO_FLAG),
+-                                            (Subtarget->isTargetELF()
++                                            (TM.getTargetTriple().isOSBinFormatELF()
+                                              ? MCSymbolRefExpr::VK_ARM_TARGET1
+                                              : MCSymbolRefExpr::VK_None),
+                                             OutContext);
+@@ -858,7 +858,8 @@
+
+ MCSymbol *ARMAsmPrinter::GetARMGVSymbol(const GlobalValue *GV,
+                                         unsigned char TargetFlags) {
+-  if (Subtarget->isTargetMachO()) {
++  const Triple &TT = TM.getTargetTriple();
++  if (TT.isOSBinFormatMachO()) {
+     bool IsIndirect =
+         (TargetFlags & ARMII::MO_NONLAZY) && Subtarget->isGVIndirectSymbol(GV);
+
+@@ -877,9 +878,8 @@
+       StubSym = MachineModuleInfoImpl::StubValueTy(getSymbol(GV),
+                                                    !GV->hasInternalLinkage());
+     return MCSym;
+-  } else if (Subtarget->isTargetCOFF()) {
+-    assert(Subtarget->isTargetWindows() &&
+-           "Windows is the only supported COFF target");
++  } else if (TT.isOSBinFormatCOFF()) {
++    assert(TT.isOSWindows() && "Windows is the only supported COFF target");
+
+     bool IsIndirect =
+         (TargetFlags & (ARMII::MO_DLLIMPORT | ARMII::MO_COFFSTUB));
+@@ -906,7 +906,7 @@
+     }
+
+     return MCSym;
+-  } else if (Subtarget->isTargetELF()) {
++  } else if (TT.isOSBinFormatELF()) {
+     return getSymbolPreferLocal(*GV);
+   }
+   llvm_unreachable("unexpected target");
