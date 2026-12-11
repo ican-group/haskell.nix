@@ -3,6 +3,13 @@ that will impact users.
 
 ## December 11, 2026
 
+  * aarch64-darwin with GHC 9.10 and later: the rts is built without the
+    large address space again, as it was up to 9.8 and is for `ghc914-sh`
+    (`disableLargeAddressSpace` defaults to true there, for iOS apps).
+    Since 9.10 the setting had not reached the rts, so programs reserved
+    1 TiB of address space at start-up.  To keep the large address space,
+    use the compiler's `.override { disableLargeAddressSpace = false; }`.
+
   * Android targets are reported to Cabal as Android again with GHC 9.10
     and later (hadrian and `ghc914-sh`), as they were up to 9.8:
     `os(android)` and, on armv7a, `arch(arm)` are now true and `os(linux)`
