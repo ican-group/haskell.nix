@@ -402,6 +402,14 @@ in {
                 ++ onGhcjs (fromUntil   "9.12"   "9.15"  ./patches/ghc/ghc-9.12-js-ar-darwin-ranlib-padding.patch)
 
                 ++ onGhcjs (fromUntil   "9.6.7" "9.7"    ./patches/ghc/ghc-9.6-js-support-this-unit-id-10819.patch)
+                # The JS interpreter (Template Haskell) stores each link's plan
+                # with lazy unions that keep every link's block info -- for every
+                # module of every package in scope -- alive for the session.
+                ++ onGhcjs (fromUntil   "9.14"  "9.15"   ./patches/ghc/ghc-9.14-js-th-link-state-leak.patch)
+                # The JS linker kept every archive of every package in scope in
+                # its archive cache for the whole link, though it only needs their
+                # block info and lib.js parts (2.3 GB live at once for leksah).
+                ++ onGhcjs (fromUntil   "9.14"  "9.15"   ./patches/ghc/ghc-9.14-js-linker-archive-memory.patch)
 
                 ++ onWasm (fromUntil    "9.12"  "9.12.3" ./patches/ghc/ghc-9.12-wasm-shared-libs.patch)
                 ++ onWasm (fromUntil    "9.12"  "9.12.3" ./patches/ghc/ghc-9.12-wasm-keep-cafs.patch)

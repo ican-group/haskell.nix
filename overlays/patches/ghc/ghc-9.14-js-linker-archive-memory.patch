@@ -1,0 +1,35 @@
+--- a/compiler/GHC/StgToJS/Linker/Linker.hs
++++ b/compiler/GHC/StgToJS/Linker/Linker.hs
+@@ -255,10 +255,14 @@
+             tmp_dir = linkerTempDir (csLinkerConfig cfg)
+ 
+             -- JS objects from dependencies' archives (.a)
++            -- Read each archive directly, not through ar_cache: this walks
++            -- every archive in the plan (on the first link, every archive
++            -- of every package in scope) and the cache would keep all of
++            -- them in memory until the link is done.
+             go_archives emcc_opts cc_objs = \case
+               []     -> pure (emcc_opts, cc_objs)
+               (a:as) -> do
+-                Ar.Archive entries <- loadArchive ar_cache a
++                Ar.Archive entries <- Ar.loadAr a
+                 (emcc_opts', cc_objs') <- go_entries emcc_opts cc_objs entries
+                 go_archives emcc_opts' cc_objs' as
+ 
+@@ -1096,9 +1100,14 @@
+ 
+ -- | Load dependencies for the Linker from Ar
+ loadArchiveBlockInfo :: ArchiveCache -> [FilePath] -> IO (Map Module LocatedBlockInfo, [BlockRef])
+-loadArchiveBlockInfo ar_cache archives = do
++loadArchiveBlockInfo _ar_cache archives = do
++  -- Read each archive directly, not through the cache: this reads every
++  -- archive of every package in scope, and only the block info is kept, so
++  -- each archive's bytes can be freed as soon as its entries are decoded.
++  -- The archives code is later extracted from are loaded (and cached) by
++  -- readArObject.
+   archDeps <- forM archives $ \file -> do
+-    (Ar.Archive entries) <- loadArchive ar_cache file
++    (Ar.Archive entries) <- Ar.loadAr file
+     catMaybes <$> mapM (readEntry file) entries
+   return (prepareLoadedDeps $ concat archDeps)
+     where
