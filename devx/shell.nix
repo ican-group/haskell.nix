@@ -84,6 +84,21 @@ pkgs.mkShell {
     # A store of its own, so packages built in this shell (with its compiler
     # and C libraries) are not mixed with ones built outside it.
     export CABAL_DIR=$HOME/.cabal-devx${lib.optionalString cross "-${target}"}
+  '' + lib.optionalString (target == "js") ''
+    # emcc keeps its cache in EM_CACHE, and nixpkgs' wrapper defaults that to
+    # a fixed directory under /tmp (/tmp/_cache when emcc is run by absolute
+    # path).  Whichever user creates it first owns it, so emcc fails for
+    # everyone else -- every other build user on a darwin Hydra builder,
+    # where the sandbox shares /tmp.  Use a writable copy of emscripten's
+    # cache instead, as haskell.nix's ghcjs shells do (modules/shell.nix).
+    if [ -z "''${EM_CACHE:-}" ]; then
+      EM_CACHE=$(mktemp -d -t emcache-devx-XXXXXX)
+      if [ -d ${pkgs.pkgsBuildBuild.emscripten}/share/emscripten/cache ]; then
+        cp -r ${pkgs.pkgsBuildBuild.emscripten}/share/emscripten/cache/. "$EM_CACHE"
+        chmod -R u+w "$EM_CACHE"
+      fi
+      export EM_CACHE
+    fi
   '' + lib.optionalString stdenv.buildPlatform.isDarwin ''
     # Some packages load libcrypto with dlopen.
     export DYLD_LIBRARY_PATH="${lib.getLib buildPkgs.openssl}/lib"
