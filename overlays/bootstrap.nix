@@ -411,8 +411,8 @@ in {
                 # block info and lib.js parts (2.3 GB live at once for leksah).
                 ++ onGhcjs (fromUntil   "9.14"  "9.15"   ./patches/ghc/ghc-9.14-js-linker-archive-memory.patch)
                 # Template Haskell links read the archives of every package in
-                # scope, though a splice reaches only a few: read a package's
-                # archives when the link first reaches one of its modules.
+                # scope, though a splice reaches only a few: read a package (and
+                # its dependencies) when the link first reaches one of its modules.
                 ++ onGhcjs (fromUntil   "9.14"  "9.15"   ./patches/ghc/ghc-9.14-js-th-link-units-on-demand.patch)
 
                 ++ onWasm (fromUntil    "9.12"  "9.12.3" ./patches/ghc/ghc-9.12-wasm-shared-libs.patch)
