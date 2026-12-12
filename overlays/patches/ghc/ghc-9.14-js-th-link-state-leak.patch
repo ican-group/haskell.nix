@@ -1,0 +1,21 @@
+--- a/compiler/GHC/Runtime/Interpreter/JS.hs
++++ b/compiler/GHC/Runtime/Interpreter/JS.hs
+@@ -391,7 +391,17 @@
+   ----------------------------------------------------------------
+   -- update linker state
+   ----------------------------------------------------------------
+-  modifyMVar_ (instJSState (instExtra inst)) $ \state -> pure state { jsLinkState = total_plan }
++  -- Store the total plan without block info, and evaluated.  Nothing reads
++  -- the stored plan's block info (each link loads its own, and the diff
++  -- plan uses that), but incrementLinkPlan builds it as a lazy M.union of
++  -- the previous plan's and the new one's, and lkp_dep_blocks as a lazy
++  -- S.union that references the whole new plan.  Stored unevaluated, they
++  -- keep every link's block info -- for every module of every package in
++  -- scope -- alive for the rest of the session: gigabytes once a few
++  -- modules with splices have been compiled.
++  let stored_plan = total_plan { lkp_block_info = mempty }
++  Set.size (lkp_dep_blocks stored_plan) `seq`
++    modifyMVar_ (instJSState (instExtra inst)) (\state -> pure state { jsLinkState = stored_plan })
+ 
+ 
+ -- | Send a command to the JS interpreter
