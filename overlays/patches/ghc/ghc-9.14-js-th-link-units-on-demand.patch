@@ -1,0 +1,144 @@
+--- a/compiler/GHC/Runtime/Interpreter/JS.hs
++++ b/compiler/GHC/Runtime/Interpreter/JS.hs
+@@ -235,6 +235,7 @@
+         , lks_objs_hs         = mempty
+         , lks_objs_js         = mempty
+         , lks_objs_cc         = mempty
++        , lks_units_on_demand = False
+         }
+ 
+   let finder_opts  = instFinderOpts (instExtra inst)
+@@ -279,6 +280,7 @@
+         , lks_objs_hs         = mempty
+         , lks_objs_js         = mempty
+         , lks_objs_cc         = mempty
++        , lks_units_on_demand = False
+         }
+ 
+   let finder_cache = instFinderCache (instExtra inst)
+@@ -313,6 +315,11 @@
+         , lks_objs_hs         = objs
+         , lks_objs_js         = mempty
+         , lks_objs_cc         = mempty
++        -- `units` is every package in scope, but a splice or a GHCi
++        -- expression usually reaches only a few of them: read the
++        -- archives of those (and their dependencies) only.  Reading every
++        -- archive took gigabytes for each link.
++        , lks_units_on_demand = True
+         }
+ 
+   let finder_opts  = instFinderOpts (instExtra inst)
+--- a/compiler/GHC/StgToJS/Linker/Linker.hs
++++ b/compiler/GHC/StgToJS/Linker/Linker.hs
+@@ -185,6 +185,7 @@
+           , lks_objs_hs         = all_hs_objs
+           , lks_objs_js         = all_js_objs
+           , lks_objs_cc         = all_cc_objs
++          , lks_units_on_demand = False
+           }
+ 
+     let finder_opts = initFinderOpts dflags
+@@ -384,6 +385,12 @@
+   , lks_objs_hs         :: [FilePath]      -- ^ HS objects to link
+   , lks_objs_js         :: [FilePath]      -- ^ JS objects to link
+   , lks_objs_cc         :: [FilePath]      -- ^ Cc objects to link
++  , lks_units_on_demand :: Bool
++      -- ^ Read a package's archives only once the link reaches one of its
++      -- modules (together with its dependencies), instead of reading the
++      -- archives of every unit in 'lks_unit_ids' (and their dependencies) up
++      -- front.  For the interpreter, which links a few roots at a time
++      -- against every package in scope.
+   }
+ 
+ instance Outputable LinkSpec where
+@@ -394,6 +401,7 @@
+             , hang (text "Cc objects::") 2 (vcat (fmap text (lks_objs_cc s)))
+             , text "Object root filter: <function>"
+             , hcat [text "Extra roots: ", ppr (lks_extra_roots s)]
++            , hcat [text "Units on demand: ", ppr (lks_units_on_demand s)]
+             ]
+ 
+ emptyLinkPlan :: LinkPlan
+@@ -474,7 +482,11 @@
+ 
+   -- all the units we want to link together, including their dependencies,
+   -- preload units, and backpack instantiations
+-  all_units_infos <- mayThrowUnitErr (preloadUnitsInfo' unit_env root_units)
++  -- With lks_units_on_demand, no package archive is read up front: load_info
++  -- below reads packages as the traversal reaches them.
++  all_units_infos <- if lks_units_on_demand link_spec
++    then pure []
++    else mayThrowUnitErr (preloadUnitsInfo' unit_env root_units)
+ 
+   let all_units = fmap unitId all_units_infos
+ 
+@@ -487,7 +499,51 @@
+ 
+   -- read transitive dependencies
+   new_required_blocks_var <- newIORef []
+-  let load_info mod = do
++
++  -- On demand (lks_units_on_demand), a package is read when the traversal
++  -- first reaches one of its modules, together with its dependency closure:
++  -- a package can use JS or C code from a dependency's js-sources or
++  -- c-sources without the traversal ever reaching a Haskell module of that
++  -- dependency.  The packages read are linked as if they had been read up
++  -- front, with their archives' must-link blocks and JS/C sources.
++  on_demand_infos_var    <- newIORef (M.empty :: Map Module LocatedBlockInfo)
++  on_demand_units_var    <- newIORef ([] :: [UnitId])
++  on_demand_archives_var <- newIORef []
++  let unit_state = ue_homeUnitState unit_env
++      read_units uids = do
++        loaded <- readIORef on_demand_units_var
++        let new_units = filter (`notElem` loaded) uids
++        archives <- getPackageArchives cfg unit_env new_units
++        (infos, req_b) <- loadArchiveBlockInfo ar_cache archives
++        modifyIORef' on_demand_units_var    (new_units ++)
++        modifyIORef' on_demand_infos_var    (`M.union` infos)
++        modifyIORef  on_demand_archives_var (archives ++)
++        modifyIORef  new_required_blocks_var (req_b ++)
++      lookup_on_demand mod = M.lookup mod <$> readIORef on_demand_infos_var
++      load_package_info mod = lookup_on_demand mod >>= \case
++        Just bi -> pure bi
++        Nothing -> do
++          -- the module's package and its dependencies
++          let uid = toUnitId (moduleUnit mod)
++          when (isJust (lookupUnitId unit_state uid)) $
++            read_units =<< mayThrowUnitErr (closeUnitDeps (unitInfoMap unit_state) [(uid, Nothing)])
++          lookup_on_demand mod >>= \case
++            Just bi -> pure bi
++            Nothing -> do
++              -- Not found there (e.g. a module of a unit instantiated on the
++              -- fly): read every package in scope, as without
++              -- lks_units_on_demand.
++              read_units . fmap unitId =<< mayThrowUnitErr (preloadUnitsInfo' unit_env root_units)
++              lookup_on_demand mod >>= \case
++                Just bi -> pure bi
++                Nothing -> pprPanic "getDeps: Couldn't find block info for module: " (pprModule mod)
++      is_on_demand_module mod =
++        lks_units_on_demand link_spec
++        && not (HUG.memberHugUnit (moduleUnit mod) (ue_home_unit_graph unit_env))
++
++  let load_info mod
++       | is_on_demand_module mod = load_package_info mod
++       | otherwise = do
+         -- Adapted from the tangled code in GHC.Linker.Loader.getLinkDeps.
+         linkable <- HUG.lookupHugByModule mod (ue_home_unit_graph unit_env) >>= \case
+           Nothing ->
+@@ -533,10 +589,14 @@
+ 
+   let all_deps = S.union transitive_deps required_blocks
+ 
++  -- every module of the packages read on demand, for their must-link blocks
++  on_demand_infos    <- readIORef on_demand_infos_var
++  on_demand_archives <- readIORef on_demand_archives_var
++
+   let plan = LinkPlan
+-        { lkp_block_info = updated_block_info
++        { lkp_block_info = updated_block_info `M.union` on_demand_infos
+         , lkp_dep_blocks = all_deps
+-        , lkp_archives   = S.fromList dep_archives
++        , lkp_archives   = S.fromList (dep_archives ++ on_demand_archives)
+         , lkp_objs_js    = S.fromList js_objs
+         , lkp_objs_cc    = S.fromList cc_objs
+         }
