@@ -1,8 +1,9 @@
 Backport of GHC commit a8aa18688d2a ("Fix determinism of linker arguments",
 GHC #26838), which sorts the explicitly requested units so the linker sees
 the libraries in the same order on every machine.  Upstream adds `sort` to
-the Data.List import; 9.14.1 and 9.14.2 import different names from it but
-both import `sortOn`, so `sortOn id` gives the same order with one patch.
+the Data.List import; every version from 9.8 to 9.14 already imports
+`sortOn` (and they differ in the other names), so `sortOn id` gives the
+same order with one patch.
 
 --- a/compiler/GHC/Unit/State.hs
 +++ b/compiler/GHC/Unit/State.hs

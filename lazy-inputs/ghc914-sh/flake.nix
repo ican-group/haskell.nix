@@ -32,6 +32,12 @@
       #     alignment are copied into aligned storage rather than mmapped.
       #   * RTS linker: PEi386 resolves a DLL search path to an absolute path
       #     before AddDllDirectory, so DLLs beside the calling image are found.
+      #   * RTS linker: Mach-O resolves x86_64 Darwin TLV relocations (C
+      #     `_Thread_local`) instead of failing with "unknown relocation".
+      #   * The units named on the command line reach the linker in sorted
+      #     order, so linked outputs are reproducible (GHC #26838, cherry-picked
+      #     from GHC master; the hadrian GHCs get it from
+      #     overlays/patches/ghc/ghc-9.8-deterministic-preload-units.patch).
       #   * X86 NCG: Mach-O info tables stay in the same atom as their entry
       #     code (`.alt_entry`), so the linker cannot pad between them.
       #   * `--abi-hash` does not claim an executable link (it stripped
