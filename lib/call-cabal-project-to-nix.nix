@@ -66,6 +66,7 @@
 , hpack ? null              # The project's `hpack` option (modules/project-common.nix)
 , ignorePackageYaml ? false # Ignore package.yaml files even if they exist
 , prebuilt-depends ? []
+, pkgConfigPackages ? null
 , prepopulateHackageIndex ? true # When false, prepopulate an *empty* hackage
                             # index in CABAL_DIR instead of the full ~1.2 GB one.
                             # cabal parses this index on every invocation even
@@ -755,7 +756,9 @@ let
         nix-tools.exes.cabal
       ]
       ++ pkgs.lib.optional supportHpack nix-tools.exes.hpack
-      ++ [dummy-ghc dummy-ghc-pkg evalPackages.rsync evalPackages.gitMinimal evalPackages.allPkgConfigWrapper ]
+      ++ [dummy-ghc dummy-ghc-pkg evalPackages.rsync evalPackages.gitMinimal
+          (if pkgConfigPackages == null then evalPackages.allPkgConfigWrapper
+           else evalPackages.allPkgConfigWrapperFor pkgConfigPackages) ]
       # The stable-haskell cabal fork configures a C toolchain during plan
       # elaboration (its cross "stage" system) and does `requireProgram gcc`,
       # but haskell.nix plans against a dummy GHC and never put a C compiler on
