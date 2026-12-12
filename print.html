@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-89ca6497.js";
+            window.path_to_searchindex_js = "searchindex-975e3582.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8580,22 +8580,40 @@ hix-shell
 that will impact users.</p>
 <h2 id="december-11-2026"><a class="header" href="#december-11-2026">December 11, 2026</a></h2>
 <ul>
-<li>Android targets are reported to Cabal as Android again with GHC 9.10
+<li>
+<p>aarch64-darwin with GHC 9.10 and later: the rts is built without the
+large address space again, as it was up to 9.8 and is for <code>ghc914-sh</code>
+(<code>disableLargeAddressSpace</code> defaults to true there, for iOS apps).
+Since 9.10 the setting had not reached the rts, so programs reserved
+1 TiB of address space at start-up.  To keep the large address space,
+use the compiler’s <code>.override { disableLargeAddressSpace = false; }</code>.</p>
+</li>
+<li>
+<p>Android targets are reported to Cabal as Android again with GHC 9.10
 and later (hadrian and <code>ghc914-sh</code>), as they were up to 9.8:
 <code>os(android)</code> and, on armv7a, <code>arch(arm)</code> are now true and <code>os(linux)</code>
 is false.  The compilers had been reporting <code>armv7-unknown-linux</code> /
 <code>aarch64-unknown-linux</code>.  An Android project whose dependencies
 have been taking their <code>os(linux)</code> branches will now take their
-Android ones, which may change what they build.</li>
-<li>armv7a-android with GHC 9.12.3 and later: module initializers run
+Android ones, which may change what they build.</p>
+</li>
+<li>
+<p>armv7a-android with GHC 9.12.3 and later: module initializers run
 again.  Foreign exports are registered and cost-centre, IPE and HPC
-data are set up.</li>
-<li>armv7a-android with GHC 9.14: bytestring’s UTF-8 validation no longer
-crashes (SIGBUS) on unaligned input.</li>
-<li>Android with GHC 9.10 and later: <code>disableLargeAddressSpace</code> (and so
-<code>.smallAddressSpace</code>) takes effect again on 64-bit targets.</li>
-<li>Android with GHC 9.14: libraries are passed to the linker in a
-deterministic order, so builds are reproducible across machines.</li>
+data are set up.</p>
+</li>
+<li>
+<p>armv7a-android with GHC 9.14: bytestring’s UTF-8 validation no longer
+crashes (SIGBUS) on unaligned input.</p>
+</li>
+<li>
+<p>Android with GHC 9.10 and later: <code>disableLargeAddressSpace</code> (and so
+<code>.smallAddressSpace</code>) takes effect again on 64-bit targets.</p>
+</li>
+<li>
+<p>Android with GHC 9.14: libraries are passed to the linker in a
+deterministic order, so builds are reproducible across machines.</p>
+</li>
 </ul>
 <h2 id="december-10-2026"><a class="header" href="#december-10-2026">December 10, 2026</a></h2>
 <ul>
