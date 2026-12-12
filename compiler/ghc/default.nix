@@ -581,16 +581,16 @@ let
       # the top-level configure's flags: the `--disable-large-address-space`
       # in `configureFlags` is ignored ("unrecognized options").  So
       # `disableLargeAddressSpace` (and `smallAddressSpace`) did nothing, and
-      # the Android rts reserved 1 TiB at start-up.  Pass it to the rts
-      # configure too.  Only for 64-bit targets: the rts never uses the large
-      # address space on 32-bit ones.
+      # the Android and aarch64-darwin rts reserved 1 TiB at start-up.  Pass
+      # it to the rts configure too.  Only for 64-bit targets: the rts never
+      # uses the large address space on 32-bit ones.
       #
-      # Not yet for aarch64-darwin, where `disableLargeAddressSpace` defaults
-      # to true for every target (meant for iOS, see the FIXME above) and so
-      # would take the 1 TiB reservation away from native macOS compilers
-      # too.  That default needs deciding first.
+      # On aarch64-darwin `disableLargeAddressSpace` defaults to true because
+      # these GHCs also build the libraries that go into iOS apps, and iOS
+      # refuses the reservation (see the FIXME above).  GHC 9.8 and earlier
+      # got it from `configureFlags`, and ghc914-sh sets it the same way in
+      # overlays/stable-haskell.nix.
       + lib.optionalString (disableLargeAddressSpace && targetPlatform.is64bit
-          && !(targetPlatform.isDarwin && targetPlatform.isAarch64)
           && builtins.compareVersions ghc-version "9.10" >= 0)
         " '*.rts.cabal.configure.opts += --configure-option=--disable-large-address-space'"
       + lib.optionalString (targetPlatform.isAndroid && targetPlatform.isAarch32)
