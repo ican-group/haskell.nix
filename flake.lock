@@ -103,11 +103,11 @@
     "hackage": {
       "flake": false,
       "locked": {
-        "lastModified": 1797043618,
-        "narHash": "sha256-JXvCNGKicMfm8BvonBdM9atzOlT5Q3sVO5b2VdkeBno=",
+        "lastModified": 1797162597,
+        "narHash": "sha256-YdkVwfEGXVrOHVDdkfJVKd1uJXrfZ2ORFitJJWlIqyg=",
         "owner": "ican-group",
         "repo": "hackage.nix",
-        "rev": "d1c257e7da7dd7cc356ee968b90077e4ca512e9f",
+        "rev": "984ec8b8c58998116418f99d6e7c2cf72ca8584d",
         "type": "github"
       },
       "original": {
@@ -119,11 +119,11 @@
     "hackage-for-stackage": {
       "flake": false,
       "locked": {
-        "lastModified": 1796907984,
-        "narHash": "sha256-c5zl0G8AnbMvq6f9Y3Vn/3ifyk71EraosK5JTTDeSVY=",
+        "lastModified": 1797162560,
+        "narHash": "sha256-YLUIMhKW3wS/HgzEW+2UmkdGMvPv7p1RR8z7B8tN7xs=",
         "owner": "ican-group",
         "repo": "hackage.nix",
-        "rev": "faa4d8bcd1c30c6085c9e64258e409014fe1e653",
+        "rev": "be4c3b9cb11de4f55b6cf5d73c99ff620c149a65",
         "type": "github"
       },
       "original": {
@@ -666,11 +666,11 @@
     "stackage": {
       "flake": false,
       "locked": {
-        "lastModified": 1797081431,
-        "narHash": "sha256-ZIVTeIFhjQdDylBSfgegISoAPyIJ1TWNf/iuLQyzGrQ=",
+        "lastModified": 1797160195,
+        "narHash": "sha256-YuRNeeeBIdJkM/cqVh4U0ax3r9br6XAf7mDvgqVsOGc=",
         "owner": "ican-group",
         "repo": "stackage.nix",
-        "rev": "30b1a614ec4fad1860aa7e5aaa1ee449f73469c7",
+        "rev": "41dc64d97a4132ed3b5feec5b9f8a616a5c1d445",
         "type": "github"
       },
       "original": {
