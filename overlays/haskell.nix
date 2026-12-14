@@ -1146,11 +1146,27 @@ final: prev: {
             # `config`, `env`, etc.), so the cross-shell merge below
             # also dispatches on the builder to drop v1-only keys
             # before invoking the v2 shell.
-            shellFor = extraArgs: (appendModule { shell = extraArgs; }).shell;
-            shell = shellFor' rawProject.args.shell.crossPlatforms;
-            shellFor' = crossPlatforms:
+            #
+            # `shellFor` adds its argument to the project's `shell` option
+            # and merges just that option, which gives the same arguments
+            # `(appendModule { shell = extraArgs; }).shell` would, without
+            # evaluating the whole project (and its package set) again.
+            # `definitionsWithLocations` has already been through `mkOverride`,
+            # so its definitions are put back at the priority they won with.
+            # The module system gives the definitions of a later module
+            # first, so the argument (the appended module's) goes in front.
+            shellFor = extraArgs:
+              let opt = rawProject.options.shell;
+              in shellForArgs (final.lib.modules.mergeDefinitions opt.loc opt.type (
+                   [ { file = "shellFor argument"; value = extraArgs; } ]
+                ++ map (def: def // { value = final.lib.mkOverride opt.highestPrio def.value; })
+                     opt.definitionsWithLocations)).mergedValue;
+            shell = shellForArgs rawProject.args.shell;
+            shellFor' = crossPlatforms: shellForArgs (rawProject.args.shell // { inherit crossPlatforms; });
+            shellForArgs = args:
               let
-                shellArgs = builtins.removeAttrs rawProject.args.shell [ "crossPlatforms" ];
+                inherit (args) crossPlatforms;
+                shellArgs = builtins.removeAttrs args [ "crossPlatforms" ];
                 # Shells for cross compilation
                 crossShells = builtins.map (project: project.shellFor {
                     # Prevent recursion
