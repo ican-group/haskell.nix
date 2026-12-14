@@ -181,8 +181,12 @@ let
     packages = map docPackage (haskellLib.flatLibDepends component);
 
     # `tool'` uses a `tools.hoogle` derivation as it is.
-    hoogle = pkgsBuildBuild.haskell-nix.tool' evalPackages.stdenv.hostPlatform.system
-      compiler.nix-name "hoogle" (args.tools.hoogle or {});
+    hoogle =
+      let evalSystem = evalPackages.stdenv.hostPlatform.system;
+      in if (args.tools or {}) ? hoogle
+        then pkgsBuildBuild.haskell-nix.tool' evalSystem compiler.nix-name "hoogle" args.tools.hoogle
+        else pkgsBuildBuild.haskell-nix.shellHoogle'.${evalSystem}.${compiler.nix-name}
+          or (pkgsBuildBuild.haskell-nix.tool' evalSystem compiler.nix-name "hoogle" {});
     };
 
   mkDrvArgs = builtins.removeAttrs args ["packages" "components" "additional" "withHoogle" "tools" "includeExtraPackages"];
