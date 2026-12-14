@@ -1,6 +1,15 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 12, 2026
+
+  * GHC 9.8 to 9.14 and `ghc914-sh`, every platform: libraries are passed
+    to the linker in a deterministic order, so linked outputs are
+    reproducible across machines (GHC #26838, backported).  This was
+    already done for Android with 9.14.
+  * `ghc914-sh`: the runtime linker handles x86_64 Darwin thread-local
+    variables (TLV relocations) in loaded objects.
+
 ## December 11, 2026
 
   * aarch64-darwin with GHC 9.10 and later: the rts is built without the

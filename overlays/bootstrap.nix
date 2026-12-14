@@ -356,6 +356,13 @@ in {
                 # --wrappers-module additions.
                 ++ fromUntil "9.14.2"  "9.15"  ./patches/ghc/ghc-9.14.2-Cabal-3.14.patch
 
+                # Since 9.8, GHC hands the units named on the command line to
+                # the linker in an order that can differ between machines, so
+                # linked outputs are not reproducible (seen as differing .so
+                # files on Android).  Fixed upstream for 9.16 (GHC #26838);
+                # 9.6 and earlier keep them in a sorted Map.
+                ++ fromUntil "9.8" "9.15" ./patches/ghc/ghc-9.8-deterministic-preload-units.patch
+
                 # This patch will make windows stop emitting absolute relocations. This is one way in which binutils 2.36+ (with ASLR enabled), will just choke on the
                 # assembly we generate because it's always absolute (32bit) addressing modes.
                 # GHC from 9.6+ seems to have https://gitlab.haskell.org/ghc/ghc/-/merge_requests/7449, which should fix this as well.
@@ -379,14 +386,6 @@ in {
                 ++ onAndroid (from      "9.6"            ./patches/ghc/ghc-9.6-COMPAT_R_ARM_PREL31.patch)
                 ++ onAndroid (from      "9.10"           ./patches/ghc/ghc-9.10-ignore-libc.patch)
                 ++ onAndroid (onAarch32 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-bytestring-is-valid-utf8-unaligned.patch))
-                # Every compiler since 9.8 passes libraries to the linker in
-                # package-database order, which differs between machines
-                # (GHC #26838, fixed after 9.14).  Backported to 9.14 on
-                # Android only for now: that is where it was seen
-                # (unreproducible .so files), and these compilers rebuild for
-                # the patches above anyway.  9.10 and 9.12 have the same code
-                # and are left for a change covering every platform.
-                ++ onAndroid (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-deterministic-preload-units.patch)
                 # unbreak modern clang with proper _atomic declarations.
                 ++ onAndroid (fromUntil "9.6"  "9.6.5"   ./patches/ghc/7db8c9927fae3369fc4ecff68f80c4cb32eea757.patch)
 
