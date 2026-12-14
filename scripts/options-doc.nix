@@ -22,9 +22,24 @@ let
     modules = [ { use-package-keys = false; } ];
   }) options;
 
-  allOptions = (pkgs.nixosOptionsDoc {
+  declaredOptions = (pkgs.nixosOptionsDoc {
     options = builtins.removeAttrs options [ "_module" ];
   }).optionsNix;
+
+  # The options of component-options.nix and package-options.nix can be set
+  # globally, on a package and on a component, but they are only declared
+  # globally (see `inheritedNames` in modules/plan.nix).  List them for
+  # packages and components too.
+  inheritedOptions = builtins.intersectAttrs (
+       (import ../modules/component-options.nix { inherit pkgs lib haskellLib; }).options
+    // (import ../modules/package-options.nix { inherit lib haskellLib; }).options)
+    declaredOptions;
+  inherit (pkgs.haskell-nix) haskellLib;
+
+  allOptions = declaredOptions // lib.concatMapAttrs (name: value: {
+    "packages.<name>.${name}" = value;
+    "packages.<name>.components.library.${name}" = value;
+  }) inheritedOptions;
 
   # Every kind of component (and `allComponent`) has the options of
   # `components.library`; list those once, and for the others only the ones
