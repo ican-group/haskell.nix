@@ -1,6 +1,13 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 15, 2026
+
+  * GHC 9.14 cross compilers (every target, was armv7a Android only) and
+    `ghc914-sh`: when the external interpreter dies during a Template
+    Haskell splice, the build now fails at once with the real error
+    instead of hanging at the next splice (GHC #28243).
+
 ## December 12, 2026
 
   * GHC 9.8 to 9.14 and `ghc914-sh`, every platform: libraries are passed

@@ -38,6 +38,11 @@
       #     order, so linked outputs are reproducible (GHC #26838, cherry-picked
       #     from GHC master; the hadrian GHCs get it from
       #     overlays/patches/ghc/ghc-9.8-deterministic-preload-units.patch).
+      #   * When a read from or write to the external interpreter throws, the
+      #     interpreter lock is released, so once the interpreter has died
+      #     the next splice fails instead of hanging (GHC #28243; the hadrian
+      #     GHCs get it from
+      #     overlays/patches/ghc/ghc-9.14-interpreter-unlock-on-failure.patch).
       #   * X86 NCG: Mach-O info tables stay in the same atom as their entry
       #     code (`.alt_entry`), so the linker cannot pad between them.
       #   * `--abi-hash` does not claim an executable link (it stripped
