@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-74a33933.js";
+            window.path_to_searchindex_js = "searchindex-ceeeb3bf.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8578,6 +8578,21 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-14-2026"><a class="header" href="#december-14-2026">December 14, 2026</a></h2>
+<ul>
+<li>The options of <code>modules/component-options.nix</code> and
+<code>modules/package-options.nix</code> (<code>ghcOptions</code>, <code>doHaddock</code>,
+<code>configureFlags</code> and the rest of those that a package or component
+inherits from the level above) are now declared only for the package
+set, not again for every package and component.  Setting them on a
+package or component, and reading them from <code>config</code>, works as
+before; evaluating a package set takes about a third less time and
+memory.  <code>options.packages.&lt;name&gt;.&lt;option&gt;</code> and
+<code>options.packages.&lt;name&gt;.components.&lt;...&gt;.&lt;option&gt;</code> no longer exist
+for these options, so code that reads their <code>definitions</code>,
+<code>isDefined</code> or <code>highestPrio</code> there needs to look at the values
+instead.</li>
+</ul>
 <h2 id="december-12-2026"><a class="header" href="#december-12-2026">December 12, 2026</a></h2>
 <ul>
 <li>GHC 9.8 to 9.14 and <code>ghc914-sh</code>, every platform: libraries are passed
