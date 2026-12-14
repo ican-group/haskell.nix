@@ -16,6 +16,22 @@ that will impact users.
     `isDefined` or `highestPrio` there needs to look at the values
     instead.
 
+  * The packages of a plan.json-based project (`cabalProject`,
+    `stackProject` and the rest that use `use-package-keys`) are now made
+    straight from the plan, and the definitions a project makes for
+    `packages.<name>` (by package name or by unit id, including those of
+    modules that declare `options.packages.<name>` with a submodule) are
+    merged into them option by option.  Only a package whose definitions
+    need it (a function module, for instance) is still evaluated as a
+    submodule.  The package configs are the same as before, and
+    evaluating them takes much less memory (for cardano-node's hydra
+    jobs, 14 GB of allocations instead of 18 GB).
+    `options.packages.<key>` no longer has sub-options, and the
+    `install-plan` modules define `plan-planned` and
+    `plan-configure-args` rather than `packages`.  To evaluate every
+    package as a submodule again (to rule this out when debugging), set
+    `rawPlanPackages = false` in a project module.
+
 ## December 12, 2026
 
   * GHC 9.8 to 9.14 and `ghc914-sh`, every platform: libraries are passed

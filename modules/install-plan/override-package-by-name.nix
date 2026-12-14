@@ -1,6 +1,6 @@
-# Map overrides of the form `packages.${pkg-name}` to all the matching
-# packages in the plan.
-{pkgs, config, options, ...}: {
+# Index the plan.  (Overrides of the form `packages.${pkg-name}` apply to
+# all the matching packages in the plan: see `packages` in modules/plan.nix.)
+{pkgs, config, ...}: {
   use-package-keys = true;
   package-keys = map (p: p.pkg-name) config.plan-json.install-plan ++ map (p: p.id) config.plan-json.install-plan;
   # A canonical pkg-name can appear in the install plan under
@@ -76,8 +76,4 @@
          + "\n"
          + (if config.cabalProjectLocal or null == null then "" else config.cabalProjectLocal);
   };
-  packages = pkgs.lib.listToAttrs (map (p: {
-      name = p.id;
-      value = pkgs.lib.modules.mkAliasDefinitions (options.packages.${p.pkg-name});
-    }) (pkgs.lib.filter (p: p.id != p.pkg-name) config.plan-json.install-plan));
 }
