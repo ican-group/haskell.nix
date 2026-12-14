@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-975e3582.js";
+            window.path_to_searchindex_js = "searchindex-74a33933.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -176,6 +176,15 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-12-2026"><a class="header" href="#december-12-2026">December 12, 2026</a></h2>
+<ul>
+<li>GHC 9.8 to 9.14 and <code>ghc914-sh</code>, every platform: libraries are passed
+to the linker in a deterministic order, so linked outputs are
+reproducible across machines (GHC #26838, backported).  This was
+already done for Android with 9.14.</li>
+<li><code>ghc914-sh</code>: the runtime linker handles x86_64 Darwin thread-local
+variables (TLV relocations) in loaded objects.</li>
+</ul>
 <h2 id="december-11-2026"><a class="header" href="#december-11-2026">December 11, 2026</a></h2>
 <ul>
 <li>
