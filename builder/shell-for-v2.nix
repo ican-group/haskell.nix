@@ -1215,7 +1215,8 @@ let
   # it in `tools` use theirs, otherwise pick a sensible default.
   hoogleDrvs = lib.optional
     (withHoogle && !(tools ? hoogle))
-    (pkgs.pkgsBuildBuild.haskell-nix.tool compilerNixName "hoogle" {});
+    (pkgs.pkgsBuildBuild.haskell-nix.shellHoogle.${compilerNixName}
+      or (pkgs.pkgsBuildBuild.haskell-nix.tool compilerNixName "hoogle" {}));
 
   # Collect build-tool-depends for the shell — these are the
   # executables cabal would otherwise have to find or build when it

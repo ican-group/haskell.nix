@@ -109,6 +109,16 @@ in { haskell-nix = prev.haskell-nix // {
       exeName = final.haskell-nix.packageToolName.${name} or name;
     in package.getComponent "exe:${exeName}";
 
+  # The hoogle a shell adds for `withHoogle` when `tools.hoogle` does not
+  # give one, made once per compiler (and eval system) instead of once per
+  # shell.  Each `tool` call evaluates the tool's project (for hoogle,
+  # hundreds of packages) again, and a project often has several shells.
+  shellHoogle = lib.mapAttrs (compiler-nix-name: _:
+    final.haskell-nix.tool compiler-nix-name "hoogle" {}) final.haskell-nix.compiler;
+  shellHoogle' = lib.genAttrs lib.platforms.all (evalSystem:
+    lib.mapAttrs (compiler-nix-name: _:
+      final.haskell-nix.tool' evalSystem compiler-nix-name "hoogle" {}) final.haskell-nix.compiler);
+
   # A tool given as a derivation (e.g. `cabal = project.v2-cabal-install`)
   # is used as it is.  `cabal = "v2-cabal-install"` asks for haskell.nix's
   # own cabal-install for the eval system in use (see `v2CabalInstallFor`),
