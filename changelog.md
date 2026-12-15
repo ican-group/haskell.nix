@@ -8,6 +8,21 @@ that will impact users.
     Haskell splice, the build now fails at once with the real error
     instead of hanging at the next splice (GHC #28243).
 
+## December 14, 2026
+
+  * The options of `modules/component-options.nix` and
+    `modules/package-options.nix` (`ghcOptions`, `doHaddock`,
+    `configureFlags` and the rest of those that a package or component
+    inherits from the level above) are now declared only for the package
+    set, not again for every package and component.  Setting them on a
+    package or component, and reading them from `config`, works as
+    before; evaluating a package set takes about a third less time and
+    memory.  `options.packages.<name>.<option>` and
+    `options.packages.<name>.components.<...>.<option>` no longer exist
+    for these options, so code that reads their `definitions`,
+    `isDefined` or `highestPrio` there needs to look at the values
+    instead.
+
 ## December 12, 2026
 
   * GHC 9.8 to 9.14 and `ghc914-sh`, every platform: libraries are passed

@@ -1,4 +1,4 @@
-{ lib, config, pkgs, pkgconfPkgs, haskellLib, ... }:
+{ lib, config, options, pkgs, pkgconfPkgs, haskellLib, ... }:
 
 with lib;
 with types;
@@ -29,25 +29,134 @@ let
         (functionArgs d.value // { config = false; })
       else { config, ... }: { config = mkIf (cond config) d.value; });
 
-  package = submodule [
-    {
-      _module.args = {
-        inherit pkgs pkgconfPkgs haskellLib;
-        inherit (config) hsPkgs errorHandler;
-        inherit (config.cabal) system compiler;
-      };
-    }
-    ./package.nix
-    # pass down common options as default values
-    ({ lib, options, ... }: lib.mkDefault (lib.filterAttrs (n: _v: builtins.hasAttr n options) config))
-    # `localPackages` and `projectPackages` (see below).  Nothing is imported
-    # (and `isLocal`/`isProject` is not looked at) unless they are used.
-    {
-      imports =
-           map (packageConfigIf (c: c.package.isLocal)) config.localPackages
-        ++ map (packageConfigIf (c: c.package.isProject)) config.projectPackages;
-    }
-  ];
+  # Inherited options.
+  #
+  # The options of component-options.nix and package-options.nix are set
+  # globally, per package and per component, and each level inherits the
+  # values of the level above unless it sets its own.  They are declared
+  # only once, here, and not again in every package and component submodule
+  # (a package set has hundreds of each, and every option declared in one
+  # is merged for it).  Packages and components get them from their
+  # freeform type instead, `inheritingType`, which merges the definitions a
+  # package (or component) has for them with the values of the level above
+  # as `mkDefault` definitions.  Passing those values down as `mkDefault`
+  # definitions to options declared at every level is how this used to work.
+  inheritedNames = builtins.attrNames (
+       (import ./component-options.nix { inherit pkgs lib haskellLib; }).options
+    // (import ./package-options.nix { inherit lib haskellLib; }).options);
+  inheritedSet = genAttrs inheritedNames (_: null);
+
+  # The values of the inherited options at `loc`, from the values of the
+  # level above (`parent`) and the definitions at `loc`, by option name.
+  resolveInherited = loc: parent: defs:
+    parent // mapAttrs (k: ds:
+      (lib.modules.mergeDefinitions (loc ++ [ k ]) options.${k}.type
+        ([ { file = "the value ${showOption loc} inherits"; value = mkDefault parent.${k}; } ] ++ ds)).mergedValue
+    ) defs;
+
+  # The freeform type of a package or component whose level above has the
+  # inherited option values `parent`, and whose own options are `opts`.
+  # Its value has every inherited option (which `inheritingModule` makes
+  # sure is computed even without a definition), so the package's (or
+  # component's) modules can read them from `config` too.  A definition of
+  # anything else is for an option that does not exist.  The module system
+  # reports those when the submodule's value is used (but not when its own
+  # modules read their `config`, which may be what the error message
+  # shows), so the error goes in `__unknownOptions`, for
+  # `checkUnknownOptions` to raise when the package or component is used.
+  inheritingType = parent: opts: mkOptionType {
+    name = "inheritedOptions";
+    merge = loc: defs:
+      let
+        byName = zipAttrsWith (_: vs: vs)
+          (map (def: mapAttrs (_: value: { inherit (def) file; inherit value; }) def.value) defs);
+      in resolveInherited loc parent (builtins.intersectAttrs inheritedSet byName)
+        // optionalAttrs (builtins.removeAttrs byName (inheritedNames ++ [ "__inherit" ]) != {}) {
+          __unknownOptions = unknownOptionError loc opts defs;
+        };
+  };
+  # A package or component (the value of its submodule), or the error for
+  # the definitions it has for options that do not exist.
+  checkUnknownOptions = v:
+    if v != null && v ? __unknownOptions then v.__unknownOptions else v;
+  inheritingModule = parent: { options, ... }: {
+    freeformType = inheritingType parent options;
+    # A definition with no option, so that the freeform type is used.
+    config.__inherit = {};
+  };
+
+  # The error `evalModules` gives for the first definition in `defs` (the
+  # freeform definitions of the submodule at `loc`, whose options are
+  # `opts`) that is not for an option.  The freeform type gets each of
+  # those nested from the top of the submodule, so the option tree is
+  # followed down to the part that does not exist.
+  unknownOptionError = loc: opts: defs:
+    let
+      # The paths (and values) in `value` that are not options in `os`.
+      unmatched = path: os: value: concatLists (map (n:
+          if path == [] && (n == "__inherit" || inheritedSet ? ${n}) then []
+          else if os ? ${n} && !(isOption os.${n}) && isAttrs value.${n}
+            then unmatched (path ++ [ n ]) os.${n} value.${n}
+          else [ { prefix = path ++ [ n ]; value = value.${n}; } ]
+        ) (builtins.attrNames value));
+      firstDef = head (concatMap (def:
+        map (u: u // { inherit (def) file; }) (unmatched [] opts def.value)) defs);
+      optText = showOption (loc ++ firstDef.prefix);
+      defText =
+        builtins.addErrorContext
+          "while evaluating the error message for definitions for `${optText}', which is an option that does not exist"
+          (builtins.addErrorContext "while evaluating a definition from `${firstDef.file}'" (lib.options.showDefs [ firstDef ]));
+      # The suggestions, as `evalModules` makes them.  (The inherited
+      # options are declared at every level as far as it is concerned.)
+      parentPath = lib.init firstDef.prefix;
+      candidateNames = lib.remove "_module" (builtins.attrNames (
+        attrByPath parentPath {} opts // lib.optionalAttrs (parentPath == []) inheritedSet));
+      name = lib.last firstDef.prefix;
+      suggestions = lib.take 3 (lib.sortOn (lib.strings.levenshtein name)
+        (if length candidateNames < 100 then candidateNames
+         else filter (lib.strings.levenshteinAtMost 2 name) candidateNames));
+      showSuggestion = s: "`${showOption (loc ++ parentPath ++ [ s ])}'";
+      suggestion =
+        if suggestions == [] then ""
+        else if length suggestions == 1 then "\n\nDid you mean ${showSuggestion (head suggestions)}?"
+        else "\n\nDid you mean ${concatStringsSep ", " (map showSuggestion (lib.init suggestions))} or ${showSuggestion (lib.last suggestions)}?";
+    in throw "The option `${optText}' does not exist. Definition values:${defText}${suggestion}";
+
+  # The type of the components of a package whose inherited options have
+  # the values `pkgInherited`.
+  componentType = pkgInherited: submoduleWith {
+    shorthandOnlyDefinesConfig = true;
+    description = "submodule";
+    modules = [
+      ./component.nix
+      { _module.args = { inherit pkgs haskellLib; }; }
+      (inheritingModule pkgInherited)
+    ];
+  };
+
+  package = submoduleWith {
+    shorthandOnlyDefinesConfig = true;
+    description = "submodule";
+    modules = [
+      {
+        _module.args = {
+          inherit pkgs pkgconfPkgs haskellLib;
+          inherit (config) hsPkgs errorHandler;
+          inherit (config.cabal) system compiler;
+          inheritedLib = { inherit inheritedSet componentType checkUnknownOptions; };
+        };
+      }
+      ./package.nix
+      (inheritingModule (builtins.intersectAttrs inheritedSet config))
+      # `localPackages` and `projectPackages` (see below).  Nothing is imported
+      # (and `isLocal`/`isProject` is not looked at) unless they are used.
+      {
+        imports =
+             map (packageConfigIf (c: c.package.isLocal)) config.localPackages
+          ++ map (packageConfigIf (c: c.package.isProject)) config.projectPackages;
+      }
+    ];
+  };
 
   packagesDescription = ''
     The packages of the package set (see the `packages.<name>.*` options),
@@ -165,11 +274,13 @@ in
     packages = if !config.use-package-keys
       then mkOption {
         type = attrsOf package;
+        apply = mapAttrs (_: checkUnknownOptions);
         description = packagesDescription;
       }
       else genAttrs config.package-keys (_n:
           mkOption {
             type = package;
+            apply = checkUnknownOptions;
             description = packagesDescription;
           });
     compiler = {

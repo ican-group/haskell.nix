@@ -6,11 +6,6 @@ let
 
 in
 {
-  imports = [
-    ./component-options.nix
-    ./package-options.nix
-  ];
-
   options = {
     plugins = lib.mkOption {
       description = ''

@@ -1007,7 +1007,8 @@ final: prev: {
          in rawProject:
           makeExtensible (_final: _prev: {}) (project':
             let project = project' // { recurseForDerivations = false; };
-            in rawProject // rec {
+            # The project's attributes before its overlays (see `shellWith`).
+            in let projectAttrs = rawProject // rec {
               # It is often handy to be able to get nix pkgs from the project.
               pkgs = final;
               # Haskell packages
@@ -1146,18 +1147,50 @@ final: prev: {
             # `config`, `env`, etc.), so the cross-shell merge below
             # also dispatches on the builder to drop v1-only keys
             # before invoking the v2 shell.
-            shellFor = extraArgs: (appendModule { shell = extraArgs; }).shell;
-            shell = shellFor' rawProject.args.shell.crossPlatforms;
-            shellFor' = crossPlatforms:
+            #
+            # `shellFor` adds its argument to the project's `shell` option
+            # and merges just that option, which gives the shell
+            # `(appendModule { shell = extraArgs; }).shell` would, without
+            # evaluating the whole project (and its package set) again:
+            #
+            #   * `definitionsWithLocations` has already been through
+            #     `mkOverride`, so its definitions are put back at the
+            #     priority they won with.  The module system gives the
+            #     definitions of a later module first, so the extra ones
+            #     (the appended modules') go in front.
+            #   * The cross shells get the extra definitions too (as the
+            #     `projectCross` of the appended project had them).
+            #   * The project's overlays (`extend`, `appendOverlays`) are
+            #     applied to the result, as they were to the appended
+            #     project, so one that changes `shell` changes it too.
+            shellFor = extraArgs: shellWith [ { file = "shellFor argument"; value = extraArgs; } ];
+            shellWith = extraDefs:
               let
-                shellArgs = builtins.removeAttrs rawProject.args.shell [ "crossPlatforms" ];
+                opt = rawProject.options.shell;
+                args = (final.lib.modules.mergeDefinitions opt.loc opt.type (
+                     extraDefs
+                  ++ map (def: def // { value = final.lib.mkOverride opt.highestPrio def.value; })
+                       opt.definitionsWithLocations)).mergedValue;
+              in (makeExtensible project'.__overlay__ (_self:
+                  projectAttrs // { shell = shellForArgs extraDefs args; })).shell;
+            shell = shellForArgs [] rawProject.args.shell;
+            shellFor' = crossPlatforms: shellForArgs [] (rawProject.args.shell // { inherit crossPlatforms; });
+            # The shell for the `shell` arguments `args`, which have the
+            # definitions `extraDefs` in addition to the project's own.
+            shellForArgs = extraDefs: args:
+              let
+                inherit (args) crossPlatforms;
+                shellArgs = builtins.removeAttrs args [ "crossPlatforms" ];
                 # Shells for cross compilation
-                crossShells = builtins.map (project: project.shellFor {
-                    # Prevent recursion
-                    crossPlatforms = final.lib.mkForce (_p: []);
-                    # The main shell's hoogle will probably be faster to build.
-                    withHoogle = final.lib.mkForce false;
-                  }) (crossPlatforms projectCross);
+                crossShells = builtins.map (project: project.shellWith ([ {
+                    file = "cross shell";
+                    value = {
+                      # Prevent recursion
+                      crossPlatforms = final.lib.mkForce (_p: []);
+                      # The main shell's hoogle will probably be faster to build.
+                      withHoogle = final.lib.mkForce false;
+                    };
+                  } ] ++ extraDefs)) (crossPlatforms projectCross);
                 builderV = rawProject.pkg-set.config.builderVersion or 1;
               in rawProject.hsPkgs.shellFor (
                 # Under `builderVersion = 2`, drop v1-only keys the
@@ -1254,7 +1287,7 @@ final: prev: {
 
             inherit (rawProject) args;
             inherit (rawProject.hsPkgs) makeConfigFiles ghcWithHoogle ghcWithPackages;
-          });
+          }; in projectAttrs);
 
         cabalProject = args: let p = cabalProject' args;
             in p.hsPkgs // p;

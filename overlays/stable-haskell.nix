@@ -1902,7 +1902,7 @@ ENDSCRIPT
         ];
       in {
         # Package-level: inherited by ALL component types via package → component
-        # option inheritance (package.nix passes options via lib.mkDefault).
+        # option inheritance (see `inheritedNames` in modules/plan.nix).
         # Filter to only include packages actually present in the plan.
         packages = lib.genAttrs
           (lib.filter (name: config.packages ? ${name}) pkgsNeedingRts)
