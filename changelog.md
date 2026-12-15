@@ -3,34 +3,92 @@ that will impact users.
 
 ## December 14, 2026
 
+These four changes make evaluating a project much cheaper without
+changing what it builds.  For cardano-node's hydra jobs, for example,
+evaluation allocates 13.4 GB instead of 23.6 GB and needs 3.1 GB of
+memory instead of 10.7 GB.  The derivations should be the same as
+before, so updating a project to them should not rebuild anything (other
+entries may).
+
+A project needs no changes unless it reads the module system's
+`options` for packages (see the third and fourth items).  Some modules
+make packages slow to evaluate again (see the fourth item): a
+per-package rule written that way loses most of the saving.  To check
+an update, compare the drvPaths of the project's jobs before and after
+it.  If they differ, also evaluate with `rawPlanPackages = false`; if that
+gives the old drvPaths, please report it with the module that makes the
+difference.
+
+  * `shellFor` no longer evaluates the project again for each call.  It
+    was `(appendModule { shell = args; }).shell`; now it merges `args`
+    into the project's `shell` option.  The shells are the same as
+    before, including the cross shells of `crossPlatforms` (which get the
+    arguments too) and the project's overlays (`extend`,
+    `appendOverlays`), which are applied to `shell` as before.  A project
+    that makes several shells with `shellFor` no longer pays for a
+    package set for each.
+
+  * Shells with `withHoogle` and no `tools.hoogle` now share one hoogle
+    per compiler (`haskell-nix.shellHoogle` and `shellHoogle'`).  Before,
+    each shell evaluated hoogle's project of its own.
+
   * The options of `modules/component-options.nix` and
     `modules/package-options.nix` (`ghcOptions`, `doHaddock`,
     `configureFlags` and the rest of those that a package or component
     inherits from the level above) are now declared only for the package
     set, not again for every package and component.  Setting them on a
     package or component, and reading them from `config`, works as
-    before; evaluating a package set takes about a third less time and
-    memory.  `options.packages.<name>.<option>` and
-    `options.packages.<name>.components.<...>.<option>` no longer exist
-    for these options, so code that reads their `definitions`,
-    `isDefined` or `highestPrio` there needs to look at the values
-    instead.
+    before.  Misspelt options give the same errors as before.  Evaluating
+    a package set takes about a third less time and memory.
 
-  * The packages of a plan.json-based project (`cabalProject`,
-    `stackProject` and the rest that use `use-package-keys`) are now made
-    straight from the plan, and the definitions a project makes for
-    `packages.<name>` (by package name or by unit id, including those of
-    modules that declare `options.packages.<name>` with a submodule) are
-    merged into them option by option.  Only a package whose definitions
-    need it (a function module, for instance) is still evaluated as a
-    submodule.  The package configs are the same as before, and
-    evaluating them takes much less memory (for cardano-node's hydra
-    jobs, 14 GB of allocations instead of 18 GB).
-    `options.packages.<key>` no longer has sub-options, and the
+    `options.packages.<name>.<option>` and
+    `options.packages.<name>.components.<...>.<option>` no longer exist
+    for these options.  Code that reads their `definitions`, `isDefined`
+    or `highestPrio` there needs to look at the values instead.
+    Declaring one of these options again for a package (in a per-package
+    rule, for example) used to be an error ("already declared").  It is
+    now allowed, but it makes a separate option that does not inherit the
+    value of the level above.
+
+  * The packages of a cabal project (`cabalProject`, `cabalProject'`,
+    and flakes and `hix` made from them) are now made straight from its
+    plan.  The definitions the project has for `packages.<name>` (by
+    package name or by unit id) are merged into them option by option.
+    Stack projects are evaluated as before.
+
+    The package configs are the same as before.  Function modules
+    (`packages.foo = { config, ... }: { ... }`) are called with the
+    package's config, as the module system would call them, and `mkIf`,
+    `mkMerge` and priorities work as before.  A package is still
+    evaluated as a submodule (as slowly as before) when one of its
+    modules needs the module system:
+      - a module that declares options, or sets `_module`,
+        `freeformType` or `disabledModules`;
+      - a function module that asks for `options` (or `extendModules`,
+        `moduleType`, `_prefix` or `_class`);
+      - a function module for a component
+        (`packages.foo.components.library = { config, ... }: ...`);
+      - a definition of `allComponent` or `_module`;
+      - a definition of an option that does not exist, so that the
+        error is the module system's.
+
+    Per-package rules still work, and they are subject to the same
+    conditions.  These are modules that declare
+    `options.packages = lib.genAttrs config.package-keys (_:
+    lib.mkOption { type = lib.types.submodule rule; })`, as cardano-node
+    does to add `-Werror` to its local packages.  A rule is called for
+    every package, so if it needs the module system (for example if
+    `rule` declares options, or asks for `options`), every package is a
+    submodule again and most of this change's saving is lost.
+    Something like `{ config, lib, ... }: lib.mkIf config.package.isLocal
+    { ... }` keeps it.
+
+    `options.packages.<key>` no longer has sub-options.  The
     `install-plan` modules define `plan-planned` and
-    `plan-configure-args` rather than `packages`.  To evaluate every
-    package as a submodule again (to rule this out when debugging), set
-    `rawPlanPackages = false` in a project module.
+    `plan-configure-args` rather than `packages`.  Setting
+    `rawPlanPackages = false` in a project module evaluates every package
+    as a submodule, as before this change; use it to rule this change
+    out when debugging.
 
 ## December 12, 2026
 
