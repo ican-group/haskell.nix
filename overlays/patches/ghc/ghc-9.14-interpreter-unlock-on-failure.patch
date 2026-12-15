@@ -1,3 +1,11 @@
+Release the external interpreter lock when a read from or write to the
+interpreter process throws, so that once the interpreter has died the next
+splice fails with the real error instead of hanging in takeMVar
+(GHC #28243).  This only covers the pipe operations: an exception raised
+between sending a splice and reading its result (for example in
+handleTHMessage) still leaves the lock taken.  GHC MR 16802 is the larger
+upstream fix; drop this patch once a 9.14.x release includes it.
+
 --- a/compiler/GHC/Runtime/Interpreter/Process.hs
 +++ b/compiler/GHC/Runtime/Interpreter/Process.hs
 @@ -55,14 +55,14 @@ sendMessage i m = withLock i $ callInterpProcess (instProcess i) m

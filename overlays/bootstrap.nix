@@ -379,12 +379,21 @@ in {
                 # See https://gitlab.haskell.org/ghc/ghc/-/merge_requests/12586
                 ++ onWindows (fromUntil "9.6.6" "9.12"   ./patches/ghc/ghc-win32-io-manager-compilation.patch)
 
+                # When the external interpreter dies during a splice, 9.14 leaves
+                # the interpreter lock taken and the next splice hangs instead of
+                # failing.  Cross compilers run every splice in the external
+                # interpreter (iserv-proxy under qemu or wine), so all of them get
+                # the fail-fast fix.  ghc914-sh has the same change in its source.
+                # See https://gitlab.haskell.org/ghc/ghc/-/work_items/28243
+                # (the larger upstream fix is
+                # https://gitlab.haskell.org/ghc/ghc/-/merge_requests/16802).
+                ++ onCross (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-interpreter-unlock-on-failure.patch)
+
                 # See https://gitlab.haskell.org/ghc/ghc/-/issues/16130
                 ++ onAndroid (fromUntil "9.6.6"  "9.12"  ./patches/ghc/ghc-9.6-static-linker-script-support.patch)
                 ++ onAndroid (fromUntil "9.12.1" "9.15"  ./patches/ghc/ghc-9.12-static-linker-script-support.patch)
 
                 ++ onAndroid (from      "9.6"            ./patches/ghc/ghc-9.6-COMPAT_R_ARM_PREL31.patch)
-                ++ onAndroid (onAarch32 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-interpreter-unlock-on-failure.patch))
                 ++ onAndroid (from      "9.10"           ./patches/ghc/ghc-9.10-ignore-libc.patch)
                 ++ onAndroid (onAarch32 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-bytestring-is-valid-utf8-unaligned.patch))
                 # unbreak modern clang with proper _atomic declarations.
