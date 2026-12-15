@@ -16,7 +16,8 @@
 #                                   form via `--configure-option=` wrapping —
 #                                   we use the native field instead.
 {config, lib, ...}: {
-  packages = lib.listToAttrs (lib.concatMap (p:
+  # Read by `packages` in modules/plan.nix.
+  plan-configure-args = lib.listToAttrs (lib.concatMap (p:
     let
       configureArgs = p.configure-args or [];
       # The first element is the command name ("configure"), skip it.

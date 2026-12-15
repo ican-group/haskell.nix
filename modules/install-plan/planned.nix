@@ -36,7 +36,8 @@ let
            else acc // { ${collection} = (acc.${collection} or {}) // { ${name} = { planned = true; }; }; }
       ) {} (builtins.attrNames rawComps);
 in {
-  packages = lib.listToAttrs (map (p: {
+  # Read by `packages` in modules/plan.nix.
+  plan-planned = lib.listToAttrs (map (p: {
     name = p.id;
     value = {
       components = plannedComponents p;

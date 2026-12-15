@@ -5,6 +5,8 @@ with lib;
 rec {
   # This is just like listOf, except that it filters out all null elements.
   listOfFilteringNulls = elemType: types.listOf elemType // {
+    # For `fastTypeMerge` in modules/plan.nix.
+    filteringNulls = true;
     # Mostly copied from nixpkgs/lib/types.nix
     merge = loc: defs:
       map (x: x.value) (filter (x: x ? value && x.value != null) (concatLists (imap1
