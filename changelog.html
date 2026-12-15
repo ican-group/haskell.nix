@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-a43b216b.js";
+            window.path_to_searchindex_js = "searchindex-b82e4bac.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -184,19 +184,92 @@ Haskell splice, the build now fails at once with the real error
 instead of hanging at the next splice (GHC #28243).</li>
 </ul>
 <h2 id="december-14-2026"><a class="header" href="#december-14-2026">December 14, 2026</a></h2>
+<p>These four changes make evaluating a project much cheaper without
+changing what it builds.  For cardano-node’s hydra jobs, for example,
+evaluation allocates 13.4 GB instead of 23.6 GB and needs 3.1 GB of
+memory instead of 10.7 GB.  The derivations should be the same as
+before, so updating a project to them should not rebuild anything (other
+entries may).</p>
+<p>A project needs no changes unless it reads the module system’s
+<code>options</code> for packages (see the third and fourth items).  Some modules
+make packages slow to evaluate again (see the fourth item): a
+per-package rule written that way loses most of the saving.  To check
+an update, compare the drvPaths of the project’s jobs before and after
+it.  If they differ, also evaluate with <code>rawPlanPackages = false</code>; if that
+gives the old drvPaths, please report it with the module that makes the
+difference.</p>
 <ul>
-<li>The options of <code>modules/component-options.nix</code> and
+<li>
+<p><code>shellFor</code> no longer evaluates the project again for each call.  It
+was <code>(appendModule { shell = args; }).shell</code>; now it merges <code>args</code>
+into the project’s <code>shell</code> option.  The shells are the same as
+before, including the cross shells of <code>crossPlatforms</code> (which get the
+arguments too) and the project’s overlays (<code>extend</code>,
+<code>appendOverlays</code>), which are applied to <code>shell</code> as before.  A project
+that makes several shells with <code>shellFor</code> no longer pays for a
+package set for each.</p>
+</li>
+<li>
+<p>Shells with <code>withHoogle</code> and no <code>tools.hoogle</code> now share one hoogle
+per compiler (<code>haskell-nix.shellHoogle</code> and <code>shellHoogle'</code>).  Before,
+each shell evaluated hoogle’s project of its own.</p>
+</li>
+<li>
+<p>The options of <code>modules/component-options.nix</code> and
 <code>modules/package-options.nix</code> (<code>ghcOptions</code>, <code>doHaddock</code>,
 <code>configureFlags</code> and the rest of those that a package or component
 inherits from the level above) are now declared only for the package
 set, not again for every package and component.  Setting them on a
 package or component, and reading them from <code>config</code>, works as
-before; evaluating a package set takes about a third less time and
-memory.  <code>options.packages.&lt;name&gt;.&lt;option&gt;</code> and
+before.  Misspelt options give the same errors as before.  Evaluating
+a package set takes about a third less time and memory.</p>
+<p><code>options.packages.&lt;name&gt;.&lt;option&gt;</code> and
 <code>options.packages.&lt;name&gt;.components.&lt;...&gt;.&lt;option&gt;</code> no longer exist
-for these options, so code that reads their <code>definitions</code>,
-<code>isDefined</code> or <code>highestPrio</code> there needs to look at the values
-instead.</li>
+for these options.  Code that reads their <code>definitions</code>, <code>isDefined</code>
+or <code>highestPrio</code> there needs to look at the values instead.
+Declaring one of these options again for a package (in a per-package
+rule, for example) used to be an error (“already declared”).  It is
+now allowed, but it makes a separate option that does not inherit the
+value of the level above.</p>
+</li>
+<li>
+<p>The packages of a cabal project (<code>cabalProject</code>, <code>cabalProject'</code>,
+and flakes and <code>hix</code> made from them) are now made straight from its
+plan.  The definitions the project has for <code>packages.&lt;name&gt;</code> (by
+package name or by unit id) are merged into them option by option.
+Stack projects are evaluated as before.</p>
+<p>The package configs are the same as before.  Function modules
+(<code>packages.foo = { config, ... }: { ... }</code>) are called with the
+package’s config, as the module system would call them, and <code>mkIf</code>,
+<code>mkMerge</code> and priorities work as before.  A package is still
+evaluated as a submodule (as slowly as before) when one of its
+modules needs the module system:</p>
+<ul>
+<li>a module that declares options, or sets <code>_module</code>,
+<code>freeformType</code> or <code>disabledModules</code>;</li>
+<li>a function module that asks for <code>options</code> (or <code>extendModules</code>,
+<code>moduleType</code>, <code>_prefix</code> or <code>_class</code>);</li>
+<li>a function module for a component
+(<code>packages.foo.components.library = { config, ... }: ...</code>);</li>
+<li>a definition of <code>allComponent</code> or <code>_module</code>;</li>
+<li>a definition of an option that does not exist, so that the
+error is the module system’s.</li>
+</ul>
+<p>Per-package rules still work, and they are subject to the same
+conditions.  These are modules that declare
+<code>options.packages = lib.genAttrs config.package-keys (_: lib.mkOption { type = lib.types.submodule rule; })</code>, as cardano-node
+does to add <code>-Werror</code> to its local packages.  A rule is called for
+every package, so if it needs the module system (for example if
+<code>rule</code> declares options, or asks for <code>options</code>), every package is a
+submodule again and most of this change’s saving is lost.
+Something like <code>{ config, lib, ... }: lib.mkIf config.package.isLocal { ... }</code> keeps it.</p>
+<p><code>options.packages.&lt;key&gt;</code> no longer has sub-options.  The
+<code>install-plan</code> modules define <code>plan-planned</code> and
+<code>plan-configure-args</code> rather than <code>packages</code>.  Setting
+<code>rawPlanPackages = false</code> in a project module evaluates every package
+as a submodule, as before this change; use it to rule this change
+out when debugging.</p>
+</li>
 </ul>
 <h2 id="december-12-2026"><a class="header" href="#december-12-2026">December 12, 2026</a></h2>
 <ul>
