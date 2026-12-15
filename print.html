@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ceeeb3bf.js";
+            window.path_to_searchindex_js = "searchindex-a43b216b.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8578,6 +8578,13 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-15-2026"><a class="header" href="#december-15-2026">December 15, 2026</a></h2>
+<ul>
+<li>GHC 9.14 cross compilers (every target, was armv7a Android only) and
+<code>ghc914-sh</code>: when the external interpreter dies during a Template
+Haskell splice, the build now fails at once with the real error
+instead of hanging at the next splice (GHC #28243).</li>
+</ul>
 <h2 id="december-14-2026"><a class="header" href="#december-14-2026">December 14, 2026</a></h2>
 <ul>
 <li>The options of <code>modules/component-options.nix</code> and
