@@ -259,7 +259,8 @@ let
   # path) in the tree of modules, or null when the module needs the module
   # system (it declares options, sets `_module`, ...).
   modulePieces = args: depth: path: m:
-    if isFunction m then modulePieces args depth path (m args)
+    if isFunction m then
+      (if asksForModuleSystemArgs m then null else modulePieces args depth path (m args))
     else if !(isAttrs m) then null
     else if m ? _type then (if elem m._type [ "if" "merge" "override" ] then [ { value = m; inherit depth path; } ] else null)
     else if (m.options or {}) != {} || m ? _module || m ? freeformType || m ? disabledModules then null
@@ -270,6 +271,13 @@ let
               else builtins.removeAttrs m [ "_file" "key" "imports" "_class" "meta" ];
       in if any (x: x == null) imported || (isAttrs own && own ? _module) then null
          else [ { value = own; inherit depth path; } ] ++ concatLists imported;
+
+  # Whether the module function `f` asks for an argument that only the
+  # module system has (the submodule's own `options`, for instance).  A
+  # package with such a module is evaluated as a submodule.
+  asksForModuleSystemArgs = f:
+    let fArgs = lib.functionArgs f;
+    in any (a: fArgs ? ${a}) [ "options" "extendModules" "moduleType" "_prefix" "_class" ];
 
   # `evalModules` collects the tree of modules breadth first and then
   # reverses the list (`mergeModules prefix (reverseList ...)` in
@@ -478,7 +486,8 @@ let
   ruleActive = key: raw: rule:
     if rule ? imports && length rule.imports == 1 then ruleActive key raw (head rule.imports)
     else if isFunction rule
-      then isActive (rule (packageModuleArgs // { inherit lib; inherit (raw) flags; config = raw; options = {}; name = key; }))
+      then asksForModuleSystemArgs rule
+        || isActive (rule (packageModuleArgs // { inherit lib; inherit (raw) flags; config = raw; options = {}; name = key; }))
       else isActive rule;
 
   # The type of `packages.<key>`.  It only collects the definitions, and

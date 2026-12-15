@@ -37,6 +37,12 @@ let
         components.library.ghcOptions = lib.mkIf (!config.package.isLocal) [ "-O1" ];
       };
     }
+    # A function asking for `options`, which only the module system has.
+    {
+      packages.random = { options, lib, ... }: {
+        configureFlags = lib.mkIf options.package.identifier.name.isDefined [ "--random" ];
+      };
+    }
     # Top level `mkMerge` and `mkIf`, and package metadata.
     {
       packages.optparse-applicative = lib.mkMerge [
@@ -157,6 +163,8 @@ let
         forAll "cabal-simple" (p: inOrder [ "-fc2" "-fc1" "-fc-by-id" ] p.components.exes.cabal-simple.ghcOptions);
       "cabal-simple configureFlags: localPackages', then the per-package rule's" =
         forAll "cabal-simple" (p: inOrder [ "--ghc-option=-Wlocal" "--ghc-option=-Wall" ] p.configureFlags);
+      "random configureFlags: from a module reading the package's `options`" =
+        forAll "random" (p: builtins.elem "--random" p.configureFlags);
       "projectPackages only for the project's packages" =
         forAll "cabal-simple" (p: builtins.elem "-fproject" p.ghcOptions)
         && forAll "extra" (p: !(builtins.elem "-fproject" p.ghcOptions));
