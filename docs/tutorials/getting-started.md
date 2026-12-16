@@ -17,7 +17,7 @@ If you have an existing Haskell project that you want to build with `haskell.nix
 | Cache | Public key | Holds |
 | --- | --- | --- |
 | `https://cache.zw3rk.com` | `loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk=` | every compiler and platform `haskell.nix` CI tests, including cross compilers (see the table in the [README](https://github.com/ican-group/haskell.nix#compiler-ci-status)) |
-| `https://cache.iog.io` | `hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=` | the GHC versions IOG's own projects use |
+| `https://cache.iog.io` | `cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=` | the GHC versions IOG's own projects use |
 
 Each cache only works with its own key: a substitute that is not signed by
 one of your `trusted-public-keys` is ignored (with a warning like
@@ -26,7 +26,7 @@ one of your `trusted-public-keys` is ignored (with a warning like
 Add both to `/etc/nix/nix.conf`. `[...]` denote any existing entries.
 ```
 extra-substituters = [...] https://cache.zw3rk.com https://cache.iog.io [...]
-extra-trusted-public-keys = [...] loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk= hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ= [...]
+extra-trusted-public-keys = [...] loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk= cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA= [...]
 ```
 
 * Use the `extra-` settings.  Plain `substituters = ...` and
@@ -59,7 +59,7 @@ nix.settings.substituters = [
 ];
 nix.settings.trusted-public-keys = [
   "loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk="
-  "hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="
+  "cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="
 ];
 ```
 
