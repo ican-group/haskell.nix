@@ -1,6 +1,14 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 16, 2026
+
+  * v1 builder, musl: `LD_LIBRARY_PATH` (the musl libstdc++, for Template
+    Haskell code that uses C++) is now set for ghc and haddock only, not
+    for the whole build.  Build tools that are glibc C++ programs, such
+    as `protoc`, crashed when they loaded the musl libstdc++.  All musl
+    components built with the v1 builder will rebuild.
+
 ## December 15, 2026
 
   * GHC 9.14 cross compilers (every target, was armv7a Android only) and

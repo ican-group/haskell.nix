@@ -6,7 +6,7 @@
 # GHC automatically configured with the dependencies in the package
 # database.
 
-{ lib, stdenv, ghc, runCommand, lndir, makeWrapper, haskellLib
+{ lib, stdenv, ghc, runCommand, lndir, makeWrapper, haskellLib, buildPackages
 }@defaults:
 
 { componentName  # Full derivation name of the component
@@ -28,6 +28,15 @@ let
     then ghc.buildGHC or ghc # `or ghc` is here because nixpkgs GHC does not have `buildGHC`
                              # TODO find a way to get suitable GHC and/or respect `ghc.hasHaddock`.
     else ghc;
+
+  # TH code that depends on C++ (for instance through the double-conversion
+  # package) needs the musl libstdc++ and libgcc_s when it is loaded on musl.
+  # Set this for ghc and haddock (and what they run, such as iserv) only: in
+  # the environment of the whole build it also reaches the build tools, and
+  # glibc ones written in C++ (protoc for instance) crash loading the musl
+  # libstdc++.  `extraLibraryPaths` in ghc-shim.nix does this for v2.
+  muslLibraryPathFlag = lib.optionalString stdenv.hostPlatform.isMusl
+    " --prefix LD_LIBRARY_PATH : ${buildPackages.gcc-unwrapped.lib}/${stdenv.hostPlatform.config}/lib";
 
   script = ''
     . ${makeWrapper}/nix-support/setup-hook
@@ -143,7 +152,7 @@ let
           --set "NIX_${ghcCommandCaps}PKG"     "$wrappedGhc/bin/${ghcCommand}-pkg" \
           --set "NIX_${ghcCommandCaps}_DOCDIR" "${docDir}"                  \
           --set "GHC_PLUGINS"                  "$GHC_PLUGINS"               \
-          --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${lib.concatMapStrings (o: " --add-flags ${o}") ghcOptions}
+          --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${muslLibraryPathFlag}${lib.concatMapStrings (o: " --add-flags ${o}") ghcOptions}
       fi
     done
 
@@ -181,7 +190,7 @@ let
       rm -f $wrappedGhc/bin/haddock
       makeWrapper ${haddock}/bin/haddock $wrappedGhc/bin/haddock    \
         --add-flags '"-B$NIX_${ghcCommandCaps}_LIBDIR"'  \
-        --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"
+        --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${muslLibraryPathFlag}
     fi
 
   ''

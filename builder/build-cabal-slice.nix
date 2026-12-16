@@ -437,8 +437,8 @@ let
     # `libgcc_s.so.1` lives — and musl's dyld only consults the
     # immediate library's RUNPATH, so the lookup fails.  Have the
     # ghc shim prefix `LD_LIBRARY_PATH` with the musl-gcc libs dir
-    # for ghc and its children (iserv-dyn) only.  v1 sets the env
-    # globally (`comp-builder.nix:507`); doing it derivation-wide
+    # for ghc and its children (iserv-dyn) only (v1 does the same in
+    # `ghc-for-component-wrapper.nix`); doing it derivation-wide
     # breaks glibc `git` for `source-repository-package` resolution.
     extraLibraryPaths = lib.optional
       haskellLib.isNativeMusl
