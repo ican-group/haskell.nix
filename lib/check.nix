@@ -223,7 +223,10 @@ in stdenv.mkDerivation ((
     runHook preCheck
 
     drv=$(mktemp -d)
-    lndir ${drv} $drv
+    # Without `-ignorelinks` lndir copies the target of a symlink, which breaks
+    # relative ones.  nixpkgs links the DLLs a Windows exe needs into its `bin`
+    # that way.
+    lndir -ignorelinks ${drv} $drv
     rm $drv/bin/${drv.exeName}
     cp ${drv}/bin/${drv.exeName} $drv/bin/${drv.exeName}
     patchShebangs --build $(dirname $drv/bin/${drv.exeName})
