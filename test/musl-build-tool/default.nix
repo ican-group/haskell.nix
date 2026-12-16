@@ -19,8 +19,9 @@ let
         preBuild = ''
           protoc --version
         '';
-        # Tests may run ghc, so they do have it.
-        preCheck = ''
+        # Tests may run ghc, so they do have it.  (The static gcc has no
+        # shared libraries to look for.)
+        preCheck = lib.optionalString (!stdenv.hostPlatform.isStatic) ''
           test -e "$LD_LIBRARY_PATH/libgcc_s.so.1"
         '';
       };
