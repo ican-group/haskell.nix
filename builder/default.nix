@@ -127,7 +127,7 @@ let
   # Wraps GHC to provide dependencies in a way that works for both the
   # component builder and for nix-shells.
   ghcForComponent = import ./ghc-for-component-wrapper.nix {
-    inherit lib ghc haskellLib buildPackages;
+    inherit lib ghc haskellLib;
     inherit (pkgs) stdenv;
     inherit (buildPackages.buildPackages) runCommand makeWrapper;
     lndir = buildPackages.buildPackages.lndir or buildPackages.buildPackages.xorg.lndir;

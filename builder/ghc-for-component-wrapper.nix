@@ -6,7 +6,7 @@
 # GHC automatically configured with the dependencies in the package
 # database.
 
-{ lib, stdenv, ghc, runCommand, lndir, makeWrapper, haskellLib, buildPackages
+{ lib, stdenv, ghc, runCommand, lndir, makeWrapper, haskellLib
 }@defaults:
 
 { componentName  # Full derivation name of the component
@@ -29,14 +29,17 @@ let
                              # TODO find a way to get suitable GHC and/or respect `ghc.hasHaddock`.
     else ghc;
 
-  # TH code that depends on C++ (for instance through the double-conversion
-  # package) needs the musl libstdc++ and libgcc_s when it is loaded on musl.
-  # Set this for ghc and haddock (and what they run, such as iserv) only: in
+  # TH code that depends on C++ needs this when it is loaded on musl.
+  # Set it for ghc and haddock (and what they run, such as iserv) only: in
   # the environment of the whole build it also reaches the build tools, and
   # glibc ones written in C++ (protoc for instance) crash loading the musl
   # libstdc++.  `extraLibraryPaths` in ghc-shim.nix does this for v2.
+  #
+  # Shells use this wrapper too (`shellFor`, `ghcWithPackages` and `env`), so
+  # glibc C++ programs that ghc itself runs there, for instance from a `-pgmF`
+  # preprocessor, crash in the same way.
   muslLibraryPathFlag = lib.optionalString stdenv.hostPlatform.isMusl
-    " --prefix LD_LIBRARY_PATH : ${buildPackages.gcc-unwrapped.lib}/${stdenv.hostPlatform.config}/lib";
+    " --prefix LD_LIBRARY_PATH : ${haskellLib.muslGccLibraryPath}";
 
   script = ''
     . ${makeWrapper}/nix-support/setup-hook

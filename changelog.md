@@ -6,8 +6,16 @@ that will impact users.
   * v1 builder, musl: `LD_LIBRARY_PATH` (the musl libstdc++, for Template
     Haskell code that uses C++) is now set for ghc and haddock only, not
     for the whole build.  Build tools that are glibc C++ programs, such
-    as `protoc`, crashed when they loaded the musl libstdc++.  All musl
-    components built with the v1 builder will rebuild.
+    as `protoc`, crashed when they loaded the musl libstdc++.  Test runs
+    (`haskellLib.check`) still have it.  All musl components built with
+    the v1 builder will rebuild.
+
+    Musl shells that use the v1 ghc wrapper (v1 `shellFor`, `env`, and
+    `ghcWithPackages` and `ghcWithHoogle` with either builder) now set it
+    for ghc and haddock too.  Template Haskell code that uses C++ works in
+    them now, but glibc C++ programs that ghc itself runs (`protoc` from a
+    `-pgmF` preprocessor for instance) will crash.  Running those directly
+    in the shell still works.
 
 ## December 15, 2026
 

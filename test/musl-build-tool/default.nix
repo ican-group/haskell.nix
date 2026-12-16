@@ -4,7 +4,7 @@
 # a C++ program linked with glibc, crashes when it loads the musl libstdc++.
 #
 # The v2 builder does not run `preBuild`, so this is a test of the v1 builder.
-{ stdenv, lib, project', testSrc, compiler-nix-name, evalPackages, evalSystem, buildPackages, testCabalProjectLocal, testInputMap }:
+{ stdenv, lib, haskellLib, project', testSrc, compiler-nix-name, evalPackages, evalSystem, buildPackages, testCabalProjectLocal, testInputMap }:
 
 let
   project = project' {
@@ -19,6 +19,10 @@ let
         preBuild = ''
           protoc --version
         '';
+        # Tests may run ghc, so they do have it.
+        preCheck = ''
+          test -e "$LD_LIBRARY_PATH/libgcc_s.so.1"
+        '';
       };
     }];
   };
@@ -32,5 +36,6 @@ in lib.recurseIntoAttrs {
     inherit (project) plan-nix;
   };
 
-  run = project.hsPkgs.buildable-test.components.exes.builds;
+  build = project.hsPkgs.buildable-test.components.exes.builds;
+  run = haskellLib.check project.hsPkgs.buildable-test.components.exes.builds;
 }
