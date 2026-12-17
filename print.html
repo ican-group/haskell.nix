@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b82e4bac.js";
+            window.path_to_searchindex_js = "searchindex-b36aef7d.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8578,6 +8578,23 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-16-2026"><a class="header" href="#december-16-2026">December 16, 2026</a></h2>
+<ul>
+<li>
+<p>v1 builder, musl: <code>LD_LIBRARY_PATH</code> (the musl libstdc++, for Template
+Haskell code that uses C++) is now set for ghc and haddock only, not
+for the whole build.  Build tools that are glibc C++ programs, such
+as <code>protoc</code>, crashed when they loaded the musl libstdc++.  Test runs
+(<code>haskellLib.check</code>) still have it.  All musl components built with
+the v1 builder will rebuild.</p>
+<p>Musl shells that use the v1 ghc wrapper (v1 <code>shellFor</code>, <code>env</code>, and
+<code>ghcWithPackages</code> and <code>ghcWithHoogle</code> with either builder) now set it
+for ghc and haddock too.  Template Haskell code that uses C++ works in
+them now, but glibc C++ programs that ghc itself runs (<code>protoc</code> from a
+<code>-pgmF</code> preprocessor for instance) will crash.  Running those directly
+in the shell still works.</p>
+</li>
+</ul>
 <h2 id="december-15-2026"><a class="header" href="#december-15-2026">December 15, 2026</a></h2>
 <ul>
 <li>GHC 9.14 cross compilers (every target, was armv7a Android only) and
