@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b36aef7d.js";
+            window.path_to_searchindex_js = "searchindex-29ae202e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -199,7 +199,7 @@ user).  <code>/etc/nix/nix.conf</code> avoids the question.</li>
 <li>Nix warns <code>ignoring substitute for '...', as it's not signed by any of the keys</code>:
 the key for that cache is missing from <code>trusted-public-keys</code>.  Each cache
 has its own key (<code>loony-tools:...</code> for <code>cache.zw3rk.com</code>,
-<code>hydra.iohk.io:...</code> for <code>cache.iog.io</code>).</li>
+<code>cache.iog.io:...</code> for <code>cache.iog.io</code>).</li>
 <li><code>https://cache.nixos.org</code> is missing from <code>nix config show substituters</code>:
 <code>substituters =</code> (rather than <code>extra-substituters =</code>) replaced the default
 list.  Add it back, with its key <code>cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=</code>,

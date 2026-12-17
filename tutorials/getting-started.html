@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-b36aef7d.js";
+            window.path_to_searchindex_js = "../searchindex-29ae202e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dd1d8f38.js"></script>
@@ -189,7 +189,7 @@
 </thead>
 <tbody>
 <tr><td><code>https://cache.zw3rk.com</code></td><td><code>loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk=</code></td><td>every compiler and platform <code>haskell.nix</code> CI tests, including cross compilers (see the table in the <a href="https://github.com/ican-group/haskell.nix#compiler-ci-status">README</a>)</td></tr>
-<tr><td><code>https://cache.iog.io</code></td><td><code>hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=</code></td><td>the GHC versions IOG’s own projects use</td></tr>
+<tr><td><code>https://cache.iog.io</code></td><td><code>cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=</code></td><td>the GHC versions IOG’s own projects use</td></tr>
 </tbody>
 </table>
 </div>
@@ -198,7 +198,7 @@ one of your <code>trusted-public-keys</code> is ignored (with a warning like
 <code>ignoring substitute for '...', as it's not signed by any of the keys in 'trusted-public-keys'</code>).</p>
 <p>Add both to <code>/etc/nix/nix.conf</code>. <code>[...]</code> denote any existing entries.</p>
 <pre><code>extra-substituters = [...] https://cache.zw3rk.com https://cache.iog.io [...]
-extra-trusted-public-keys = [...] loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk= hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ= [...]
+extra-trusted-public-keys = [...] loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk= cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA= [...]
 </code></pre>
 <ul>
 <li>Use the <code>extra-</code> settings.  Plain <code>substituters = ...</code> and
@@ -230,7 +230,7 @@ nix.settings.substituters = [
 ];
 nix.settings.trusted-public-keys = [
   "loony-tools:pr9m4BkM/5/eSTZlkQyRt57Jz7OMBxNSUiMC4FkcNfk="
-  "hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ="
+  "cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA="
 ];
 </code></pre>
 <p>To check what the daemon ended up with, run:</p>
