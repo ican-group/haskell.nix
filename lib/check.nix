@@ -192,6 +192,11 @@ in stdenv.mkDerivation ((
       (drv.drvAttrs or drv) // {
         outputs = [ "out" ];
         separateDebugInfo = false;
+      } // lib.optionalAttrs stdenv.hostPlatform.isMusl {
+        # For tests that run ghc on TH code that uses C++.  The component's
+        # own build only sets this in its ghc wrapper, which is not on the
+        # `PATH` here (`nativeBuildInputs` has the unwrapped ghc).
+        LD_LIBRARY_PATH = haskellLib.muslGccLibraryPath;
       }) // {
   name = (drv.name + "-check");
 

@@ -337,6 +337,7 @@ let
     githash = callTest ./githash { inherit compiler-nix-name evalPackages; };
     c-ffi = callTest ./c-ffi { inherit util; };
     th-dlls = callTest ./th-dlls { inherit util; };
+    musl-build-tool = callTest ./musl-build-tool {};
     th-dlls-minimal = callTest ./th-dlls-minimal { inherit util; };
     elf-comdat-functions = lib.recurseIntoAttrs {
       # Exercise the native ELF loader once. The production fix is scoped

@@ -516,6 +516,11 @@ in {
     && stdenv.buildPlatform.linuxArch == stdenv.hostPlatform.linuxArch
     && stdenv.hostPlatform.linuxArch == stdenv.targetPlatform.linuxArch;
 
+  # Where the musl libstdc++ and libgcc_s are.  TH code that depends on C++ (for
+  # instance through the double-conversion package) needs this on
+  # `LD_LIBRARY_PATH` when ghc loads it on musl.
+  muslGccLibraryPath = "${pkgs.buildPackages.gcc-unwrapped.lib}/${stdenv.hostPlatform.config}/lib";
+
   # Takes a version number, module or list of modules (for cabalProject)
   # and converts it to an list of project modules.  This allows
   # the use of "1.0.0.0" or { version = "1.0.0.0"; ... }

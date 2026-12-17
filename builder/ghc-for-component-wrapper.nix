@@ -29,6 +29,18 @@ let
                              # TODO find a way to get suitable GHC and/or respect `ghc.hasHaddock`.
     else ghc;
 
+  # TH code that depends on C++ needs this when it is loaded on musl.
+  # Set it for ghc and haddock (and what they run, such as iserv) only: in
+  # the environment of the whole build it also reaches the build tools, and
+  # glibc ones written in C++ (protoc for instance) crash loading the musl
+  # libstdc++.  `extraLibraryPaths` in ghc-shim.nix does this for v2.
+  #
+  # Shells use this wrapper too (`shellFor`, `ghcWithPackages` and `env`), so
+  # glibc C++ programs that ghc itself runs there, for instance from a `-pgmF`
+  # preprocessor, crash in the same way.
+  muslLibraryPathFlag = lib.optionalString stdenv.hostPlatform.isMusl
+    " --prefix LD_LIBRARY_PATH : ${haskellLib.muslGccLibraryPath}";
+
   script = ''
     . ${makeWrapper}/nix-support/setup-hook
 
@@ -143,7 +155,7 @@ let
           --set "NIX_${ghcCommandCaps}PKG"     "$wrappedGhc/bin/${ghcCommand}-pkg" \
           --set "NIX_${ghcCommandCaps}_DOCDIR" "${docDir}"                  \
           --set "GHC_PLUGINS"                  "$GHC_PLUGINS"               \
-          --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${lib.concatMapStrings (o: " --add-flags ${o}") ghcOptions}
+          --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${muslLibraryPathFlag}${lib.concatMapStrings (o: " --add-flags ${o}") ghcOptions}
       fi
     done
 
@@ -181,7 +193,7 @@ let
       rm -f $wrappedGhc/bin/haddock
       makeWrapper ${haddock}/bin/haddock $wrappedGhc/bin/haddock    \
         --add-flags '"-B$NIX_${ghcCommandCaps}_LIBDIR"'  \
-        --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"
+        --set "NIX_${ghcCommandCaps}_LIBDIR" "${libDir}"${muslLibraryPathFlag}
     fi
 
   ''
