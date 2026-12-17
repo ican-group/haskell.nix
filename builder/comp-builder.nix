@@ -376,8 +376,9 @@ let
   #    that is not local) of a `contentAddressed` component, as its output
   #    should not change when only a comment does.
   unitIdHash = let
-    # A patch function gives `null` for a version it does not apply to.
-    storePaths = ps: map (p: "${p}") (lib.filter (p: p != null) ps);
+    # A patch function can give a list, or `null` for a version it does not
+    # apply to.
+    storePaths = ps: map (p: "${p}") (lib.filter (p: p != null) (lib.flatten ps));
     # An instantiated Backpack unit (`<id>+<hash>` in the plan) must have the
     # component id of the indefinite one, `<id>`, which it depends on.
     planUnitId = package.identifier.unit-id or null;
@@ -390,7 +391,7 @@ let
     depends = map (d: d.unitIdHash or "${d}") configFiles.libDeps;
     src = lib.optionals (!contentAddressed) [ "${cleanSrc.root}" cleanSrc.subDir planUnitId ];
     patches = storePaths resolvedPatches;
-    libs = storePaths (lib.flatten component.libs ++ lib.concatLists pkgconfig);
+    libs = storePaths [ component.libs pkgconfig ];
     ghcExtraConfigureFlags = defaults.ghc.extraConfigureFlags or [];
     inherit flags cabalFile configureFlags ghcOptions setupBuildFlags
       enableStatic enableShared enableDeadCodeElimination doCoverage useLLVM
