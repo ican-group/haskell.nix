@@ -26,7 +26,7 @@ Common binary cache mistakes:
 - Nix warns `ignoring substitute for '...', as it's not signed by any of the keys`:
   the key for that cache is missing from `trusted-public-keys`.  Each cache
   has its own key (`loony-tools:...` for `cache.zw3rk.com`,
-  `hydra.iohk.io:...` for `cache.iog.io`).
+  `cache.iog.io:...` for `cache.iog.io`).
 - `https://cache.nixos.org` is missing from `nix config show substituters`:
   `substituters =` (rather than `extra-substituters =`) replaced the default
   list.  Add it back, with its key `cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=`,
