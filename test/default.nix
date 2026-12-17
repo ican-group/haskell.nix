@@ -218,9 +218,17 @@ let
   # attribute would fall back to `import ../default.nix` and die on
   # `builtins.currentSystem` under pure eval.  plan-to-nix runs on the eval
   # platform, which is why it is evalPackages and not pkgs.
+  #
+  # `builtins.path` makes the source a plain store path however haskell.nix was
+  # loaded.  It already is one when evaluating the flake (as hydra does), but
+  # via ../default.nix (as `tests.sh` does) flake-compat makes it the output of
+  # a fetch derivation.  The contents are the same but the derivations using it
+  # are not, so without this `tests.sh` rebuilds cabal-doctest and all of the
+  # `gi-*` packages instead of getting them from the cache.
   testInputMap = headHackage.inputMap // {
     "https://github.com/stable-haskell/cabal-doctest.git" =
-      evalPackages.haskell-nix.sources.cabal-doctest;
+      let src = evalPackages.haskell-nix.sources.cabal-doctest;
+      in src // { outPath = builtins.path { path = src.outPath; name = "source"; }; };
   };
 
   # `evalSystem` / `testCabalProjectLocal` / `testInputMap` are passed only to
