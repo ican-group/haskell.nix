@@ -79,11 +79,6 @@ let
           failed=1
         ''}
         printf "checking that a process using one build can load another...\n" >& 2
-        ${# The v2 builder drops a dynamically linked executable's rpath to its
-          # dependencies' slices, so say where the `plain` library is.
-          lib.optionalString (builderVersion == 2) ''
-          export ${if stdenv.hostPlatform.isDarwin then "DYLD_LIBRARY_PATH" else "LD_LIBRARY_PATH"}=$(dirname "$(sharedLib ${deps.plain} unit-ids-dep)")
-        ''}
         if ! ${host}/bin/unit-ids-host "$(sharedLib ${consumer} unit-ids-consumer)" >& 2; then
           echo "FAIL: could not load the library" >& 2
           failed=1
