@@ -1,6 +1,18 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 17, 2026
+
+  * v1 builder: the unit id of a library now depends on its source,
+    patches, GHC options and configure flags, as it does with
+    cabal-install and the v2 builder, not only on its version, flags and
+    dependencies.  Two different builds of a package used to get the same
+    id and shared library name, and HLS could fail with `undefined symbol`
+    when a project built one of HLS's own dependencies with other GHC
+    options (#2731).  All libraries built with the v1 builder are rebuilt.
+    If you set `--ipid` in `configureFlags` to work around this, you can
+    remove it.
+
 ## December 16, 2026
 
   * v1 builder, musl: `LD_LIBRARY_PATH` (the musl libstdc++, for Template

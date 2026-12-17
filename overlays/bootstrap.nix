@@ -60,6 +60,8 @@ in {
               inherit version;
               index-state = final.haskell-nix.internalHackageIndexState;
               materialized = ../materialized/alex-${version}/${nixpkgsBootCompiler};
+              # GHC is built with this (see `hadrianProject`).
+              modules = [{ uniqueUnitIds = false; }];
             };
             bootPkgsGhc94 = bootPkgs // {
                 # The lexers alex 3.2.7.1 generates read `alex_check` before
@@ -83,6 +85,8 @@ in {
                   version = "1.20.0";
                   index-state = final.haskell-nix.internalHackageIndexState;
                   materialized = ../materialized/happy-1.20.0/${nixpkgsBootCompiler};
+                  # GHC is built with this (see `hadrianProject`).
+                  modules = [{ uniqueUnitIds = false; }];
                 };
             };
             sphinx = final.buildPackages.sphinx;
@@ -1561,6 +1565,8 @@ in {
                 version = "3.2.4";
                 index-state = final.haskell-nix.internalHackageIndexState;
                 materialized = ../materialized/bootstrap/ghc8107/alex;
+                # GHC is built with this (see `hadrianProject`).
+                modules = [{ uniqueUnitIds = false; }];
             });
             happy = final.haskell-nix.tool "ghc8107" "happy"
               ({config, pkgs, ...}: {
@@ -1568,6 +1574,8 @@ in {
                 version = "1.19.12";
                 index-state = final.haskell-nix.internalHackageIndexState;
                 materialized = ../materialized/bootstrap/ghc8107/happy-1.19.12;
+                # GHC is built with this (see `hadrianProject`).
+                modules = [{ uniqueUnitIds = false; }];
               });
             hscolour = (final.haskell-nix.hackage-package
               ({config, pkgs, ...}: {
@@ -1581,6 +1589,8 @@ in {
                 # chain.  Pinning to v1 for now so changes to the v2
                 # code path don't re-trigger GHC rebuilds.
                 builderVersion = 1;
+                # GHC is built with this (see `hadrianProject`).
+                modules = [{ uniqueUnitIds = false; }];
             })).getComponent "exe:HsColour";
     };
   };

@@ -129,7 +129,7 @@ line from a fixed set of inputs:
   documentation toggles from the module config,
 - `--package-db=` pointing at the dep `package.conf.d` from
   make-config-files,
-- `--cid=<unit-id>` taken from plan.json's resolved unit id, and
+- `--ipid=<pkgid>-<hash>` for a library (see "Unit ids" below), and
   `--dependency=<dep-name>=<dep-unit-id>` for each lib dep,
 - `--ghc-option=<o>` for every entry in the component's `ghcOptions`
   (sourced from plan.json's `configure-args` via
@@ -137,10 +137,34 @@ line from a fixed set of inputs:
   directly in user `modules`),
 - `--configure-option=<o>` for `configureOptions`.
 
-These flags determine cabal's `pkgHashConfigInputs` and therefore the
-final UnitId.  Two projects whose components reach `Setup.hs configure`
-with identical flags + identical sources land at the same nix store
-path.
+Two projects whose components reach `Setup.hs configure` with identical
+flags + identical sources land at the same nix store path.
+
+### Unit ids
+
+A library's unit id is in its symbols and in the name of its shared
+library, so one process cannot load two different builds that have the
+same id (HLS loads a project's dependencies next to its own to run
+Template Haskell).  Left to itself `Setup configure` makes the id from the
+package id, the flags and the dependencies' ids only.  `comp-builder.nix`
+passes an `--ipid` with a hash (`unitIdHash`) that also covers the source,
+the patches, the hooks, the GHC options and the other configure flags.
+The unit id in plan.json is hashed as well, to cover anything else
+cabal-install takes into account, but it is not used as the id: it knows
+nothing of what is set in haskell.nix modules, and a local package's is
+only `<pkgid>-inplace`.
+
+Profiling and DWARF settings are not in the hash, because the `.profiled`
+and `.dwarf` variants of a library must be the same unit as the plain one.
+For `contentAddressed` components the source and the plan's id are not
+either.  An instantiated Backpack unit uses the hash of the indefinite
+one.  An `--ipid` in the component's `configureFlags` is used instead of
+the computed one.
+
+The internal `uniqueUnitIds` option turns this off.  It is off for the
+tools GHC is built with (hadrian, alex, happy and hscolour) and for the v2
+builder's cabal-install, so that GHC and the v2 slices were not rebuilt
+for it.
 
 ## Testing & checking
 

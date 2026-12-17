@@ -1,4 +1,4 @@
-{ pkgs, stdenv, buildPackages, pkgsBuildBuild, ghc, llvmPackages, lib, gobject-introspection ? null, haskellLib, makeConfigFiles, haddockBuilder, ghcForComponent, hsPkgs, compiler, runCommand, libffi, gmp, windows, zlib, ncurses, nodejs, nonReinstallablePkgs }@defaults:
+{ pkgs, stdenv, buildPackages, pkgsBuildBuild, ghc, llvmPackages, lib, gobject-introspection ? null, haskellLib, makeConfigFiles, haddockBuilder, ghcForComponent, hsPkgs, compiler, runCommand, libffi, gmp, windows, zlib, ncurses, nodejs, nonReinstallablePkgs, uniqueUnitIds ? true }@defaults:
 { componentId
 , component
 , package
@@ -347,6 +347,63 @@ let
     exec "$REAL_AR" "''${args[@]}"
   '';
 
+  # patches can (if they like) depend on the version of the package.
+  resolvedPatches = map (p:
+    if builtins.isFunction p
+      then p { inherit (package.identifier) version; }
+      else p
+    ) patches;
+
+  # The unit id of a library is in its symbols and in the name of its shared
+  # library, so two different builds with the same id cannot be loaded into
+  # one process.  HLS does that when it runs Template Haskell: it loads the
+  # project's dependencies next to its own (#2731).  The id Cabal makes up
+  # for `Setup configure` only hashes the package id, the flags and the ids
+  # of the dependencies, so pass one that also covers the source and the
+  # options, as cabal-install does for the packages in its store.
+  #
+  # The id in the plan is hashed too, so that whatever cabal-install takes
+  # into account (now or in a later version) is covered here.  It is not
+  # enough by itself: it does not change with the options, patches and hooks
+  # set in haskell.nix modules, and a local package's is `<pkgid>-inplace`.
+  #
+  # Left out on purpose:
+  #  * `enableLibraryProfiling`, `enableProfiling`, `profilingDetail` and
+  #    `enableDWARF`.  A component can depend on the `.profiled` or `.dwarf`
+  #    variant of a library and, through another dependency, on the plain
+  #    one.  They have to stay the same unit.
+  #  * The source and the plan's id (which hashes the source of a package
+  #    that is not local) of a `contentAddressed` component, as its output
+  #    should not change when only a comment does.
+  unitIdHash = let
+    # A patch function gives `null` for a version it does not apply to.
+    storePaths = ps: map (p: "${p}") (lib.filter (p: p != null) ps);
+    # An instantiated Backpack unit (`<id>+<hash>` in the plan) must have the
+    # component id of the indefinite one, `<id>`, which it depends on.
+    planUnitId = package.identifier.unit-id or null;
+    indefiniteId = lib.head (lib.splitString "+" planUnitId);
+    indefinite = if planUnitId == null || indefiniteId == planUnitId then null
+      else lib.findFirst (d: d.identifier.unit-id or null == indefiniteId) null
+        configFiles.libDeps;
+  in if indefinite != null then indefinite.unitIdHash
+  else builtins.substring 0 22 (builtins.hashString "sha256" (builtins.toJSON {
+    depends = map (d: d.unitIdHash or "${d}") configFiles.libDeps;
+    src = lib.optionals (!contentAddressed) [ "${cleanSrc.root}" cleanSrc.subDir planUnitId ];
+    patches = storePaths resolvedPatches;
+    libs = storePaths (lib.flatten component.libs ++ lib.concatLists pkgconfig);
+    ghcExtraConfigureFlags = defaults.ghc.extraConfigureFlags or [];
+    inherit flags cabalFile configureFlags ghcOptions setupBuildFlags
+      enableStatic enableShared enableDeadCodeElimination doCoverage useLLVM
+      enableTSanRTS
+      preUnpack postUnpack prePatch postPatch preConfigure postConfigure
+      preBuild postBuild preInstall postInstall;
+  }));
+
+  # An id set with `configureFlags` (the stable-haskell `ghc` library's, for
+  # example) is used as it is.
+  hasExplicitUnitId = lib.any
+    (f: lib.hasPrefix "--ipid" f || lib.hasPrefix "--cid" f) configureFlags;
+
   finalConfigureFlags = lib.concatStringsSep " " (
     [ "--prefix=$out"
     ] ++
@@ -428,6 +485,8 @@ let
            if stdenv.hostPlatform.isGhcjs && builtins.compareVersions defaults.ghc.version "9" < 0
              then "js-unknown-ghcjs"
              else stdenv.hostPlatform.config}" )
+      ++ lib.optional (uniqueUnitIds && haskellLib.isLibrary componentId && !hasExplicitUnitId)
+        "--ipid=${package.identifier.name}-${package.identifier.version}-${unitIdHash}"
       ++ configureFlags
       ++ (ghc.extraConfigureFlags or [])
       ++ lib.optional enableDebugRTS "--ghc-option=-debug"
@@ -564,13 +623,8 @@ let
             ''
         ) + lib.optionalString (prePatch != null) "\n${prePatch}";
     }
-    # patches can (if they like) depend on the version of the package.
     // lib.optionalAttrs (patches != []) {
-      patches = map (p:
-        if builtins.isFunction p
-          then p { inherit (package.identifier) version; }
-          else p
-        ) patches;
+      patches = resolvedPatches;
     }
     // haskellLib.optionalHooks {
       # These are hooks are needed to set up the source for building and running haddock
@@ -616,7 +670,7 @@ let
       config = component;
       srcSubDir = cleanSrc.subDir;
       srcSubDirPath = cleanSrc.root + cleanSrc.subDir;
-      inherit executableToolDepends exeName enableDWARF;
+      inherit executableToolDepends exeName enableDWARF unitIdHash;
       exePath = drv + "/bin/${exeName}";
       env = shellWrappers.drv;
       shell = drv.overrideAttrs (attrs: {
@@ -991,14 +1045,11 @@ let
     doInstallCheck = true;
     installCheckPhase = lib.optionalString (haskellLib.isLibrary componentId) (
       let
-        # The registered id is normally `<pkgid>-<hash>[-<sublib>]`, but an
-        # explicit `--ipid` (e.g. the stable-haskell stage2 boot libraries'
-        # `--ipid=$pkgid`) can register under the bare `<pkgid>.conf`.  Only
-        # widen the glob for components that pass --ipid, so everything else
-        # keeps its derivation hash.
-        hasIpid = lib.any (lib.hasPrefix "--ipid") configureFlags;
+        # The registered id is normally `<pkgid>-<unitIdHash>[-<sublib>]`, but
+        # an explicit `--ipid` (`--ipid=$pkgid`, say) can register under the
+        # bare `<pkgid>.conf`.
         confGlob = "$out/package.conf.d/${name}-*.conf"
-          + lib.optionalString hasIpid " $out/package.conf.d/${name}.conf";
+          + lib.optionalString hasExplicitUnitId " $out/package.conf.d/${name}.conf";
       in ''
       if test -n "$(shopt -s nullglob; echo ${confGlob})"; then
           echo ${confGlob} " is present"
