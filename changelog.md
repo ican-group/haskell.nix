@@ -1,6 +1,24 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 19, 2026
+
+  * The nixpkgs pins `nixpkgs-unstable` and `nixpkgs-2605` are updated to
+    2026-12-17.  Everything is rebuilt.
+  * haskell.nix copies sources with `rsync --no-perms`.  rsync 3.5.1 and
+    later (3.5.2 is in the new nixpkgs) also set the mode of symlinks, and
+    on a Linux kernel older than 6.6 that fails for symlinks in /nix/store,
+    so plans of sources with symlinks (hadrian's, for one) failed to build.
+  * v1 builder: the tools GHC and the v2 slices are built with (hadrian,
+    alex, happy, hscolour and the v2 builder's cabal-install) now get the
+    unit ids of #2731 too, and the internal `uniqueUnitIds` option is gone.
+  * The `generated` output of the hadrian GHCs now has ghc-boot's
+    `GHC/Version.hs` (a `.hss` typo left it out).
+  * GHC 9.14 (hadrian builds) on aarch64-darwin: `ld -dead_strip` can now
+    remove unused code compiled with the native code generator, as GHC
+    sets subsections via symbols there.  Patch from
+    simplex-chat/haskell.nix#13, for #2735.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
