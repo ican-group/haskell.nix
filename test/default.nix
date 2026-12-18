@@ -338,6 +338,7 @@ let
     coverage-golden = callTest ./coverage-golden {};
     coverage-no-libs = callTest ./coverage-no-libs {};
     v2-slice-sharing = callTest ./v2-slice-sharing {};
+    unit-ids = callTest ./unit-ids {};
     hsc2hs-patched = callTest ./hsc2hs-patched {};
     hsc2hs-plan-version = callTest ./hsc2hs-plan-version {};
     snapshots = callTest ./snapshots {};

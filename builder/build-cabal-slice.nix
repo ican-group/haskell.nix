@@ -2828,22 +2828,42 @@ ${lib.optionalString (metadataSourceFrags != []) ''
       ''}
 
       # Rewrite RPATH entries that point into `$out/store/` (the
-      # lndir-composed dep tree we're about to delete).  For each
-      # such entry, resolve a symlinked file under it via
-      # `readlink -f` and take that file's `dirname` — that's the
-      # dep slice's own `/nix/store/<dep-slice>/store/.../<dep-uid>/lib`
-      # path.  Entries that don't point into `$out/store/` (system
-      # libs, $ORIGIN, ...) are left alone.
+      # lndir-composed dep tree we're about to delete).  One such
+      # entry can stand for many dep slices: the flat
+      # `store/<stage>/<plat>/lib` holds the shared libraries of every
+      # dep, each a symlink into its own slice.  So replace the entry
+      # with the real directory of each library the file needs that
+      # the entry provides (`resolve_rpath_entry`).  Entries that
+      # don't point into `$out/store/` (system libs, $ORIGIN, ...) are
+      # left alone.
+      #
+      # `resolve_rpath_entry <entry> <needed>...` prints, once each,
+      # the directory a needed library found in <entry> really lives
+      # in: a dep slice's `/nix/store/<dep-slice>/store/.../lib`, or
+      # this slice's own directory for its own libraries.
+      resolve_rpath_entry() {
+        local entry="$1"; shift
+        local name dir seen=""
+        for name in "$@"; do
+          [ -n "$name" ] && [ -e "$entry/$name" ] || continue
+          dir=$(dirname "$(readlink -f "$entry/$name")")
+          case "$seen" in *"|$dir|"*) continue ;; esac
+          seen="$seen|$dir|"
+          printf '%s\n' "$dir"
+        done
+      }
       ${let
         elfRewrite = ''
           rewrite_rpath_elf() {
             local f="$1"
-            local old new entry resolved child tgt
+            local old new entry dir
+            local -a needed dirs
             # `|| return 0` skips statically-linked ELF binaries
             # (e.g. musl `executable-static: True` exes — patchelf
             # bails out with "cannot find section `.dynamic`").
             old=$(patchelf --print-rpath "$f" 2>/dev/null) || return 0
             [ -n "$old" ] || return 0
+            mapfile -t needed < <(patchelf --print-needed "$f" 2>/dev/null)
             new=""
             local IFS=':'
             for entry in $old; do
@@ -2855,17 +2875,10 @@ ${lib.optionalString (metadataSourceFrags != []) ''
                 entry="$out/store/''${entry#$distDir/store/}"
               fi
               if [[ "$entry" == "$out/store/"* ]]; then
-                resolved=""
-                local found=0
-                for child in "$entry"/*; do
-                  [ -L "$child" ] || continue
-                  tgt=$(readlink -f "$child")
-                  [ -n "$tgt" ] || continue
-                  resolved=$(dirname "$tgt"); found=1; break
+                mapfile -t dirs < <(resolve_rpath_entry "$entry" "''${needed[@]}")
+                for dir in "''${dirs[@]}"; do
+                  [[ ":$new:" == *":$dir:"* ]] || new="''${new:+$new:}$dir"
                 done
-                if [ $found -eq 1 ]; then
-                  new="''${new:+$new:}$resolved"
-                fi
               else
                 new="''${new:+$new:}$entry"
               fi
@@ -2894,7 +2907,11 @@ ${lib.optionalString (metadataSourceFrags != []) ''
                   in_rpath && /path / { print $2 }
                 ') || return 0
             [ -n "$rpaths" ] || return 0
-            local old phys new resolved child tgt
+            # The libraries it loads through an rpath: `@rpath/<name>`.
+            local -a needed dirs
+            mapfile -t needed < <(otool -L "$f" 2>/dev/null \
+              | awk 'NR > 1 && $1 ~ /^@rpath\// { sub(/^@rpath\//, "", $1); print $1 }')
+            local old phys dir
             while IFS= read -r old; do
               [ -n "$old" ] || continue
               # Normalise the fork's dist-store spelling for matching /
@@ -2905,25 +2922,15 @@ ${lib.optionalString (metadataSourceFrags != []) ''
                 phys="$out/store/''${phys#$distDir/store/}"
               fi
               if [[ "$phys" == "$out/store/"* ]]; then
-                resolved=""
-                local found=0
-                shopt -s nullglob
-                for child in "$phys"/*; do
-                  [ -L "$child" ] || continue
-                  tgt=$(readlink -f "$child" 2>/dev/null) || continue
-                  [ -n "$tgt" ] || continue
-                  resolved=$(dirname "$tgt"); found=1; break
+                mapfile -t dirs < <(resolve_rpath_entry "$phys" "''${needed[@]}")
+                chmod u+w "$f" 2>/dev/null || true
+                install_name_tool -delete_rpath "$old" "$f" \
+                  2>/dev/null || true
+                # `-add_rpath` refuses one the file has already.
+                for dir in "''${dirs[@]}"; do
+                  install_name_tool -add_rpath "$dir" "$f" \
+                    2>/dev/null || true
                 done
-                shopt -u nullglob
-                if [ $found -eq 1 ] && [ "$old" != "$resolved" ]; then
-                  chmod u+w "$f" 2>/dev/null || true
-                  install_name_tool -rpath "$old" "$resolved" "$f" \
-                    2>/dev/null || true
-                else
-                  chmod u+w "$f" 2>/dev/null || true
-                  install_name_tool -delete_rpath "$old" "$f" \
-                    2>/dev/null || true
-                fi
               fi
             done <<< "$rpaths"
           }
@@ -2945,6 +2952,21 @@ ${lib.optionalString (metadataSourceFrags != []) ''
         -o -name '*.dylib' -o -name '*.dylib.*'
         -o -path '*/bin/*' \)
       )
+      # Executables need it too.  Installed ones go to the flat
+      # `$ghcDir/bin` (the slice's own are real files there, its deps'
+      # are symlinks).  Cabal builds a local package's in place in
+      # `$distDir/build`, and comp-v2-builder.nix copies them from
+      # there.
+      if [ -d "$ghcDir/bin" ]; then
+        while IFS= read -r -d "" f; do
+          rewrite_file_rpaths "$f"
+        done < <(find "$ghcDir/bin" -type f -print0)
+      fi
+      if [ -d "$distDir/build" ]; then
+        while IFS= read -r -d "" f; do
+          rewrite_file_rpaths "$f"
+        done < <(find "$distDir/build" -type f \( -perm -u+x -o "''${rpath_candidates[@]}" \) -print0)
+      fi
       for own_uid in "''${own_uids[@]}"; do
         [ -n "$own_uid" ] || continue
         # Per-unit content lives at `<ghcDir>/<uid>/` (mainline) or

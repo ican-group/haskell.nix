@@ -1,0 +1,4 @@
+packages: dep consumer host
+
+-- ghc914-sh does not build shared libraries by default.
+shared: True

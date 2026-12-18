@@ -194,7 +194,11 @@ let
           # libffi-wasm.cabal has no `license:` field, so it reads as NONE,
           # which nixpkgs' check-meta refuses as unfree.  Upstream added an MIT
           # LICENSE file in 788aec0a ("add missing license") but not the field.
-          modules = [{ packages.libffi-wasm.package.license = lib.mkForce "MIT"; }];
+          modules = [{
+            packages.libffi-wasm.package.license = lib.mkForce "MIT";
+            # See `hadrianProject`.
+            uniqueUnitIds = false;
+          }];
         })
         targetPackages.buildPackages.llvmPackages.clang
         targetPackages.buildPackages.llvmPackages.llvm
@@ -481,6 +485,8 @@ let
       builderVersion = 1;
       modules = [{
         reinstallableLibGhc = false;
+        # Keeps GHC's derivation as it was before these ids (#2731).
+        uniqueUnitIds = false;
         # Apply the patches in a way that does not require using something
         # like `srcOnly`. The problem with `pkgs.srcOnly` was that it had to run
         # on a platform at eval time.

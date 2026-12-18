@@ -1,0 +1,11 @@
+--- a/UnitIdsDep.hs
++++ b/UnitIdsDep.hs
+@@ -3,7 +3,7 @@
+ -- Not exported, so its symbol is local to this module's object unless an
+ -- unfolding that mentions it is in the interface file.
+ secret :: Int -> Int
+-secret n = if n > 1000 then n `div` 3 else secret (n * n + 7)
++secret n = if n > 1000 then n `div` 5 else secret (n * n + 7)
+ {-# NOINLINE secret #-}
+ 
+ -- Recursive and overloaded: never inlined, and its unfolding is too big to be
