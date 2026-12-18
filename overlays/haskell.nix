@@ -1725,18 +1725,31 @@ final: prev: {
                    setupBuildFlags = ["--ghc-option=-optl-Wl,--disable-dynamicbase,--disable-high-entropy-va,--image-base=0x400000" ];
                    enableDebugRTS = true;
                  });
-              # The plan-nix derivations behind the three exes above (the
-              # build-platform proxy and the host-platform interpreter share
-              # a plan only when build == host; the profiled interpreter's
-              # cabal.project differs, so its plan is always distinct).
-              # `haskell-nix.roots` links them so CI pushes them to the
-              # binary cache and later evaluations substitute the plans
-              # instead of building them mid-eval.
-              plan-nixes = {
-                iserv-proxy = (proj evalSystem false final.pkgsBuildBuild).plan-nix;
-                iserv-proxy-interpreter = (proj evalSystem false final).plan-nix;
-                iserv-proxy-interpreter-prof = (proj evalSystem true final).plan-nix;
-              };
+              # The plan-nix derivations that evaluating the three exes above
+              # can build.  `haskell-nix.roots` links them so CI pushes them
+              # to the binary cache and later evaluations substitute the
+              # plans instead of building them mid-eval.
+              #
+              # Besides each project's own plan, a cross project evaluates
+              # the plan of its `buildProject` (the same project module on
+              # the build platform, see `cabalProject'`), whose `pkg-set` is
+              # the cross package set's `buildModules`.  For the unprofiled
+              # interpreter that is the proxy's plan, but the profiled
+              # interpreter's is a plan of its own: its cabal.project with
+              # the build platform's compiler (see #2734).
+              plan-nixes =
+                let
+                  projects = {
+                    iserv-proxy = proj evalSystem false final.pkgsBuildBuild;
+                    iserv-proxy-interpreter = proj evalSystem false final;
+                    iserv-proxy-interpreter-prof = proj evalSystem true final;
+                  };
+                  isCross = final.stdenv.hostPlatform != final.stdenv.buildPlatform;
+                in __mapAttrs (_: p: p.plan-nix) projects
+                  // final.lib.optionalAttrs isCross (final.lib.mapAttrs' (n: p: {
+                       name = "${n}-build";
+                       value = p.buildProject.plan-nix;
+                     }) (builtins.removeAttrs projects [ "iserv-proxy" ]));
               };
               # Memoised per-eval-system variants (same pattern as the
               # compiler's `evalWith`, overlays/stable-haskell.nix): the

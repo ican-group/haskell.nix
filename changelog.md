@@ -1,6 +1,26 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 18, 2026
+
+  * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
+    ships an SPDX license list version that has no copy in `materialized/`.
+    The license list is then read straight from nixpkgs'
+    `spdx-license-list-data` output, which can be substituted from
+    cache.nixos.org, so evaluating with `--max-jobs 0` works on a cold
+    store.  A copy of SPDX 3.28.0 (nixpkgs 26.05 and unstable) is added
+    too, so those need no import from derivation for it.  No derivation
+    changes.  See #2734.
+  * Cross compilers: `haskell-nix.roots` now also links the plans of the
+    iserv-proxy projects' build-platform twins (`buildProject`).  The
+    profiled iserv-proxy-interpreter's twin has a plan of its own (its
+    `profiling: True` cabal.project with the build platform's compiler),
+    and evaluating a cross project (one with Template Haskell at least)
+    needs it, but it was in no Hydra job.
+    Evaluating with `--max-jobs 0` failed on a cold store when the binary
+    cache did not have it.  Only `roots` changes, no project derivation
+    does.  See #2734.
+
 ## December 17, 2026
 
   * v1 builder: the unit id of a library now depends on its source,
