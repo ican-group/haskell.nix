@@ -456,6 +456,12 @@ in {
                 ++ fromUntil "9.8"  "9.10" ./patches/ghc/ghc-9.8-timer-manager-wait-cap.patch
                 ++ fromUntil "9.10" "9.14" ./patches/ghc/ghc-9.10-timer-manager-wait-cap.patch
                 ++ fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-timer-manager-wait-cap.patch
+                # Lets `ld -dead_strip` remove unused code on aarch64-darwin
+                # with the NCG (GHC #24962, haskell.nix #2735): turns
+                # subsections-via-symbols on, marks each info label
+                # `.alt_entry` so a proc stays one atom with its info tables,
+                # and keeps jump tables in __text next to their proc.
+                ++ onDarwin (onAarch64 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-aarch64-darwin-subsections-via-symbols.patch))
                 ;
         in ({
             ghc8107 = traceWarnOld "8.10" (final.callPackage ../compiler/ghc {

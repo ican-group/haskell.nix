@@ -1,0 +1,91 @@
+diff --git a/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs b/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
+index b52e6e3..970d373 100644
+--- a/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
++++ b/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
+@@ -285,7 +285,8 @@ generateJumpTableForInstr config (J_TBL ids (Just lbl) _) =
+       sectionType = case platformOS (ncgPlatform config) of
+         -- Aarch64 Windows platform requires LLVM 20 to support .rodata
+         OSMinGW32 -> Text
+-        _         -> ReadOnlyData
++        _ | platformHasSubsectionsViaSymbols (ncgPlatform config) -> Text
++          | otherwise -> ReadOnlyData
+    in Just (CmmData (Section sectionType lbl) (CmmStaticsRaw lbl jumpTable))
+ generateJumpTableForInstr _ _ = Nothing
+ 
+diff --git a/compiler/GHC/CmmToAsm/AArch64/Ppr.hs b/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
+index 311acc7..df93030 100644
+--- a/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
++++ b/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
+@@ -58,14 +58,6 @@ pprNatCmmDecl config proc@(CmmProc top_info lbl _ (ListGraph blocks)) =
+       vcat (map (pprBasicBlock platform with_dwarf top_info) blocks) $$
+       -- above: Even the first block gets a label, because with branch-chain
+       -- elimination, it might be the target of a goto.
+-      (if platformHasSubsectionsViaSymbols platform
+-       then -- See Note [Subsections Via Symbols]
+-                line
+-              $ text "\t.long "
+-            <+> pprAsmLabel platform info_lbl
+-            <+> char '-'
+-            <+> pprAsmLabel platform (mkDeadStripPreventer info_lbl)
+-       else empty) $$
+       pprSizeDecl platform info_lbl
+ {-# SPECIALIZE pprNatCmmDecl :: NCGConfig -> NatCmmDecl RawCmmStatics Instr -> SDoc #-}
+ {-# SPECIALIZE pprNatCmmDecl :: NCGConfig -> NatCmmDecl RawCmmStatics Instr -> HDoc #-} -- see Note [SPECIALIZE to HDoc] in GHC.Utils.Outputable
+@@ -137,6 +129,9 @@ pprBasicBlock platform with_dwarf info_env (BasicBlock blockid instrs)
+           --  pprAlignForSection platform Text $$
+            infoTableLoc $$
+            vcat (map (pprData platform) info) $$
++           (if platformHasSubsectionsViaSymbols platform
++             then line (text "\t.alt_entry" <+> pprAsmLabel platform info_lbl)
++             else empty) $$
+            pprLabel platform info_lbl $$
+            c $$
+            (if with_dwarf
+diff --git a/m4/fptools_set_haskell_platform_vars.m4 b/m4/fptools_set_haskell_platform_vars.m4
+index fb3ce27..cc3a54a 100644
+--- a/m4/fptools_set_haskell_platform_vars.m4
++++ b/m4/fptools_set_haskell_platform_vars.m4
+@@ -154,16 +154,8 @@ AC_DEFUN([GHC_SUBSECTIONS_VIA_SYMBOLS],
+     dnl See Note [autoconf assembler checks and -flto]
+     AC_LINK_IFELSE(
+         [AC_LANG_PROGRAM([], [__asm__ (".subsections_via_symbols");])],
+-        [
+-         if test x"$TargetArch" = xaarch64; then
+-            dnl subsections via symbols is busted on arm64
+-            TargetHasSubsectionsViaSymbols=NO
+-            AC_MSG_RESULT([no, subsections-via-symbols are broken on AArch64/Darwin (GHC 24962)])
+-         else
+-            TargetHasSubsectionsViaSymbols=YES
+-            AC_MSG_RESULT(yes)
+-         fi
+-        ],
++        [TargetHasSubsectionsViaSymbols=YES
++         AC_MSG_RESULT(yes)],
+         [TargetHasSubsectionsViaSymbols=NO
+          AC_MSG_RESULT(no)])
+ ])
+diff --git a/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs b/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
+index f8a8044..f112d40 100644
+--- a/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
++++ b/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
+@@ -125,16 +125,10 @@ checkLeadingUnderscore cc nm = checking ctxt $ withTempDir $ \dir -> do
+     ctxt = "whether symbols have leading underscores"
+ 
+ checkSubsectionsViaSymbols :: ArchOS -> Cc -> M Bool
+-checkSubsectionsViaSymbols archos cc =
+-  case archOS_arch archos of
+-    ArchAArch64 ->
+-      -- subsections via symbols is busted on arm64
+-      -- TODO: ^ is this comment up to date?
+-      return False
+-    _ ->
+-      testCompile
+-        "whether .subsections-via-symbols directive is supported"
+-        (asmStmt ".subsections_via_symbols") cc
++checkSubsectionsViaSymbols _archos =
++  testCompile
++    "whether .subsections-via-symbols directive is supported"
++    (asmStmt ".subsections_via_symbols")
+ 
+ checkIdentDirective :: Cc -> M Bool
+ checkIdentDirective =
