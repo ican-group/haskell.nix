@@ -1027,16 +1027,9 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
             cp _build/stage1/compiler/build/*.hs-incl $generated/compiler/stage2/build || true
           ''
           # Save generated files for needed when building ghc-boot
-          # NB: the `Version.hss` guard below is a long-standing typo — it
-          # never matches, so this output ships without ghc-boot's
-          # `Version.hs`.  Left un-fixed deliberately: this string is part
-          # of the GHC derivation, so correcting it would rebuild every
-          # hadrian GHC.  All consumers prefer `generated-light` (which
-          # copies `Version.hs` correctly) via
-          # `ghc.generated-light or ghc.generated`.
           + ''
             mkdir -p $generated/libraries/ghc-boot/dist-install/build/GHC/Platform
-            if [[ -f _build/stage1/libraries/ghc-boot/build/GHC/Version.hss ]]; then
+            if [[ -f _build/stage1/libraries/ghc-boot/build/GHC/Version.hs ]]; then
               cp _build/stage1/libraries/ghc-boot/build/GHC/Version.hs $generated/libraries/ghc-boot/dist-install/build/GHC/Version.hs
             fi
             if [[ -f _build/stage1/libraries/ghc-boot/build/GHC/Platform/Host.hs ]]; then
@@ -1287,8 +1280,7 @@ haskell-nix.haskellLib.makeCompilerDeps (stdenv.mkDerivation (rec {
         runHook postBuild
       '';
       # Same layout as the `generated` output's population block above, but
-      # written to `$out`.  (The `.hss` typo in that block means the output
-      # never actually contained ghc-boot's `Version.hs`; this copies it.)
+      # written to `$out`.
       installPhase = ''
         mkdir -p $out/includes
         if [[ -f _build/stage1/lib/ghcplatform.h ]]; then
