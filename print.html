@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-55c8461f.js";
+            window.path_to_searchindex_js = "searchindex-caa503ad.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8598,6 +8598,26 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-18-2026"><a class="header" href="#december-18-2026">December 18, 2026</a></h2>
+<ul>
+<li>Evaluation no longer builds the <code>spdx-json</code> derivation when nixpkgs
+ships an SPDX license list version that has no copy in <code>materialized/</code>.
+The license list is then read straight from nixpkgs’
+<code>spdx-license-list-data</code> output, which can be substituted from
+cache.nixos.org, so evaluating with <code>--max-jobs 0</code> works on a cold
+store.  A copy of SPDX 3.28.0 (nixpkgs 26.05 and unstable) is added
+too, so those need no import from derivation for it.  No derivation
+changes.  See #2734.</li>
+<li>Cross compilers: <code>haskell-nix.roots</code> now also links the plans of the
+iserv-proxy projects’ build-platform twins (<code>buildProject</code>).  The
+profiled iserv-proxy-interpreter’s twin has a plan of its own (its
+<code>profiling: True</code> cabal.project with the build platform’s compiler),
+and evaluating a cross project (one with Template Haskell at least)
+needs it, but it was in no Hydra job.
+Evaluating with <code>--max-jobs 0</code> failed on a cold store when the binary
+cache did not have it.  Only <code>roots</code> changes, no project derivation
+does.  See #2734.</li>
+</ul>
 <h2 id="december-17-2026"><a class="header" href="#december-17-2026">December 17, 2026</a></h2>
 <ul>
 <li>v1 builder: the unit id of a library now depends on its source,
