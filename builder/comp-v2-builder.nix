@@ -169,13 +169,14 @@ let
       if builtins.match "[0-9a-df-np-sv-z]{32}-.*" b != null
         then builtins.substring 33 (-1) b
         else b);
+  # `--no-perms`: see `source-repository-package` in lib/call-cabal-project-to-nix.nix.
   minimalSourceRepo = pkgs.runCommand "v2-source-repo-${sourceRepoName}"
     { nativeBuildInputs = [ pkgs.rsync pkgs.gitMinimal ];
       preferLocalBuild = true;
     }
     ''
       mkdir $out
-      rsync -a --prune-empty-dirs --chmod=u+w --exclude=/.git "${srcRootAndSubDir.root}/" "$out/"
+      rsync -a --no-perms --prune-empty-dirs --chmod=u+w --exclude=/.git "${srcRootAndSubDir.root}/" "$out/"
       cd $out
       git init -b minimal
       git add --force .

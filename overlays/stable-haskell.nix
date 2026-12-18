@@ -1010,16 +1010,11 @@ let
       pkgs.haskell-nix.hsc2hs-patched-src;
   };
 
-  # For the projects the compiler is built with (v1 builds, as their compiler
-  # is the boot GHC): they do not need the unit ids of #2731, and without them
-  # they, and so the compiler, keep the derivations they had.
-  buildToolModule = { uniqueUnitIds = false; };
-
   # ── External tools (built with boot GHC) ──────────────────────────────────
   # alex and happy are needed by compiler/Setup.hs (via +build-tool-depends)
   # to generate the parser/lexer files for the GHC compiler package.
-  alexTool  = pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
-  happyTool = pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
+  alexTool  = pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; };
+  happyTool = pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; };
 
   # genprimopcode is built from the GHC 9.14 in-tree source because the boot
   # GHC 9.10.3's copy doesn't understand attributes new in 9.14 (e.g.
@@ -1032,7 +1027,6 @@ let
     evalSrc = "${configuredSrcEval}/utils/genprimopcode";
     inherit evalSystem;
     compilerSelection = bootCompilerSelection;
-    modules = [ buildToolModule ];
   };
 
   # deriveConstants is built from the GHC 9.14 in-tree source for the same
@@ -1053,7 +1047,6 @@ let
     evalSrc = "${configuredSrcEval}/utils/deriveConstants";
     inherit evalSystem;
     compilerSelection = bootCompilerSelection;
-    modules = [ buildToolModule ];
   };
 
   # ── Stage 1 ───────────────────────────────────────────────────────────────
@@ -1083,7 +1076,7 @@ let
     # doesn't try to resolve test-only deps that conflict (e.g. temporary
     # conflicts with directory-1.3.10.0 via file-io's test suite).
     configureArgs = "--disable-tests --disable-benchmarks";
-    modules = [ buildToolModule {
+    modules = [{
       # The upstream cabal.project.stage1 leaves internal-interpreter at
       # its default (False), so GHCi.Debugger (which FFI-imports RTS
       # debugger symbols like rts_enableStopNextBreakpointAll that don't
@@ -2497,7 +2490,7 @@ ENDSCRIPT
           # libffi-wasm.cabal has no `license:` field, so it reads as NONE,
           # which nixpkgs' check-meta refuses as unfree.  Upstream added an MIT
           # LICENSE file in 788aec0a ("add missing license") but not the field.
-          modules = [ buildToolModule { packages.libffi-wasm.package.license = pkgs.lib.mkForce "MIT"; } ];
+          modules = [{ packages.libffi-wasm.package.license = pkgs.lib.mkForce "MIT"; }];
           compilerSelection = bootCompilerSelection;
         })
         pkgs.targetPackages.buildPackages.llvmPackages.clang
@@ -2580,7 +2573,6 @@ ENDSCRIPT
     evalSrc = "${nativeConfiguredSrcEval}/utils/deriveConstants";
     inherit evalSystem;
     compilerSelection = bootCompilerSelection;
-    modules = [ buildToolModule ];
   };
 
   # rts/configure's AC_PATH_PROG probes look for plain `nm` / `objdump` on
