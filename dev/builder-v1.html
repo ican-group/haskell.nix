@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-29ae202e.js";
+            window.path_to_searchindex_js = "../searchindex-55c8461f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dd1d8f38.js"></script>
@@ -304,7 +304,7 @@ when the component has <code>pkgconfig-depends</code>),</li>
 documentation toggles from the module config,</li>
 <li><code>--package-db=</code> pointing at the dep <code>package.conf.d</code> from
 make-config-files,</li>
-<li><code>--cid=&lt;unit-id&gt;</code> taken from plan.json’s resolved unit id, and
+<li><code>--ipid=&lt;pkgid&gt;-&lt;hash&gt;</code> for a library (see “Unit ids” below), and
 <code>--dependency=&lt;dep-name&gt;=&lt;dep-unit-id&gt;</code> for each lib dep,</li>
 <li><code>--ghc-option=&lt;o&gt;</code> for every entry in the component’s <code>ghcOptions</code>
 (sourced from plan.json’s <code>configure-args</code> via
@@ -312,10 +312,30 @@ make-config-files,</li>
 directly in user <code>modules</code>),</li>
 <li><code>--configure-option=&lt;o&gt;</code> for <code>configureOptions</code>.</li>
 </ul>
-<p>These flags determine cabal’s <code>pkgHashConfigInputs</code> and therefore the
-final UnitId.  Two projects whose components reach <code>Setup.hs configure</code>
-with identical flags + identical sources land at the same nix store
-path.</p>
+<p>Two projects whose components reach <code>Setup.hs configure</code> with identical
+flags + identical sources land at the same nix store path.</p>
+<h3 id="unit-ids"><a class="header" href="#unit-ids">Unit ids</a></h3>
+<p>A library’s unit id is in its symbols and in the name of its shared
+library, so one process cannot load two different builds that have the
+same id (HLS loads a project’s dependencies next to its own to run
+Template Haskell).  Left to itself <code>Setup configure</code> makes the id from the
+package id, the flags and the dependencies’ ids only.  <code>comp-builder.nix</code>
+passes an <code>--ipid</code> with a hash (<code>unitIdHash</code>) that also covers the source,
+the patches, the hooks, the GHC options and the other configure flags.
+The unit id in plan.json is hashed as well, to cover anything else
+cabal-install takes into account, but it is not used as the id: it knows
+nothing of what is set in haskell.nix modules, and a local package’s is
+only <code>&lt;pkgid&gt;-inplace</code>.</p>
+<p>Profiling and DWARF settings are not in the hash, because the <code>.profiled</code>
+and <code>.dwarf</code> variants of a library must be the same unit as the plain one.
+For <code>contentAddressed</code> components the source and the plan’s id are not
+either.  An instantiated Backpack unit uses the hash of the indefinite
+one.  An <code>--ipid</code> in the component’s <code>configureFlags</code> is used instead of
+the computed one.</p>
+<p>The internal <code>uniqueUnitIds</code> option turns this off.  It is off for the
+tools GHC is built with (hadrian, alex, happy and hscolour) and for the v2
+builder’s cabal-install, so that GHC and the v2 slices were not rebuilt
+for it.</p>
 <h2 id="testing--checking"><a class="header" href="#testing--checking">Testing &amp; checking</a></h2>
 <p><code>haskellLib.check &lt;comp&gt;</code> wraps a test or benchmark derivation in
 another derivation that actually <em>runs</em> the binary and captures stdout

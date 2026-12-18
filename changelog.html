@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-29ae202e.js";
+            window.path_to_searchindex_js = "searchindex-55c8461f.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -176,6 +176,25 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-17-2026"><a class="header" href="#december-17-2026">December 17, 2026</a></h2>
+<ul>
+<li>v1 builder: the unit id of a library now depends on its source,
+patches, GHC options and configure flags, as it does with
+cabal-install and the v2 builder, not only on its version, flags and
+dependencies.  Two different builds of a package used to get the same
+id and shared library name, and HLS could fail with <code>undefined symbol</code>
+when a project built one of HLS’s own dependencies with other GHC
+options (#2731).  All libraries built with the v1 builder are rebuilt.
+If you set <code>--ipid</code> in <code>configureFlags</code> to work around this, you can
+remove it.</li>
+<li>v2 builder: dynamically linked executables and shared libraries keep
+the rpath to every dependency they load.  Executables used to lose
+the rpath to the slices of their non-boot dependencies, and a library
+whose dependencies’ shared libraries shared a directory kept only one
+of them (on macOS, a ghc914-sh executable linked with <code>-dynamic</code>
+could not find <code>libHSrts-fs</code>).  All v2 slices and the ghc914-sh
+compilers are rebuilt.</li>
+</ul>
 <h2 id="december-16-2026"><a class="header" href="#december-16-2026">December 16, 2026</a></h2>
 <ul>
 <li>
