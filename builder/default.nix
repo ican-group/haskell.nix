@@ -13,12 +13,12 @@
 #
 # tl;dr: the builder must not re-introduce any reference to the build plan.
 
-{ pkgs, buildPackages, pkgsBuildBuild, evalPackages, stdenv, lib, haskellLib, ghc, compiler-nix-name, fetchurl, nonReinstallablePkgs, hsPkgs, compiler, builderVersion ? 1, uniqueUnitIds ? true, crossTemplateHaskellSupport ? true, v2LocalPackageSlices ? false, v2LocalPackageSliceNames ? [], cabalProjectLocal ? null, withBuildCompiler ? false, extraPackageUnitIds ? [], planJsonById ? {} }:
+{ pkgs, buildPackages, pkgsBuildBuild, evalPackages, stdenv, lib, haskellLib, ghc, compiler-nix-name, fetchurl, nonReinstallablePkgs, hsPkgs, compiler, builderVersion ? 1, crossTemplateHaskellSupport ? true, v2LocalPackageSlices ? false, v2LocalPackageSliceNames ? [], cabalProjectLocal ? null, withBuildCompiler ? false, extraPackageUnitIds ? [], planJsonById ? {} }:
 
 let
   # Builds a single component of a package.
   comp-builder = haskellLib.weakCallPackage pkgs ./comp-builder.nix {
-    inherit ghc haskellLib makeConfigFiles haddockBuilder ghcForComponent hsPkgs compiler nonReinstallablePkgs uniqueUnitIds;
+    inherit ghc haskellLib makeConfigFiles haddockBuilder ghcForComponent hsPkgs compiler nonReinstallablePkgs;
   };
 
   # Alternative component builder that runs cabal v2-build and emits

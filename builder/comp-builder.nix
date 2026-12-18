@@ -1,4 +1,4 @@
-{ pkgs, stdenv, buildPackages, pkgsBuildBuild, ghc, llvmPackages, lib, gobject-introspection ? null, haskellLib, makeConfigFiles, haddockBuilder, ghcForComponent, hsPkgs, compiler, runCommand, libffi, gmp, windows, zlib, ncurses, nodejs, nonReinstallablePkgs, uniqueUnitIds ? true }@defaults:
+{ pkgs, stdenv, buildPackages, pkgsBuildBuild, ghc, llvmPackages, lib, gobject-introspection ? null, haskellLib, makeConfigFiles, haddockBuilder, ghcForComponent, hsPkgs, compiler, runCommand, libffi, gmp, windows, zlib, ncurses, nodejs, nonReinstallablePkgs }@defaults:
 { componentId
 , component
 , package
@@ -486,7 +486,7 @@ let
            if stdenv.hostPlatform.isGhcjs && builtins.compareVersions defaults.ghc.version "9" < 0
              then "js-unknown-ghcjs"
              else stdenv.hostPlatform.config}" )
-      ++ lib.optional (uniqueUnitIds && haskellLib.isLibrary componentId && !hasExplicitUnitId)
+      ++ lib.optional (haskellLib.isLibrary componentId && !hasExplicitUnitId)
         "--ipid=${package.identifier.name}-${package.identifier.version}-${unitIdHash}"
       ++ configureFlags
       ++ (ghc.extraConfigureFlags or [])

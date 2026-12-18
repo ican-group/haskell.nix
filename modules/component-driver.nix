@@ -4,7 +4,7 @@ let
     inherit haskellLib;
     ghc = config.ghc.package;
     compiler-nix-name = config.compiler.nix-name;
-    inherit (config) nonReinstallablePkgs hsPkgs compiler evalPackages builderVersion uniqueUnitIds crossTemplateHaskellSupport v2LocalPackageSlices v2LocalPackageSliceNames cabalProjectLocal withBuildCompiler;
+    inherit (config) nonReinstallablePkgs hsPkgs compiler evalPackages builderVersion crossTemplateHaskellSupport v2LocalPackageSlices v2LocalPackageSliceNames cabalProjectLocal withBuildCompiler;
     # The project's `extra-packages` (for `shellFor`).  Stack projects have
     # no `plan.json`, and no `extra-packages`.
     extraPackageUnitIds =
@@ -60,19 +60,6 @@ in
     description = "Set from the project's `builderVersion`.";
     type = lib.types.int;
     default = 1;
-  };
-  # Whether the v1 builder gives each build of a library its own unit id
-  # (see `unitIdHash` in builder/comp-builder.nix).  Only off for the tools
-  # that GHC and the v2 slices are built with, and only so that adding it did
-  # not rebuild every GHC and slice.  That is safe, as nothing loads those
-  # tools' libraries next to another build of them, but it is not needed:
-  # TODO remove this option with the next change that rebuilds them all
-  # anyway (a nixpkgs bump).
-  options.uniqueUnitIds = lib.mkOption {
-    internal = true;
-    description = "Give each build of a library its own unit id (with `builderVersion = 1`).";
-    type = lib.types.bool;
-    default = true;
   };
   # Propagated from the project-level `crossTemplateHaskellSupport`.
   # When false, the v2 cabal-slice builder uses the unwrapped ghc
