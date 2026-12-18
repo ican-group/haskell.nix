@@ -502,11 +502,17 @@ let
         in {
           # Download the source-repository-package commit and add it to a minimal git
           # repository that `cabal` will be able to access from a non fixed output derivation.
+          # `--no-perms` (here and in the other `rsync -a` calls in haskell.nix):
+          # rsync 3.5.1 and later set the mode of each symlink too, and when the
+          # kernel has no `fchmodat2` (before Linux 6.6) that fails for symlinks
+          # in /nix/store with "Operation not supported" and exit code 23.  The
+          # copies are still writable, as `--chmod=u+w` applies to new files
+          # without `--perms`, and keep their execute bits.
           location = evalPackages.runCommand "source-repository-package" {
               nativeBuildInputs = [ evalPackages.rsync evalPackages.gitMinimal ];
             } ''
             mkdir $out
-            rsync -a --prune-empty-dirs --chmod=u+w "${fetched}/" "$out/"
+            rsync -a --no-perms --prune-empty-dirs --chmod=u+w "${fetched}/" "$out/"
             cd $out
             git init -b minimal
             git add --force .
@@ -808,7 +814,7 @@ let
         exit 1
       ''}
     else
-      rsync -a --chmod=u+w ${cleanedSource}/ ./
+      rsync -a --no-perms --chmod=u+w ${cleanedSource}/ ./
     fi
     ${
       # The `.cabal` files the project's own `hpack` generated
@@ -922,7 +928,7 @@ let
       # of symbolic links".  `touch` makes it exist when hpack generated
       # nothing.  Inline and empty without `supportHpack`, as below.
       pkgs.lib.optionalString supportHpack
-        "touch $TMPDIR/hpack-generated-cabal-files; "}rsync -a --prune-empty-dirs --chmod=u+w${
+        "touch $TMPDIR/hpack-generated-cabal-files; "}rsync -a --no-perms --prune-empty-dirs --chmod=u+w${
           # Leave out the `.cabal` files the hpack step above generated, so
           # `plan-to-nix` finds only their `package.yaml` and still emits
           # `cabal-generator = "hpack"`.  Since nix-tools prefers an existing
