@@ -58,7 +58,33 @@ final: prev: {
 # See https://github.com/NixOS/nixpkgs/pull/385722
 builtins.mapAttrs (name: ndkPkg: ndkPkg // {
   clang = ndkPkg.clang.override (oldAttrs: prev.lib.optionalAttrs (oldAttrs ? extraBuildCommands) {
-    extraBuildCommands = builtins.replaceStrings ["-target arm-linux-androideabi"] ["-target armv7a-linux-androideabi"] oldAttrs.extraBuildCommands;
+    extraBuildCommands =
+      let
+        cmds = builtins.replaceStrings ["-target arm-linux-androideabi"] ["-target armv7a-linux-androideabi"] oldAttrs.extraBuildCommands;
+        # The first capture group of `re` in `cmds`, or null.
+        capture = re:
+          let parts = builtins.split re cmds;
+          in if builtins.length parts < 3 then null else builtins.head (builtins.elemAt parts 1);
+        api = capture "-D__ANDROID_API__=([0-9]+)";
+        triple = capture "-target ([^ ]+) ";
+      in
+        # NDK 30's <sys/cdefs.h> rejects a target without an API level
+        # ("Unversioned target triples are not supported!"), and nixpkgs'
+        # wrapper passes `-target aarch64-linux-android`.  Put the API level
+        # in the target, as the NDK's own `aarch64-linux-android21-clang`
+        # wrappers do.  Clang then defines `__ANDROID_API__` itself, and the
+        # `-D__ANDROID_API__` that both this wrapper and cc-wrapper add would
+        # redefine it (-Wmacro-redefined, which breaks `-Werror` configure
+        # checks such as GHC's -fwrapv one), so remove those from cc-cflags.
+        # cc-wrapper runs extraBuildCommands after writing cc-cflags.
+        if api == null || triple == null
+          then cmds
+          else builtins.replaceStrings
+            [ "-target ${triple} " ]
+            [ "-target ${triple}${api} " ]
+            cmds + ''
+              sed -i 's/ *-D__ANDROID_API__=[0-9]*//g' $out/nix-support/cc-cflags
+            '';
   });
 }) {
   inherit (prev)
