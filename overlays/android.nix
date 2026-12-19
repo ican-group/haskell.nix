@@ -72,11 +72,17 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
         # ("Unversioned target triples are not supported!"), and nixpkgs'
         # wrapper passes `-target aarch64-linux-android`.  Put the API level
         # in the target, as the NDK's own `aarch64-linux-android21-clang`
-        # wrappers do.  Clang then defines `__ANDROID_API__` itself, and the
-        # `-D__ANDROID_API__` that both this wrapper and cc-wrapper add would
-        # redefine it (-Wmacro-redefined, which breaks `-Werror` configure
-        # checks such as GHC's -fwrapv one), so remove those from cc-cflags.
-        # cc-wrapper runs extraBuildCommands after writing cc-cflags.
+        # wrappers do.  Clang then predefines
+        #   #define __ANDROID_API__ __ANDROID_MIN_SDK_VERSION__
+        #   #define __ANDROID_MIN_SDK_VERSION__ <api>
+        # and the `-D__ANDROID_API__=<api>` that both this wrapper and
+        # cc-wrapper add redefines it differently (-Wmacro-redefined, which
+        # fails `-Werror` configure checks such as GHC's -fwrapv one).  The
+        # macros must still be passed on the command line, as GHC runs its
+        # Haskell CPP with `-undef`, which drops clang's predefines.  So
+        # replace them with exactly clang's definitions: an identical
+        # redefinition is no warning.  cc-wrapper runs extraBuildCommands
+        # after writing cc-cflags.
         if api == null || triple == null
           then cmds
           else builtins.replaceStrings
@@ -84,6 +90,7 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
             [ "-target ${triple}${api} " ]
             cmds + ''
               sed -i 's/ *-D__ANDROID_API__=[0-9]*//g' $out/nix-support/cc-cflags
+              echo " -D__ANDROID_MIN_SDK_VERSION__=${api} -D__ANDROID_API__=__ANDROID_MIN_SDK_VERSION__" >> $out/nix-support/cc-cflags
             '';
   });
 }) {
