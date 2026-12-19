@@ -18,6 +18,15 @@ that will impact users.
     remove unused code compiled with the native code generator, as GHC
     sets subsections via symbols there.  Patch from
     simplex-chat/haskell.nix#13, for #2735.
+  * Android (`*-android-prebuilt`): nixpkgs now uses NDK 30, whose headers
+    reject a compiler target without an API level.  The NDK clang wrapper
+    now passes `-target aarch64-linux-android<sdk>` (the API level is
+    `androidSdkVersion`) and no longer adds `-D__ANDROID_API__`, which
+    clang then defines itself.
+  * GHC 9.14.2 (hadrian builds) can now be booted from GHC 9.14, such as
+    nixpkgs' new `ghc9142`: hadrian builds template-haskell-lift, text
+    and parsec in stage 0 only when the boot compiler is older than 9.14
+    (GHC #28273).
 
 ## December 18, 2026
 
