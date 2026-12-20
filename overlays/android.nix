@@ -67,6 +67,12 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
           in if builtins.length parts < 3 then null else builtins.head (builtins.elemAt parts 1);
         api = capture "-D__ANDROID_API__=([0-9]+)";
         triple = capture "-target ([^ ]+) ";
+        # Clang before 13 (NDK 21 and 23 in an older nixpkgs) predefines
+        # `__ANDROID_API__` as the plain number for a versioned target, so
+        # the definitions below would clash with it.  Those NDKs accept an
+        # unversioned target, so leave them as they were.
+        clangDefinesMinSdk =
+          builtins.compareVersions (ndkPkg.binaries.version or "0") "24" >= 0;
       in
         # NDK 30's <sys/cdefs.h> rejects a target without an API level
         # ("Unversioned target triples are not supported!"), and nixpkgs'
@@ -83,7 +89,7 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
         # replace them with exactly clang's definitions: an identical
         # redefinition is no warning.  cc-wrapper runs extraBuildCommands
         # after writing cc-cflags.
-        if api == null || triple == null
+        if api == null || triple == null || !clangDefinesMinSdk
           then cmds
           else builtins.replaceStrings
             [ "-target ${triple} " ]
