@@ -23,6 +23,17 @@ that will impact users.
     now passes `-target aarch64-linux-android<sdk>` (the API level is
     `androidSdkVersion`), and defines `__ANDROID_API__` the same way clang
     does for that target, so the two definitions don't clash.
+    Older NDKs (before 24, whose clang defines it differently) are left
+    as they were.
+  * Android with GHC 9.12 (armv7a, which uses the LLVM backend): NDK 30's
+    clang is version 21, above the newest LLVM GHC 9.12's configure
+    accepts, so GHC fell back to a bare `clang` for assembling LLVM
+    output and picked up a host clang.  GHC 9.12 now accepts LLVM up to
+    21 on Android, as 9.10 already did for its own limit.
+  * v2 builder, ghcjs: build-machine executables (two-stage build tools)
+    now get a RUNPATH for the shared C libraries they link.  With
+    nixpkgs' zlib 1.4 the zlib `.pc` file links `libz.so`, not `libz.a`,
+    and those executables could not find it when run.
   * GHC 9.14.2 (hadrian builds) can now be booted from GHC 9.14, such as
     nixpkgs' new `ghc9142`: hadrian builds template-haskell-lift, text
     and parsec in stage 0 only when the boot compiler is older than 9.14
