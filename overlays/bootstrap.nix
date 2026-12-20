@@ -272,6 +272,10 @@ in {
                 ++ onAndroid (fromUntil "9.0" "9.10" ./patches/ghc/ghc-9.6-hadrian-android.patch)
                 ++ onAndroid (from "9.10" ./patches/ghc/ghc-9.10-hadrian-android.patch)
                 ++ onAndroid (fromUntil "9.10" "9.11" ./patches/ghc/ghc-9.10-relax-llvm-max-version.patch)
+                # NDK 30's clang is 21.  Above the max, configure leaves the
+                # "LLVM clang command" setting as a bare `clang`, which then
+                # assembles armv7a LLVM output with a host (x86_64) clang.
+                ++ onAndroid (fromUntil "9.12" "9.13" ./patches/ghc/ghc-9.12-relax-llvm-max-version.patch)
                 ++ onAndroid (from "9.10.3" ./patches/ghc/ghc-define-undefined-elf-st-visibility.patch)
                 ++ onMusl (onAarch64 (fromUntil "9.4"  "9.8"  ./patches/ghc/ghc-9.6-hadrian-strip-cmd.patch))
                 ++ onMusl (onAarch64 (fromUntil "9.8"  "9.10" ./patches/ghc/ghc-9.8-hadrian-strip-cmd.patch))
