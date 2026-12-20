@@ -924,6 +924,17 @@ stdenv.mkDerivation ({
     # derivation hash, is unchanged.
     export NIX_CFLAGS_LINK_${staticHostSalt}="''${NIX_CFLAGS_LINK_${staticHostSalt}:-}''${NIX_CFLAGS_LINK:-}"
     export NIX_CFLAGS_LINK=""
+    ''}${lib.optionalString (needsBuildStageCc && stdenv.hostPlatform.isGhcjs) ''
+
+    # On ghcjs the build C compiler sits in `nativeBuildInputs` (see
+    # `buildCcInDepsBuildBuild`), i.e. in the host role, and stdenv exports
+    # `NIX_DONT_SET_RPATH=1` for a host that is neither ELF nor Mach-O.  So
+    # build-stage executables linked against a shared C library got no
+    # RUNPATH: test/build-twin-pkgconfig's `pctool` died with "libz.so.1:
+    # cannot open shared object file" once nixpkgs' zlib.pc stopped listing
+    # the static libdir first.  ghcjs links with emcc, not a bintools
+    # wrapper, so this reaches only the build-platform links.
+    unset NIX_DONT_SET_RPATH
     ''}${lib.optionalString setupNeedsCxxRpath ''
 
     # See `setupNeedsCxxRpath` above: the build compiler links the build-stage
