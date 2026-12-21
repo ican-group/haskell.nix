@@ -752,7 +752,14 @@ stdenv.mkDerivation ({
   # `$out/store` as a symlink tree — see comments there.
   # `pkgConfigWrapper` is always present: without a pkg-config cabal rejects
   # every `pkgconfig-depends:` of a source goal (see `pkgConfigWithFlag`).
-  nativeBuildInputs = [ ghc cabal-install
+  #
+  # An unprefixed compiler is found on PATH (cross ones get the shim through
+  # `--with-compiler=`), so put the ghc shim ahead of it: its `ghc` adds the
+  # parallel-build RTS flags (`haskellLib.ghcParallelRtsWrapperArgs`), and it
+  # mirrors the rest of the compiler's bin/, so cabal's near-compiler
+  # `ghc-pkg` lookup and the solver-tools farm below see the same tools.
+  nativeBuildInputs = lib.optional (targetPrefix == "") ghcShim
+    ++ [ ghc cabal-install
                         (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir) ]
     # (a build-machine slice's wrapper is in `buildMachineInputs`)
     ++ lib.optional (!buildPlatformCompiler) pkgConfigWrapper

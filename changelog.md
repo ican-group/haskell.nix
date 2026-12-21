@@ -38,6 +38,14 @@ that will impact users.
     nixpkgs' new `ghc9142`: hadrian builds template-haskell-lift, text
     and parsec in stage 0 only when the boot compiler is older than 9.14
     (GHC #28273).
+  * The ghc wrappers of both builders (and of shells) now run ghc with
+    `+RTS -A64m -RTS` when it compiles in parallel (`-j`, `-jN` with
+    N > 1, or `-jsem`, including inside cabal's `@` response files).  A
+    larger allocation area means far fewer stop-the-world minor GCs
+    across the N capabilities: a JuicyPixels library build took 25% less
+    time on x86_64-linux.  It costs 64 MB of resident memory per
+    capability.  An explicit `+RTS -A… -RTS` still wins, and unit ids are
+    unchanged.
 
 ## December 18, 2026
 
