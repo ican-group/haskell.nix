@@ -138,6 +138,7 @@ let
     wasm = import ./wasm.nix;
     stable-haskell = import ./stable-haskell.nix;
     hsc2hs = import ./hsc2hs.nix;
+    microhs = import ./microhs.nix;
   };
 
   composeExtensions = f: g: final: prev:
@@ -183,6 +184,7 @@ let
     # After lazy-inputs (its source), before stable-haskell (a user of it).
     hsc2hs
     stable-haskell
+    microhs
     cacheCompilerDeps
     rcodesign
   ];

@@ -340,6 +340,7 @@ let
     v2-slice-sharing = callTest ./v2-slice-sharing {};
     unit-ids = callTest ./unit-ids {};
     hsc2hs-patched = callTest ./hsc2hs-patched {};
+    microhs = callTest ./microhs {};
     hsc2hs-plan-version = callTest ./hsc2hs-plan-version {};
     snapshots = callTest ./snapshots {};
     sublib-docs = callTest ./sublib-docs { inherit util; };

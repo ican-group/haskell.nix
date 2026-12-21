@@ -1,0 +1,16 @@
+cabal-version:      2.4
+name:               microhs-test
+version:            0.1.0.0
+build-type:         Simple
+
+library
+  exposed-modules:  MicroHsTest
+  hs-source-dirs:   src
+  build-depends:    base, split
+  default-language: Haskell2010
+
+executable microhs-test
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  build-depends:    base, microhs-test
+  default-language: Haskell2010
