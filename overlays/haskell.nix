@@ -922,7 +922,10 @@ final: prev: {
               # for; a two-stage (stable-haskell `-target`) plan also has the
               # build machine's units in it.
               isTwoStagePlan = selectedCompiler.emptyGlobalPackageDb or false;
-              planFileName = "plan-${compiler-nix-name}-${final.stdenv.hostPlatform.config}"
+              # The builder is in the name too: v2 plans with the
+              # stable-haskell cabal fork, whose UnitIds differ, so one
+              # directory can hold a project's plans for both builders.
+              planFileName = "plan-${compiler-nix-name}-v${toString config.builderVersion}-${final.stdenv.hostPlatform.config}"
                 + final.lib.optionalString isTwoStagePlan "-from-${final.stdenv.buildPlatform.config}"
                 + ".json";
               # The planning inputs a committed plan records, hashed: what
@@ -1072,6 +1075,37 @@ final: prev: {
                         then toString config.plans else "nix/plans";
                   in rec {
                     fileName = planFileName;
+                    # Solves the plan as usual (at the committed plan's
+                    # index-state) and fails if the committed plan differs,
+                    # compared without its `haskell-nix` object and with store
+                    # path hashes masked (they differ with the eval system;
+                    # the loader maps them by name, see `renameStorePaths`).
+                    # A build, not an import from derivation: the components
+                    # `project.hsPkgs` exposes depend on it through a wrapper
+                    # (`withPlanCheck` in `addProjectAndPackageAttrs`), the
+                    # real component derivations do not.  The Cabal2Nix data
+                    # is not compared (that would need the solve at eval);
+                    # it follows from the plan and the fingerprinted files.
+                    check = if committedPlan == null then null else
+                      evalPackages.runCommand "check-${planFileName}" {
+                        nativeBuildInputs = [ evalPackages.jq evalPackages.diffutils ];
+                        committed = committedPlanFile;
+                        solved = callProjectResults.projectNix;
+                      } ''
+                        norm() {
+                          jq -S --arg store ${builtins.storeDir} \
+                            'del(."haskell-nix") | walk(if type == "string" then gsub($store + "/[a-z0-9]{32}-"; $store + "/<hash>-") else . end)' "$1"
+                        }
+                        norm "$committed" > committed.json
+                        norm "$solved/plan.json" > solved.json
+                        if ! diff -u committed.json solved.json > plan.diff; then
+                          echo ${final.lib.escapeShellArg "haskell.nix: the committed plan ${planFileName} is not the plan cabal solves for this project:"} >&2
+                          head -n 400 plan.diff >&2
+                          echo ${final.lib.escapeShellArg "Update it with: ${plansUpdateHint}"} >&2
+                          exit 1
+                        fi
+                        touch $out
+                      '';
                     json = evalPackages.runCommand fileName {
                       nativeBuildInputs = [ evalPackages.jq ];
                       plan = builtins.toJSON plan;
@@ -1115,6 +1149,27 @@ final: prev: {
           makeExtensible (_final: _prev: {}) (project':
             let project = project' // { recurseForDerivations = false; };
             # The project's attributes before its overlays (see `shellWith`).
+            # With a committed plan (`plans`), the components exposed here
+            # build the plan check too: each is the real component with the
+            # `drvPath`/`outPath` (and outputs) of a wrapper that depends on
+            # both and links to the real outputs.  Only this view changes:
+            # the package set's own `hsPkgs`, which components and slices
+            # are built from, keeps the real derivations, so they do not
+            # depend on the check (project-wide data, which would rebuild
+            # every component whenever a planning input changes).  The real
+            # derivation is `withoutPlanCheck`.
+            planCheck = rawProject.plans.check or null;
+            withPlanCheck = c:
+              if planCheck == null || !final.lib.isDerivation c then c else
+              let
+                outputs = c.outputs or [ "out" ];
+                wrapper = final.buildPackages.runCommandLocal c.name {
+                  inherit outputs planCheck;
+                } (final.lib.concatMapStrings (o: ''
+                    ln -s ${c.${o}} ${placeholder o}
+                  '') outputs);
+              in c // { inherit (wrapper) drvPath outPath; withoutPlanCheck = c; }
+                // final.lib.genAttrs outputs (o: c.${o} // { inherit (wrapper.${o}) drvPath outPath; });
             in let projectAttrs = rawProject // rec {
               # It is often handy to be able to get nix pkgs from the project.
               pkgs = final;
@@ -1127,8 +1182,8 @@ final: prev: {
                     in package' // rec {
                       components = final.lib.mapAttrs (n: v:
                         if n == "library" || n == "all"
-                          then v // { inherit project package; }
-                          else final.lib.mapAttrs (_: c: c // { inherit project package; }) v
+                          then withPlanCheck v // { inherit project package; }
+                          else final.lib.mapAttrs (_: c: withPlanCheck c // { inherit project package; }) v
                       ) package'.components;
                       inherit project;
 
