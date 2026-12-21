@@ -1343,6 +1343,13 @@ final: prev: {
         stackProject = args: let p = stackProject' args;
             in p.hsPkgs // p;
 
+        # A project planned by its `aihc.lock` and built by AIHC (see
+        # lib/aihc-project.nix and lib/aihc.nix).  `project'` dispatches here
+        # for `compiler-nix-name = "aihc"`.
+        aihcProject' = import ../lib/aihc-project.nix { pkgs = final; inherit haskellLib; };
+        aihcProject = args: let p = aihcProject' args;
+            in p.hsPkgs // p;
+
         # `project'` and `project` automatically select between `cabalProject`
         # and `stackProject` (when possible) by looking for `stack.yaml` or
         # `cabal.project` files.  If both exist it uses the `cabal.project` file.
@@ -1354,7 +1361,7 @@ final: prev: {
         project' = projectModule:
           let
             projectModule' = if builtins.isList projectModule then projectModule else [projectModule];
-            inherit ((final.lib.evalModules {
+            probe = (final.lib.evalModules {
               modules = [
                 (import ../modules/project-common.nix)
                 (import ../modules/stack-project.nix)
@@ -1362,7 +1369,25 @@ final: prev: {
                 (import ../modules/project.nix)
                 {_module.args.pkgs = final;} # Needed to make `src = config.evalPackages.haskell-nix.haskellLib.cleanGit ...` work
               ] ++ projectModule';
-            }).config) src projectFileName;
+            });
+            inherit (probe.config) src projectFileName;
+            # `compiler-nix-name` cannot be read from `probe` (stack and cabal
+            # projects both declare it), so read it from a probe of its own
+            # that takes every other option as it is.
+            isAihc = (final.lib.evalModules {
+              modules = [
+                (import ../modules/project-common.nix)
+                (import ../modules/project.nix)
+                (import ../modules/aihc-project.nix)
+                { config._module.args.pkgs = final;
+                  config._module.freeformType = final.lib.types.lazyAttrsOf final.lib.types.unspecified;
+                  options.compiler-nix-name = final.lib.mkOption {
+                    type = final.lib.types.nullOr final.lib.types.str;
+                    default = null;
+                  };
+                }
+              ] ++ projectModule';
+            }).config.compiler-nix-name == "aihc";
             dir = __readDir (src.origSrcSubDir or src);
             exists = fileName: builtins.elem (dir.${fileName} or "") ["regular" "symlink"];
             stackYamlExists    = exists "stack.yaml";
@@ -1379,7 +1404,9 @@ final: prev: {
                         then "stack.yaml"      # stack needs a stack.yaml
                         else "cabal.project";  # the cabal.project file is optional
           in
-            if final.lib.hasSuffix ".yaml" selectedFileName
+            if isAihc
+              then aihcProject' ([ (import ../modules/project.nix) ] ++ projectModule')
+            else if final.lib.hasSuffix ".yaml" selectedFileName
               then stackProject' ([
                     (import ../modules/project.nix)
                     { stackYaml = selectedFileName; }

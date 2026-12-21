@@ -9,8 +9,15 @@ that will impact users.
     different `compiler-nix-name`), `haskell-nix.aihc-bin` is the
     prebuilt release (aarch64-darwin and x86_64-linux only).  aihc is not
     GHC compatible and not a `compiler-nix-name`: build a Cabal package
-    with `haskell-nix.aihcPackage { src = ./.; }`, which follows the
-    `aihc.lock` of the package (make it with `aihc build . --update`).
+    with `haskell-nix.project { compiler-nix-name = "aihc"; src = ./.; }`
+    (or `haskell-nix.aihcProject`), which follows the committed `aihc.lock`
+    of the project; its `aihcLock.update` app (flake app
+    `aihc-lock-update`) plans the lock for each aihc target.  The project
+    has `hsPkgs.<pkg>.components.{library,exes,tests}`, `checks`, `flake'`
+    and `shellFor` (aihc with a store of every locked dependency, so
+    `aihc build` works offline).  Cabal and Stack project options are
+    rejected with one error.  Cross compilation is not supported yet.
+    `haskell-nix.aihcPackage { src = ./.; }` is the lower-level builder.
     Each core and Hackage package of the lock is its own derivation and
     every Hackage download is a fixed-output fetch, so aihc runs
     `--locked --offline` in the sandbox and evaluation needs no IFD.
