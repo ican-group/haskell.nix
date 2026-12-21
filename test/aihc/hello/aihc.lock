@@ -1,0 +1,17 @@
+format = 2
+compiler = "ghc-9.12.4"
+index-state = "2026-12-08T13:22:51Z"
+
+[platforms]
+linux-x86_64 = [
+  {name = "aihc-base", version = "4.21.2.0", source = "core", depends = ["aihc-prim"]},
+  {name = "aihc-prim", version = "0.13.0", source = "core", depends = ["aihc-rts"]},
+  {name = "aihc-rts", version = "1.0.2", source = "core", depends = []},
+  {name = "aihc-hello", version = "0.1.0.0", source = "local", depends = ["aihc-base", "aihc-prim"]},
+]
+osx-aarch64 = [
+  {name = "aihc-base", version = "4.21.2.0", source = "core", depends = ["aihc-prim"]},
+  {name = "aihc-prim", version = "0.13.0", source = "core", depends = ["aihc-rts"]},
+  {name = "aihc-rts", version = "1.0.2", source = "core", depends = []},
+  {name = "aihc-hello", version = "0.1.0.0", source = "local", depends = ["aihc-base", "aihc-prim"]},
+]
