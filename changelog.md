@@ -1,6 +1,22 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 21, 2026
+
+  * MicroHs: `haskell-nix.microhs` is MicroHs (upstream master of
+    2026-12-20) with augustss/MicroHs#609, which adds
+    `-XNoImplicitPrelude`, `-XImplicitPrelude` and `-XNoCPP` command line
+    flags.  It is built with only a C compiler: the shipped
+    `generated/mhs.c` builds a first `mhs`, which recompiles the patched
+    compiler to a fixed point (upstream's `make bootstrap`) and rebuilds
+    `base`.  `haskell-nix.mkMicroHs { src, version, patches }` builds
+    other MicroHs sources or patch series the same way.
+    `haskell-nix.microhsPackage { src, depends }` builds and installs a
+    Cabal package with `mcabal`; `depends` are other such packages, and
+    `haskell-nix.microhsHackagePackage { name, version }` makes one from
+    Hackage.  Dependencies are listed by hand: there is no solver.  No
+    existing derivation changes.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
