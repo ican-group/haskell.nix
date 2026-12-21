@@ -464,7 +464,9 @@ in {
                 # with the NCG (GHC #24962, haskell.nix #2735): turns
                 # subsections-via-symbols on, marks each info label
                 # `.alt_entry` so a proc stays one atom with its info tables,
-                # and keeps jump tables in __text next to their proc.
+                # starts that atom with a linker-private `l..._dsp` label at
+                # the entry info table, and keeps jump tables in __text next
+                # to their proc.
                 ++ onDarwin (onAarch64 (fromUntil "9.14" "9.15" ./patches/ghc/ghc-9.14-aarch64-darwin-subsections-via-symbols.patch))
                 # Lets hadrian boot 9.14.2 from a 9.14 compiler (such as
                 # nixpkgs' ghc9142): stage0 builds template-haskell-lift,

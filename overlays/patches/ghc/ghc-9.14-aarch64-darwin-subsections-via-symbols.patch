@@ -1,8 +1,7 @@
 diff --git a/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs b/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
-index b52e6e3..970d373 100644
 --- a/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
 +++ b/compiler/GHC/CmmToAsm/AArch64/CodeGen.hs
-@@ -285,7 +285,8 @@ generateJumpTableForInstr config (J_TBL ids (Just lbl) _) =
+@@ -285,7 +285,8 @@
        sectionType = case platformOS (ncgPlatform config) of
          -- Aarch64 Windows platform requires LLVM 20 to support .rodata
          OSMinGW32 -> Text
@@ -13,10 +12,24 @@ index b52e6e3..970d373 100644
  generateJumpTableForInstr _ _ = Nothing
  
 diff --git a/compiler/GHC/CmmToAsm/AArch64/Ppr.hs b/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
-index 311acc7..df93030 100644
 --- a/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
 +++ b/compiler/GHC/CmmToAsm/AArch64/Ppr.hs
-@@ -58,14 +58,6 @@ pprNatCmmDecl config proc@(CmmProc top_info lbl _ (ListGraph blocks)) =
+@@ -52,20 +52,20 @@
+     Just (CmmStaticsRaw info_lbl _) ->
+       pprSectionAlign config (Section Text info_lbl) $$
+       -- pprProcAlignment config $$
++      -- With subsections-via-symbols ld64 splits __text into atoms at each
++      -- symbol that is not `.alt_entry`.  The info labels are all `.alt_entry`
++      -- (see pprBasicBlock) so that a proc's info tables, code and jump tables
++      -- stay one atom; nothing else in front of the entry info table is a
++      -- symbol, so without this the proc would join the atom before it and
++      -- `ld -dead_strip` could not remove it.  Start the atom with a
++      -- linker-private `l` label: ld64 drops those from the output.  The
++      -- assembler-local `L` label of mkDeadStripPreventer would start no atom.
+       (if platformHasSubsectionsViaSymbols platform
+-          then line (pprAsmLabel platform (mkDeadStripPreventer info_lbl) <> char ':')
++          then line (text "l" <> pprAsmLabel platform info_lbl <> text "_dsp:")
+           else empty) $$
        vcat (map (pprBasicBlock platform with_dwarf top_info) blocks) $$
        -- above: Even the first block gets a label, because with branch-chain
        -- elimination, it might be the target of a goto.
@@ -31,7 +44,7 @@ index 311acc7..df93030 100644
        pprSizeDecl platform info_lbl
  {-# SPECIALIZE pprNatCmmDecl :: NCGConfig -> NatCmmDecl RawCmmStatics Instr -> SDoc #-}
  {-# SPECIALIZE pprNatCmmDecl :: NCGConfig -> NatCmmDecl RawCmmStatics Instr -> HDoc #-} -- see Note [SPECIALIZE to HDoc] in GHC.Utils.Outputable
-@@ -137,6 +129,9 @@ pprBasicBlock platform with_dwarf info_env (BasicBlock blockid instrs)
+@@ -137,6 +137,9 @@
            --  pprAlignForSection platform Text $$
             infoTableLoc $$
             vcat (map (pprData platform) info) $$
@@ -42,10 +55,9 @@ index 311acc7..df93030 100644
             c $$
             (if with_dwarf
 diff --git a/m4/fptools_set_haskell_platform_vars.m4 b/m4/fptools_set_haskell_platform_vars.m4
-index fb3ce27..cc3a54a 100644
 --- a/m4/fptools_set_haskell_platform_vars.m4
 +++ b/m4/fptools_set_haskell_platform_vars.m4
-@@ -154,16 +154,8 @@ AC_DEFUN([GHC_SUBSECTIONS_VIA_SYMBOLS],
+@@ -154,16 +154,8 @@
      dnl See Note [autoconf assembler checks and -flto]
      AC_LINK_IFELSE(
          [AC_LANG_PROGRAM([], [__asm__ (".subsections_via_symbols");])],
@@ -65,10 +77,9 @@ index fb3ce27..cc3a54a 100644
           AC_MSG_RESULT(no)])
  ])
 diff --git a/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs b/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
-index f8a8044..f112d40 100644
 --- a/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
 +++ b/utils/ghc-toolchain/src/GHC/Toolchain/PlatformDetails.hs
-@@ -125,16 +125,10 @@ checkLeadingUnderscore cc nm = checking ctxt $ withTempDir $ \dir -> do
+@@ -125,16 +125,10 @@
      ctxt = "whether symbols have leading underscores"
  
  checkSubsectionsViaSymbols :: ArchOS -> Cc -> M Bool
