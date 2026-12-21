@@ -46,23 +46,14 @@
   happy ? pkgs.buildPackages.haskellPackages.happy,
   alex ? pkgs.buildPackages.haskellPackages.alex,
   hsc2hs ? pkgs.buildPackages.haskellPackages.hsc2hs,
+  # How to plan the lock again, for the errors about a lock that lacks
+  # something.
+  lockUpdateHint ? "plan the lock again with `aihc plan . --update`",
 }: let
+  aihcPlatforms = import ./aihc-platforms.nix { inherit lib; };
   inherit (pkgs) lib;
 
-  # The aihc target and the lock platform key of each system that aihc can
-  # generate native code for.
-  platforms = {
-    aarch64-darwin = {
-      target = "apple-arm64";
-      lockPlatform = "osx-aarch64";
-    };
-    x86_64-linux = {
-      target = "linux-amd64";
-      lockPlatform = "linux-x86_64";
-    };
-  };
-  platform = platforms.${pkgs.stdenv.hostPlatform.system}
-    or (throw "aihc: no native aihc target for ${pkgs.stdenv.hostPlatform.system}");
+  platform = aihcPlatforms.forPlatform pkgs.stdenv.hostPlatform;
 
   release = entry: "${entry.name}-${entry.version}";
   hackageUrl = entry: "https://hackage.haskell.org/package/${release entry}";
@@ -73,7 +64,7 @@
     pkgs.runCommand "aihc-hackage-${release entry}" {
       src = pkgs.fetchurl {
         url = "${hackageUrl entry}/${release entry}.tar.gz";
-        sha256 = entry.sha256 or (throw "aihc: ${release entry} has no sha256 key in the lock; plan the lock again");
+        sha256 = entry.sha256 or (throw "aihc: ${release entry} has no sha256 key in the lock; ${lockUpdateHint}");
       };
     } ''
       mkdir -p "$out"
@@ -86,7 +77,7 @@
     pkgs.fetchurl {
       name = "${release entry}-r${toString entry.revision}.cabal";
       url = "${hackageUrl entry}/revision/${toString entry.revision}.cabal";
-      sha256 = entry.cabal-sha256 or (throw "aihc: ${release entry} has no cabal-sha256 key in the lock; plan the lock again");
+      sha256 = entry.cabal-sha256 or (throw "aihc: ${release entry} has no cabal-sha256 key in the lock; ${lockUpdateHint}");
     };
 
   # Shell commands that put the Hackage entries into the aihc cache at
@@ -214,7 +205,7 @@
   forLock = lockFile: let
     lock = builtins.fromTOML (builtins.readFile lockFile);
     entries = lock.platforms.${platform.lockPlatform}
-      or (throw "aihc: ${toString lockFile} has no plan for ${platform.lockPlatform}");
+      or (throw "aihc: ${toString lockFile} has no plan for ${platform.lockPlatform} (aihc target ${platform.target}); ${lockUpdateHint}");
     byName = builtins.listToAttrs (map (entry: {
         inherit (entry) name;
         value = entry;
@@ -222,7 +213,7 @@
       entries);
     built = builtins.filter (entry: entry.source != "local") entries;
 
-    dependsOf = entry: entry.depends or (throw "aihc: ${entry.name} has no depends key in the lock; plan the lock again");
+    dependsOf = entry: entry.depends or (throw "aihc: ${entry.name} has no depends key in the lock; ${lockUpdateHint}");
     # The transitive dependencies of each entry.  The attribute set is lazy,
     # so each closure is computed once.
     closures = builtins.mapAttrs (_: entry: lib.unique (lib.concatMap (dependency: [dependency] ++ closures.${dependency}) (dependsOf entry))) byName;
@@ -249,7 +240,7 @@
       })
       built);
   in {
-    inherit packages lock;
+    inherit packages lock entries;
     store = pkgs.runCommand "aihc-store" {} ''
       ${linkCommands (lib.unique (builtins.attrValues packages))}
       mv "$TMPDIR/store" "$out"
@@ -261,23 +252,20 @@
     cache = cacheCommands entries;
   };
 
-  # Build the executables of a local package with the plan of its lock.
-  #
-  # `src` has the package, the other local packages of its lock and the
-  # project file (if any).  aihc runs in `src` with `input` as its input: a
-  # package directory, a main module or a project target.  The core and
-  # Hackage packages come from `forLock`, so a change to the local sources
-  # builds only the local packages.  The executables end up in "$out/bin".
-  buildPackage = {
+  # Run aihc on the local packages of a lock, with the core and Hackage
+  # packages from `forLock`, so a change to the local sources builds only
+  # the local packages.  `src` has the package (or the project with its
+  # packages); `script` runs in a writable copy of it, with the store at
+  # "$TMPDIR/store" and these aihc options in "''${aihcFlags[@]}".
+  buildLocal = {
     name,
     src,
     lockFile ? "${src}/aihc.lock",
-    input ? ".",
-    # The executables to build.  An empty list builds each executable.
-    executables ? [],
+    script,
     # Build all the core and Hackage packages in one derivation (the
     # `dependencies` of `forLock`) instead of one derivation each.
     oneDependencyBuild ? false,
+    passthru ? {},
   }: let
     locked = forLock lockFile;
     storeCommands =
@@ -292,13 +280,88 @@
       ${storeCommands}
       cp -R --no-preserve=mode ${src} "$TMPDIR/source"
       cd "$TMPDIR/source"
-      aihc build ${lib.escapeShellArg input} --locked --offline \
-        --target ${platform.target} --store "$TMPDIR/store" --build-root "$TMPDIR/build" \
-        --output "$out/bin" \
-        ${lib.escapeShellArgs (buildFlags ++ localBuildFlags ++ lib.concatMap (executable: ["--executable" executable]) executables)}
+      aihcFlags=(--locked --offline --target ${platform.target} --store "$TMPDIR/store" --build-root "$TMPDIR/build" ${lib.escapeShellArgs (buildFlags ++ localBuildFlags)})
+      ${script}
     '').overrideAttrs (old: {
-      passthru = old.passthru // { inherit (locked) packages store dependencies; };
+      passthru = old.passthru // { inherit (locked) packages store dependencies; } // passthru;
     });
+
+  # Build the executables of a local package with the plan of its lock.
+  # aihc runs with `input` as its input: a package directory, a main module
+  # or a project target.  The executables end up in "$out/bin".
+  buildPackage = {
+    name,
+    src,
+    lockFile ? "${src}/aihc.lock",
+    input ? ".",
+    # The executables to build.  An empty list builds each executable.
+    executables ? [],
+    oneDependencyBuild ? false,
+    passthru ? {},
+  }: buildLocal {
+    inherit name src lockFile oneDependencyBuild passthru;
+    script = ''
+      aihc build ${lib.escapeShellArg input} "''${aihcFlags[@]}" --output "$out/bin" \
+        ${lib.escapeShellArgs (lib.concatMap (executable: ["--executable" executable]) executables)}
+    '';
+  };
+
+  # Build one test suite of a local package and copy it to "$out/bin".
+  # `aihc test` always runs the test suites it builds, so the test runs as
+  # part of this build too.
+  buildTest = {
+    name,
+    src,
+    lockFile ? "${src}/aihc.lock",
+    package,
+    input ? ".",
+    testSuite,
+    passthru ? {},
+  }: buildLocal {
+    inherit name src lockFile passthru;
+    script = ''
+      aihc test ${lib.escapeShellArg input} "''${aihcFlags[@]}" --test-suite ${lib.escapeShellArg testSuite}
+      # aihc puts the executable under the build root; where depends on the
+      # aihc version, so look for it.
+      exe=$(find "$TMPDIR/build" -type f -name ${lib.escapeShellArg testSuite} -perm -u+x | head -n 1)
+      if [ -z "$exe" ]; then
+        echo "aihc: no executable of the test suite ${testSuite} of ${package} under the build root" >&2
+        find "$TMPDIR/build" -maxdepth 3 >&2
+        exit 1
+      fi
+      mkdir -p "$out/bin"
+      cp "$exe" "$out/bin/"
+    '';
+  };
+
+  # Install the library of a local package and keep its entry, laid out as
+  # an aihc store (`<target directory>/<package>-<version>-<hash>`).  aihc
+  # installs a local package under the build root, not the store.  The entry
+  # is only of use to aihc.
+  buildLibrary = {
+    name,
+    src,
+    lockFile ? "${src}/aihc.lock",
+    input ? ".",
+    package,
+    version,
+    passthru ? {},
+  }: buildLocal {
+    inherit name src lockFile passthru;
+    script = ''
+      aihc install ${lib.escapeShellArg input} "''${aihcFlags[@]}"
+      for entry in "$TMPDIR"/build/*/${package}-${version}*; do
+        if [ -d "$entry" ]; then
+          mkdir -p "$out/$(basename "$(dirname "$entry")")"
+          cp -R "$entry" "$out/$(basename "$(dirname "$entry")")/"
+        fi
+      done
+      if [ ! -d "$out" ]; then
+        echo "aihc: the build of ${name} made no entry for ${package}-${version}" >&2
+        exit 1
+      fi
+    '';
+  };
 
   # The core libraries (aihc-rts, aihc-prim, aihc-base and friends) installed
   # for the native target, with no lock: a core-only plan needs no Hackage.
@@ -311,5 +374,5 @@
       ${lib.escapeShellArgs buildFlags}
   '' + collectCommands "aihc-core-libs");
 in {
-  inherit platform runAihc forLock buildPackage coreLibs;
+  inherit platform runAihc forLock buildLocal buildPackage buildTest buildLibrary coreLibs linkCommands cacheCommands;
 }

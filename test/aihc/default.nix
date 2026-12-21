@@ -1,50 +1,116 @@
-# Build Cabal packages with AIHC from their aihc.lock files (see lib/aihc.nix).
+# AIHC projects (`project { compiler-nix-name = "aihc"; }`, see
+# lib/aihc-project.nix), built from their aihc.lock files.
 #
 # The locks were written for aihc 1.0.2: core entries for the core libraries
 # embedded in aihc, Hackage entries (taken from aihc's own happy lock) with
 # the archive and cabal-file hashes that become fixed-output fetches.  To
-# plan a lock again, run `aihc build . --update` in the package directory.
+# plan a lock again, run the project's `aihcLock.update` app.
 #
 # aihc does not depend on the GHC under test, so `compiler-nix-name` is
 # unused; every compiler's test set evaluates to the same derivations.
-{ stdenv, lib, haskell-nix, haskellLib, testSrc, compiler-nix-name, evalPackages }:
+{ stdenv, lib, haskell-nix, haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem }:
 
 let
-  hello = haskell-nix.aihcPackage {
-    name = "aihc-hello";
+  hello = haskell-nix.project {
+    compiler-nix-name = "aihc";
     src = testSrc "aihc/hello";
+    inherit evalSystem;
   };
 
-  deps = haskell-nix.aihcPackage {
-    name = "aihc-deps";
+  deps = haskell-nix.project {
+    compiler-nix-name = "aihc";
     src = testSrc "aihc/deps";
+    inherit evalSystem;
   };
+
+  # A library and a test suite.
+  libTest = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = testSrc "aihc/lib-test";
+    inherit evalSystem;
+  };
+
+  depsOutput = ''[("brown",1),("dog",1),("end",1),("fox",1),("jumps",1),("lazy",1),("over",1),("quick",1),("the",3)]'';
+
+  # Fails at evaluation: the lock has no plan for this platform.
+  missingSection = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = testSrc "aihc/hello";
+    lockFile = ./missing-section.lock;
+    inherit evalSystem;
+  };
+
+  # Fails at evaluation: a cabal project option.
+  unsupportedOption = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = testSrc "aihc/hello";
+    index-state = "2026-12-01T00:00:00Z";
+    inherit evalSystem;
+  };
+
+  fails = x: !(builtins.tryEval (builtins.seq x.drvPath null)).success;
+
+  # The shell has aihc and a store with every locked dependency, so a plain
+  # `aihc build` works offline in it.
+  shellTest = deps.shell.overrideAttrs (_: {
+    name = "aihc-shell-test";
+    buildCommand = ''
+      export HOME=$TMPDIR TERM=dumb LANG=C.UTF-8 LC_ALL=C.UTF-8
+      export AIHC_CACHE_HOME=$TMPDIR/aihc-shell
+      eval "$shellHook"
+      cp -R --no-preserve=mode ${testSrc "aihc/deps"} $TMPDIR/src
+      cd $TMPDIR/src
+      # -O1 is the project's `buildFlags`, which the store entries were built
+      # with: the dependencies must come from the store, not be rebuilt.
+      aihc build . -O1 --locked --offline --build-root $TMPDIR/build --output $TMPDIR/bin 2>&1 | tee $TMPDIR/log
+      if grep -E '^build +(containers|mtl|aihc-base)-' $TMPDIR/log; then
+        echo "the shell rebuilt a dependency that its store has" >&2
+        exit 1
+      fi
+      [ "$($TMPDIR/bin/aihc-deps)" = '${depsOutput}' ]
+      touch $out
+    '';
+  });
 
 in lib.recurseIntoAttrs {
-  # The release executable exists only for these systems, and aihc generates
-  # native code only for them.
+  # aihc generates native code for these systems only.
   meta.disabled = haskellLib.isCrossHost
     || !builtins.elem stdenv.hostPlatform.system [ "aarch64-darwin" "x86_64-linux" ];
+
+  inherit shellTest;
 
   run = stdenv.mkDerivation {
     name = "aihc-test";
 
-    buildCommand = ''
+    buildCommand =
+      assert lib.assertMsg (fails missingSection.hsPkgs.aihc-hello.components.exes.aihc-hello)
+        "a lock without a plan for the platform should fail to evaluate";
+      assert lib.assertMsg (fails unsupportedOption.hsPkgs.aihc-hello.components.exes.aihc-hello)
+        "an AIHC project with a cabal project option should fail to evaluate";
+      ''
       printf "checking the aihc hello world... " >& 2
-      [ "$(${hello}/bin/aihc-hello)" = "Hello from AIHC" ]
+      [ "$(${hello.hsPkgs.aihc-hello.components.exes.aihc-hello.exePath})" = "Hello from AIHC" ]
       echo ok >& 2
 
       printf "checking the aihc build with containers and mtl... " >& 2
-      [ "$(${deps}/bin/aihc-deps)" = '[("brown",1),("dog",1),("end",1),("fox",1),("jumps",1),("lazy",1),("over",1),("quick",1),("the",3)]' ]
+      [ "$(${deps.hsPkgs.aihc-deps.components.exes.aihc-deps.exePath})" = '${depsOutput}' ]
+      echo ok >& 2
+
+      printf "checking the flake outputs... " >& 2
+      [ "$(${deps.flake'.packages."aihc-deps:exe:aihc-deps"}/bin/aihc-deps)" = '${depsOutput}' ]
+      [ -x ${deps.flake'.apps.aihc-lock-update.program} ]
+      echo ok >& 2
+
+      printf "checking a library and a test suite... " >& 2
+      [ -d ${libTest.hsPkgs.aihc-lib-test.components.library}/*/aihc-lib-test-0.1.0.0 ]
+      grep -q 'greet-test passed' ${libTest.flake'.checks."aihc-lib-test:test:greet-test"}
       echo ok >& 2
 
       touch $out
     '';
 
     passthru = {
-      inherit hello deps;
-      # Per-package store entries of the `deps` lock.
-      inherit (deps) packages;
+      inherit hello deps libTest;
     };
   };
 }
