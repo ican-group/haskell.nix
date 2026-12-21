@@ -8,7 +8,7 @@
 #
 # aihc does not depend on the GHC under test, so `compiler-nix-name` is
 # unused; every compiler's test set evaluates to the same derivations.
-{ stdenv, lib, haskell-nix, haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem }:
+{ stdenv, lib, haskell-nix, haskellLib, pkgsCross, testSrc, compiler-nix-name, evalPackages, evalSystem }:
 
 let
   hello = haskell-nix.project {
@@ -48,6 +48,21 @@ let
     inherit evalSystem;
   };
 
+  # Fails at evaluation: a Hackage entry of the lock depends on a local
+  # package, which haskell.nix cannot build.
+  localDependency = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = testSrc "aihc/hello";
+    lockFile = ./local-dep.lock;
+    inherit evalSystem;
+  };
+
+  # Fails at evaluation: cross compilation is not supported.
+  crossPackage = pkgsCross.aarch64-multiplatform.haskell-nix.aihcPackage {
+    name = "aihc-hello";
+    src = testSrc "aihc/hello";
+  };
+
   fails = x: !(builtins.tryEval (builtins.seq x.drvPath null)).success;
 
   # The shell has aihc and a store with every locked dependency, so a plain
@@ -62,6 +77,10 @@ let
       cd $TMPDIR/src
       # -O1 is the project's `buildFlags`, which the store entries were built
       # with: the dependencies must come from the store, not be rebuilt.
+      # Going to another project's shell and back must give this project's
+      # store again.
+      eval "${hello.shell.shellHook}"
+      eval "$shellHook"
       aihc build . -O1 --locked --offline --build-root $TMPDIR/build --output $TMPDIR/bin 2>&1 | tee $TMPDIR/log
       if grep -E '^build +(containers|mtl|aihc-base)-' $TMPDIR/log; then
         echo "the shell rebuilt a dependency that its store has" >&2
@@ -87,6 +106,12 @@ in lib.recurseIntoAttrs {
         "a lock without a plan for the platform should fail to evaluate";
       assert lib.assertMsg (fails unsupportedOption.hsPkgs.aihc-hello.components.exes.aihc-hello)
         "an AIHC project with a cabal project option should fail to evaluate";
+      assert lib.assertMsg (fails localDependency.hsPkgs.aihc-hello.components.exes.aihc-hello)
+        "a lock with a Hackage entry that depends on a local package should fail to evaluate";
+      assert lib.assertMsg (fails crossPackage)
+        "a cross aihcPackage should fail to evaluate";
+      assert lib.assertMsg (libTest.hsPkgs.aihc-lib-test.components.exes ? GreetTool)
+        "the mixed-case executable of a CRLF .cabal file should be a component";
       ''
       printf "checking the aihc hello world... " >& 2
       [ "$(${hello.hsPkgs.aihc-hello.components.exes.aihc-hello.exePath})" = "Hello from AIHC" ]
@@ -104,6 +129,13 @@ in lib.recurseIntoAttrs {
       printf "checking a library and a test suite... " >& 2
       [ -d ${libTest.hsPkgs.aihc-lib-test.components.library}/*/aihc-lib-test-0.1.0.0 ]
       grep -q 'greet-test passed' ${libTest.flake'.checks."aihc-lib-test:test:greet-test"}
+      [ "$(${libTest.hsPkgs.aihc-lib-test.components.exes.GreetTool.exePath})" = "Hello, GreetTool!" ]
+      echo ok >& 2
+
+      printf "checking that no output has a build cache... " >& 2
+      for p in ${lib.concatStringsSep " " (lib.unique (builtins.attrValues deps.aihcLock.packages))} ${libTest.hsPkgs.aihc-lib-test.components.library}; do
+        [ ! -e $p/cas ]
+      done
       echo ok >& 2
 
       touch $out

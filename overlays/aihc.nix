@@ -2,7 +2,8 @@
 # (https://github.com/ai-haskell-compiler/aihc).
 #
 #   haskell-nix.aihc            -- aihc built from source by GHC (haskell.nix project)
-#   haskell-nix.aihc-bin        -- the prebuilt release executable
+#   haskell-nix.aihc-bin        -- the prebuilt release executable (the default
+#                                  of aihcPackage and aihcProject: no IFD)
 #   haskell-nix.aihcFromSource  -- `aihc` with a different GHC / project arguments
 #   haskell-nix.aihcLib         -- the lock driven builder (see lib/aihc.nix)
 #   haskell-nix.aihc-core-libs  -- the core libraries installed into an aihc store
@@ -109,7 +110,20 @@ let
 
   aihc = aihcFromSource {};
 
-  aihcLib = args: import ../lib/aihc.nix ({ pkgs = final; aihc = aihc-bin; } // args);
+  # `aihcFromSource` and the haskell.nix-built tools per eval system, so the
+  # projects that share an eval system share one evaluation of each.
+  aihcFromSourceFor = lib.genAttrs lib.systems.flakeExposed (evalSystem: aihcFromSource { inherit evalSystem; });
+  aihcBuildToolsFor = lib.genAttrs lib.systems.flakeExposed (evalSystem:
+    let tool = name: version: final.haskell-nix.tool' evalSystem "ghc912" name version;
+    in {
+      happy = tool "happy" "2.1.5";
+      alex = tool "alex" "3.5.2.0";
+      hsc2hs = tool "hsc2hs" "0.68.10";
+    });
+
+  # aihc runs on the build platform, so the default is the build platform's
+  # release.
+  aihcLib = args: import ../lib/aihc.nix ({ pkgs = final; aihc = final.buildPackages.haskell-nix.aihc-bin; } // args);
 
   # `aihcPackage { src; ... }` builds the executables of the Cabal package in
   # `src` with the plan of its aihc.lock.  The builder options of
@@ -123,7 +137,7 @@ let
       ({ inherit name; } // lib.getAttrs (builtins.filter (n: args ? ${n}) packageArgNames) args);
 in {
   haskell-nix = prev.haskell-nix // {
-    inherit aihc aihc-bin aihcFromSource aihcLib aihcPackage;
+    inherit aihc aihc-bin aihcFromSource aihcFromSourceFor aihcBuildToolsFor aihcLib aihcPackage;
     aihc-core-libs = (aihcLib {}).coreLibs;
   };
 }
