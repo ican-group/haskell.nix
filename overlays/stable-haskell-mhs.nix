@@ -130,6 +130,21 @@ let
 
   mkMicroHs = import ../compiler/microhs/mk-microhs.nix { inherit lib stdenv; };
 
+  # Shell lines that lift the C stack limit for MicroHs-built programs, which
+  # recurse on the C stack: to unlimited, else to the hard limit (finite on
+  # macOS, 65532 KB, or under a systemd LimitSTACK).  Warns on stderr when
+  # the result is below what #207 runs Stage 2 with (`ulimit -s 65536`; on
+  # macOS the link-time -stack_size sizes the main thread instead, so its
+  # 65532 KB maximum is accepted).
+  liftStack = ''
+    ulimit -s unlimited 2>/dev/null || ulimit -s "$(ulimit -Hs)" 2>/dev/null || true
+    case "$(ulimit -s)" in
+      unlimited) ;;
+      *) [ "$(ulimit -s)" -ge 65532 ] ||
+           echo "warning: C stack limit is $(ulimit -s) KB (hard limit $(ulimit -Hs) KB); MicroHs-built programs may segfault" >&2 ;;
+    esac
+  '';
+
   # The stage-0 (C bootstrap) mhs cannot compile the patched GHC/Generics.hs,
   # so the self-compile puts upstream's copy first on its search path.
   stage0Shim = pkgs.runCommand "microhs-stage0-shim" { } ''
@@ -318,7 +333,7 @@ let
       export CABAL_MHS_SRC=$TMPDIR/cabal-mhs-src
 
       # mhs recurses on the C stack (see the script's own ulimit comment).
-      ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 || true
+      ${liftStack}
 
       MHS_HEAP=700M bash bootstrap/mhs/build-stage1-mhs.sh tools
       for st in ${lib.concatStringsSep " " stage1Stages}; do
@@ -389,8 +404,12 @@ let
                  then "+RTS -j -H250M -K16M -g140M -RTS"
                  else "+RTS -j -H250M -K48M -g140M -RTS";
         raw = ghcMhsStage1Build;
+        ghcWrapper = name: extra: pkgs.writeShellScript name ''
+          ${liftStack}
+          exec ${raw}/bin/ghc.bin ${ghcRts} ${extra} "$@" -j1
+        '';
     in pkgs.runCommand "ghc914-sh-mhs-stage1-${raw.version}" {
-      passthru = { inherit microhsGhcBoot; build = raw; };
+      passthru = { inherit microhsGhcBoot liftStack; build = raw; };
       meta.platforms = raw.meta.platforms;
     } ''
       mkdir -p $out/bin $out/libexec
@@ -398,17 +417,10 @@ let
       for f in ${raw}/bin/*; do
         case "$(basename $f)" in ghc) ;; *) ln -s $f $out/bin/ ;; esac
       done
-      wrap() {
-        { echo "#!${pkgs.runtimeShell}"
-          echo "ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 2>/dev/null || true"
-          echo "exec ${raw}/bin/ghc.bin ${ghcRts} $2 \"\$@\" -j1"
-        } > $1
-        chmod +x $1
-      }
       # libexec/ghc: no -B, for wrappers that pass their own (the ghc914-sh
       # stage1Compiler); bin/ghc: -B<prefix>/lib.
-      wrap $out/libexec/ghc ""
-      wrap $out/bin/ghc "-B${raw}/lib"
+      ln -s ${ghcWrapper "ghc-mhs-libexec" ""} $out/libexec/ghc
+      ln -s ${ghcWrapper "ghc-mhs" "-B${raw}/lib"} $out/bin/ghc
       $out/bin/ghc --numeric-version
     '';
 

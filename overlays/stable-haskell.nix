@@ -1039,7 +1039,7 @@ let
   # to `$0`, and mhs programs need the C stack limit lifted (see
   # overlays/stable-haskell-mhs.nix).
   mhsTool = name: pkgs.writeShellScriptBin name ''
-    ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 2>/dev/null || true
+    ${mhsStage1.liftStack}
     exec ${mhsStage1.build}/bin/${name} "$@"
   '';
   alexTool  = if mhsBoot then mhsTool "alex" else pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
@@ -1287,8 +1287,10 @@ let
     else if mhsQuick
     # `libexec/ghc` is the mhs ghc with its RTS flags but no -B (the
     # wrapper below passes its own).
+    # The other tools go through `mhsTool` for its stack lift (a symlink to
+    # the Stage 1 binary would run without it).
     then (if exe == "ghc" then "${mhsStage1}/libexec/ghc"
-          else "${mhsStage1}/bin/${exe}")
+          else "${mhsTool exe}/bin/${exe}")
     else if mhsBoot
     # The quick Stage 2's executables (built by the mhs Stage 1).
     then mhsQuickBuilt.stage2Project.hsPkgs.${pkg}.components.exes.${exe}.exePath
@@ -1302,10 +1304,27 @@ let
   # settings put in ghc-toolchain-bin's form for the edits that follow
   # (fixRtsWays, addTargetDials, the x86_64 -mno-avx2 sed): `"key","value"`
   # with no space, the toolchain's `RTS ways`, and no per-target dials.
+  #
+  # It honours the call's other arguments as ghc-toolchain-bin would: the
+  # `--cc`/`--cxx` commands replace the probed ones, each `--cc-link-opt` is
+  # appended to "C compiler link flags" (darwin's `-fuse-ld=<ld64.lld>`), and
+  # `--triple` must name the architecture the settings were probed for.  Any
+  # other argument is an error, so a new one in that call is not dropped
+  # unnoticed.
   mhsToolchainSettings = pkgs.writeShellScript "ghc-toolchain-bin-mhs" ''
-    out=
+    set -euo pipefail
+    out= triple= cc= cxx= linkOpts=
     while [ $# -gt 0 ]; do
-      if [ "$1" = -o ]; then out=$2; shift; fi
+      case "$1" in
+        -o) out=$2; shift ;;
+        --triple) triple=$2; shift ;;
+        --cc) cc=$2; shift ;;
+        --cxx) cxx=$2; shift ;;
+        --cc-link-opt=*) linkOpts="$linkOpts ''${1#--cc-link-opt=}" ;;
+        --cc-link-opt) linkOpts="$linkOpts $2"; shift ;;
+        --disable-ld-override|--output-settings) ;;
+        *) echo "ghc-toolchain-bin-mhs: unsupported argument: $1" >&2; exit 1 ;;
+      esac
       shift
     done
     dir=$(dirname "$out")
@@ -1318,6 +1337,23 @@ let
       -e '/"target is profiled"/d' -e '/"target ships profiling libraries"/d' \
       -e 's/^\]$/,("RTS ways","${shRtsWays.fromToolchain}")\n]/' \
       "$out"
+    if [ -n "$triple" ] && ! grep -qF "(\"target platform string\",\"''${triple%%-*}-" "$out"; then
+      echo "ghc-toolchain-bin-mhs: the MicroHs Stage 1 settings are not for --triple $triple:" >&2
+      grep -F '"target platform string"' "$out" >&2
+      exit 1
+    fi
+    if [ -n "$cc" ]; then
+      sed -i "s|(\"C compiler command\",\"[^\"]*\")|(\"C compiler command\",\"$cc\")|" "$out"
+    fi
+    if [ -n "$cxx" ]; then
+      sed -i "s|(\"C++ compiler command\",\"[^\"]*\")|(\"C++ compiler command\",\"$cxx\")|" "$out"
+    fi
+    if [ -n "$linkOpts" ]; then
+      sed -i "s|(\"C compiler link flags\",\"\([^\"]*\)\")|(\"C compiler link flags\",\"\1$linkOpts\")|" "$out"
+    fi
+    for k in "C compiler command" "C++ compiler command" "C compiler link flags"; do
+      grep -qF "(\"$k\"," "$out" || { echo "ghc-toolchain-bin-mhs: no \"$k\" in $out" >&2; exit 1; }
+    done
   '';
 
   # Programs rts's configure locates via AC_PATH_PROG (DERIVE_CONSTANTS,
