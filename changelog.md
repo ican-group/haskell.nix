@@ -4,25 +4,28 @@ that will impact users.
 ## December 21, 2026
 
   * AIHC (https://github.com/ai-haskell-compiler/aihc), the AI written
-    Haskell compiler, is available.  `haskell-nix.aihc` is aihc 1.0.2
-    built from source by GHC (`haskell-nix.aihcFromSource` takes a
-    different `compiler-nix-name`), `haskell-nix.aihc-bin` is the
-    prebuilt release (aarch64-darwin and x86_64-linux only).  aihc is not
-    GHC compatible and not a `compiler-nix-name`: build a Cabal package
-    with `haskell-nix.project { compiler-nix-name = "aihc"; src = ./.; }`
-    (or `haskell-nix.aihcProject`), which follows the committed `aihc.lock`
-    of the project; its `aihcLock.update` app (flake app
-    `aihc-lock-update`) plans the lock for each aihc target.  The project
-    has `hsPkgs.<pkg>.components.{library,exes,tests}`, `checks`, `flake'`
-    and `shellFor` (aihc with a store of every locked dependency, so
+    Haskell compiler, is available.  `haskell-nix.aihc-bin` is the
+    prebuilt aihc 1.0.2 release (aarch64-darwin and x86_64-linux only, the
+    two platforms aihc generates native code for), `haskell-nix.aihc` is
+    aihc built from source by GHC (`haskell-nix.aihcFromSource` takes a
+    different `compiler-nix-name`).  Build a Cabal package with
+    `haskell-nix.project { compiler-nix-name = "aihc"; src = ./.; }` (or
+    `haskell-nix.aihcProject`), which follows the committed `aihc.lock` of
+    the project; its `aihcLock.update` app (flake app `aihc-lock-update`)
+    plans the lock for each aihc target.  The project has
+    `hsPkgs.<pkg>.components.{library,exes,tests}`, `checks`, `flake'` and
+    `shellFor` (aihc with a store of every locked dependency, so
     `aihc build` works offline).  Cabal and Stack project options are
     rejected with one error.  Cross compilation is not supported yet.
-    `haskell-nix.aihcPackage { src = ./.; }` is the lower-level builder.
     Each core and Hackage package of the lock is its own derivation and
     every Hackage download is a fixed-output fetch, so aihc runs
-    `--locked --offline` in the sandbox and evaluation needs no IFD.
-    `haskell-nix.aihc-core-libs` is the aihc store with just the core
-    libraries.
+    `--locked --offline` in the sandbox.  By default a project uses
+    `aihc-bin` and nixpkgs' happy, alex and hsc2hs, and evaluation needs no
+    import from derivation; `aihcFromSource = true` and
+    `buildToolsFromSource = true` build them with haskell.nix instead,
+    which does.  `haskell-nix.aihcPackage { src = ./.; }` is the
+    lower-level builder and `haskell-nix.aihc-core-libs` is the aihc store
+    with just the core libraries.
 
 ## December 18, 2026
 

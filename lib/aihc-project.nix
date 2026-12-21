@@ -86,16 +86,19 @@ in haskellLib.evalProjectModule ../modules/aihc-project.nix (userModules ++ [ st
 
     hostPlatform = pkgs.stdenv.hostPlatform;
     isCross = hostPlatform != pkgs.stdenv.buildPlatform;
-    # aihc runs on the build platform.
-    aihc = if config.aihc != null then config.aihc else pkgs.buildPackages.haskell-nix.aihc;
+    # aihc and the tools run on the build platform.  The defaults (the aihc
+    # release and nixpkgs' tools) need no import from derivation; aihc built
+    # by GHC and haskell.nix-built tools are a cabalProject' each, so they do.
+    aihc =
+      if config.aihc != null then config.aihc
+      else if config.aihcFromSource then pkgs.buildPackages.haskell-nix.aihcFromSourceFor.${config.evalSystem}
+      else pkgs.buildPackages.haskell-nix.aihc-bin;
 
-    tool = name: version:
-      pkgs.buildPackages.haskell-nix.tool' config.evalSystem "ghc912" name version;
-    buildTools = {
-      happy = tool "happy" "2.1.5";
-      alex = tool "alex" "3.5.2.0";
-      hsc2hs = tool "hsc2hs" "0.68.10";
-    } // config.buildTools;
+    buildTools =
+      (if config.buildToolsFromSource
+        then pkgs.buildPackages.haskell-nix.aihcBuildToolsFor.${config.evalSystem}
+        else { inherit (pkgs.buildPackages.haskellPackages) happy alex hsc2hs; })
+      // config.buildTools;
 
     aihcLib =
       if isCross
@@ -142,14 +145,18 @@ in haskellLib.evalProjectModule ../modules/aihc-project.nix (userModules ++ [ st
         in if found != [] then builtins.head found
           else throw "haskell-nix.aihcProject': no ${name}.cabal for the local package ${name} of the lock in ${lib.concatStringsSep ", " candidates}; set `packageDirs.${name}`.");
 
-    # The component names of a `.cabal` file, from its section headers.
+    # The component names of a `.cabal` file, from its section headers.  The
+    # keywords are case-insensitive, the names are not; a CRLF file leaves a
+    # \r at the end of each line.
     cabalComponents = text:
       let
-        lines = map lib.toLower (lib.splitString "\n" text);
-        named = kind: lib.concatMap (l:
-          let m = builtins.match "${kind}[ \t]+([a-z0-9._-]+)[ \t]*" l; in lib.optional (m != null) (builtins.head m)) lines;
+        lines = map (lib.removeSuffix "\r") (lib.splitString "\n" text);
+        sections = lib.concatMap (l:
+          let m = builtins.match "([A-Za-z-]+)([ \t]+([A-Za-z0-9._-]+))?[ \t]*" l;
+          in lib.optional (m != null) { kind = lib.toLower (builtins.elemAt m 0); name = builtins.elemAt m 2; }) lines;
+        named = kind: map (sec: sec.name) (builtins.filter (sec: sec.kind == kind && sec.name != null) sections);
       in {
-        library = builtins.any (l: builtins.match "library[ \t]*" l != null) lines;
+        library = builtins.any (sec: sec.kind == "library" && sec.name == null) sections;
         exes = named "executable";
         tests = named "test-suite";
       };
@@ -238,14 +245,14 @@ in haskellLib.evalProjectModule ../modules/aihc-project.nix (userModules ++ [ st
           XDG_CACHE_HOME="$AIHC_CACHE_HOME"
           TMPDIR="$AIHC_CACHE_HOME/aihc"
           mkdir -p "$TMPDIR"
-          if [ ! -e "$TMPDIR/.filled-${builtins.baseNameOf (toString locked.store)}" ]; then
+          # One marker holds the store the directory was filled from, so going
+          # from one project's shell to another's and back refills it.
+          if [ "$(cat "$TMPDIR/.filled" 2>/dev/null || true)" != ${locked.store} ]; then
             rm -rf "$TMPDIR/store"
             ${aihcLib.linkCommands [ locked.store ]}
-            # Each aihc process writes its build cache here.
-            rm -rf "$TMPDIR/store/cas"
             rm -rf "$TMPDIR/hackage" "$TMPDIR/hackage-query"
             ${locked.cache}
-            touch "$TMPDIR/.filled-${builtins.baseNameOf (toString locked.store)}"
+            echo ${locked.store} > "$TMPDIR/.filled"
           fi
         '';
       in

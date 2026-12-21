@@ -10,6 +10,14 @@ library
   build-depends:    base
   default-language: Haskell2010
 
+-- A mixed-case executable name, and this file has CRLF line endings: the
+-- component names are read from it at evaluation.
+Executable GreetTool
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  build-depends:    base, aihc-lib-test
+  default-language: Haskell2010
+
 test-suite greet-test
   type:             exitcode-stdio-1.0
   main-is:          Main.hs

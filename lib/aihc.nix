@@ -53,7 +53,13 @@
   aihcPlatforms = import ./aihc-platforms.nix { inherit lib; };
   inherit (pkgs) lib;
 
-  platform = aihcPlatforms.forPlatform pkgs.stdenv.hostPlatform;
+  # aihc (and so `aihc`, given by the caller) runs on the build platform and
+  # generates native code for the host platform.  haskell.nix does not set
+  # up a cross toolchain (linker, C library) for that yet.
+  platform =
+    if pkgs.stdenv.hostPlatform != pkgs.stdenv.buildPlatform
+      then throw "aihc: cross compilation is not supported yet (the build platform is ${pkgs.stdenv.buildPlatform.config}, the host ${pkgs.stdenv.hostPlatform.config})"
+      else aihcPlatforms.forPlatform pkgs.stdenv.hostPlatform;
 
   release = entry: "${entry.name}-${entry.version}";
   hackageUrl = entry: "https://hackage.haskell.org/package/${release entry}";
@@ -109,12 +115,17 @@
     ${lib.concatMapStrings (entry: "  ${renderValue entry},\n") entries}]
   '';
 
+  # `cas` in an aihc store is not a store entry: it is the build cache that
+  # each aihc process writes to.  It is neither linked into a store nor kept
+  # in an output.
+
   # Shell commands that add links to the entries of each store to the store
   # at "$TMPDIR/store".
   linkCommands = stores: ''
     mkdir -p "$TMPDIR/store"
     for store in ${lib.concatStringsSep " " stores}; do
       for directory in "$store"/*; do
+        [ "$(basename "$directory")" = cas ] && continue
         mkdir -p "$TMPDIR/store/$(basename "$directory")"
         for entry in "$directory"/*; do
           ln -s "$entry" "$TMPDIR/store/$(basename "$directory")/$(basename "$entry")"
@@ -128,6 +139,7 @@
   collectCommands = name: ''
     cd "$TMPDIR/store"
     for directory in *; do
+      [ "$directory" = cas ] && continue
       for entry in "$directory"/*; do
         if [ ! -L "$entry" ] && [ -d "$entry" ]; then
           mkdir -p "$out/$directory"
@@ -213,7 +225,15 @@
       entries);
     built = builtins.filter (entry: entry.source != "local") entries;
 
-    dependsOf = entry: entry.depends or (throw "aihc: ${entry.name} has no depends key in the lock; ${lockUpdateHint}");
+    # A core or Hackage entry is built in a derivation of its own, from the
+    # lock alone, so it cannot depend on a local package (whose source is in
+    # the project).  Say so, rather than fail on a missing attribute.
+    dependsOf = entry:
+      let depends = entry.depends or (throw "aihc: ${entry.name} has no depends key in the lock; ${lockUpdateHint}");
+          locals = builtins.filter (dependency: (byName.${dependency}.source or "") == "local") depends;
+      in if entry.source != "local" && locals != []
+        then throw "aihc: ${release entry} (${entry.source}) depends on the local package(s) ${lib.concatStringsSep ", " locals} in ${toString lockFile}; haskell.nix builds each core and Hackage package of a lock without the local sources, so it cannot build this plan"
+        else depends;
     # The transitive dependencies of each entry.  The attribute set is lazy,
     # so each closure is computed once.
     closures = builtins.mapAttrs (_: entry: lib.unique (lib.concatMap (dependency: [dependency] ++ closures.${dependency}) (dependsOf entry))) byName;
@@ -335,9 +355,10 @@
   };
 
   # Install the library of a local package and keep its entry, laid out as
-  # an aihc store (`<target directory>/<package>-<version>-<hash>`).  aihc
-  # installs a local package under the build root, not the store.  The entry
-  # is only of use to aihc.
+  # an aihc store: `<target directory>/<package>-<version>`.  aihc installs a
+  # local package under the build root, not the store, and without the hash
+  # suffix that the entries of the store have (the glob takes either).  The
+  # entry is only of use to aihc.
   buildLibrary = {
     name,
     src,

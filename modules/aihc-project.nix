@@ -24,11 +24,29 @@ with types;
     aihc = mkOption {
       type = nullOr package;
       default = null;
-      defaultText = literalExpression "pkgs.buildPackages.haskell-nix.aihc";
-      example = literalExpression "pkgs.buildPackages.haskell-nix.aihc-bin";
+      defaultText = literalExpression "pkgs.buildPackages.haskell-nix.aihc-bin";
       description = ''
-        The aihc compiler.  It runs on the build platform.  The default is
-        aihc built from source by GHC.
+        The aihc compiler.  It runs on the build platform.  By default it is
+        the prebuilt aihc release (`haskell-nix.aihc-bin`), or with
+        `aihcFromSource` aihc built from source by GHC.
+      '';
+    };
+    aihcFromSource = mkOption {
+      type = bool;
+      default = false;
+      description = ''
+        Use aihc built from source by GHC (`haskell-nix.aihcFromSource`, with
+        the project's `evalSystem`) instead of the prebuilt release.  That is
+        a cabal project, so evaluation then needs import from derivation.
+      '';
+    };
+    buildToolsFromSource = mkOption {
+      type = bool;
+      default = false;
+      description = ''
+        Build happy, alex and hsc2hs with haskell.nix (and GHC) instead of
+        taking them from nixpkgs.  Evaluation then needs import from
+        derivation.
       '';
     };
     buildFlags = mkOption {
@@ -58,7 +76,8 @@ with types;
       description = ''
         Overrides for the Haskell build tools that aihc runs on `.y`, `.x`
         and `.hsc` sources: `happy`, `alex` and `hsc2hs`.  By default they
-        are built by haskell.nix.  `null` leaves a tool out.
+        are nixpkgs' builds (see also `buildToolsFromSource`).  `null`
+        leaves a tool out.
       '';
     };
     packageDirs = mkOption {
