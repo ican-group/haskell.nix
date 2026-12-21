@@ -224,7 +224,8 @@ let
       git perl python3 autoconf automake gnum4 which file
       stdenv.cc.bintools.bintools
     ];
-    buildInputs = [ pkgs.gmp pkgs.zlib pkgs.libffi pkgs.ncurses ];
+    # openssl: ghc-pkg (via cabal's mhs-compat-shims) links -lcrypto.
+    buildInputs = [ pkgs.gmp pkgs.zlib pkgs.libffi pkgs.ncurses pkgs.openssl ];
     dontConfigure = true;
 
     # The scripts and the tool wrappers they write start with
