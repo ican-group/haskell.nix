@@ -1,18 +1,29 @@
 # MicroHs (overlays/microhs.nix).
 #
 #   * `hello` compiles and runs a program with `haskell-nix.microhs`.
-#   * `no-implicit-prelude` checks augustss/MicroHs#609: with -XNoImplicitPrelude
-#     on the command line a module can define its own `map`, and a Prelude
-#     name it does not import is undefined.
+#   * `no-implicit-prelude` checks -XNoImplicitPrelude on the command line
+#     (augustss/MicroHs#609 and our extensions of it, see the patch): a module
+#     can import its own `map` without it clashing with the Prelude's, a
+#     Prelude name it does not import is undefined, every module named on the
+#     command line gets it in either order, a saved (-C) cache entry compiled
+#     without the flag is not reused with it, and --interactive honours it.
 #   * `package` builds a Cabal package (a library and an executable using it,
 #     with `split` from Hackage) with `microhsPackage` and runs the executable.
+#   * `package-no-implicit-prelude` builds a package whose exposed modules
+#     import one another with `mhs-options: -XNoImplicitPrelude`.
+#   * `package-microhs` checks, at evaluation, that a `microhsPackage` built
+#     with another MicroHs gets that MicroHs's ghc-compat and refuses
+#     dependencies built with a different one.
 #
-# None of this depends on the GHC under test, so it runs for one compiler only,
-# and only natively (MicroHs is built for the build platform here).
-{ stdenv, lib, haskell-nix, testSrc, compiler-nix-name, evalPackages }:
+# None of this depends on the GHC under test, so it runs for one compiler only.
+# MicroHs is native only: under a cross nixpkgs the overlay throws, and
+# `cross-refused` checks that it does.
+{ stdenv, lib, haskell-nix, buildPackages, testSrc, compiler-nix-name, evalPackages }:
 
 let
   inherit (haskell-nix) microhs microhsPackage microhsHackagePackage microhsHackage;
+
+  isCross = stdenv.hostPlatform != stdenv.buildPlatform;
 
   src = testSrc "microhs";
 
@@ -28,6 +39,24 @@ let
     depends = [ microhsHackage.ghc-compat split ];
   };
 
+  pkgNoPrelude = microhsPackage {
+    src = testSrc "microhs/pkg-noprelude";
+    pname = "microhs-noprelude";
+    version = "0.1.0.0";
+  };
+
+  # A different MicroHs derivation (only evaluated, never built here).
+  otherMicrohs = microhs.override { doCheck = false; };
+  otherPkg = microhsPackage {
+    src = testSrc "microhs/pkg-noprelude";
+    microhs = otherMicrohs;
+  };
+  mixedPkg = microhsPackage {
+    src = testSrc "microhs/pkg-noprelude";
+    microhs = otherMicrohs;
+    depends = [ microhsHackage.ghc-compat ];
+  };
+
   # mhs keeps its compilation cache under $HOME.
   mhsTest = name: script: stdenv.mkDerivation {
     inherit name src;
@@ -41,28 +70,50 @@ let
     '';
   };
 
-in lib.recurseIntoAttrs {
-  meta.disabled = stdenv.hostPlatform != stdenv.buildPlatform
-    || compiler-nix-name != haskell-nix.resolve-compiler-name "ghc96";
+  # `cmd` must fail with `msg` on stderr.
+  mustFail = cmd: msg: ''
+    if ${cmd} 2> err; then
+      echo "succeeded, but should have failed: ${cmd}" >&2
+      exit 1
+    fi
+    grep -q ${lib.escapeShellArg msg} err || { cat err >&2; exit 1; }
+  '';
 
+in lib.recurseIntoAttrs ({
+  meta.disabled = compiler-nix-name != haskell-nix.resolve-compiler-name "ghc96";
+} // (if isCross then {
+  cross-refused =
+    assert !(builtins.tryEval microhs.drvPath).success;
+    assert !(builtins.tryEval pkg.drvPath).success;
+    buildPackages.runCommand "microhs-cross-refused" {} "touch $out";
+} else {
   hello = mhsTest "microhs-hello" ''
     mhs Hello.hs -ohello
     [ "$(./hello)" = "Hello from MicroHs" ]
   '';
 
   no-implicit-prelude = mhsTest "microhs-no-implicit-prelude" ''
-    mhs -XNoImplicitPrelude NoPrelude.hs -onoprelude
-    [ "$(./noprelude)" = "NoImplicitPrelude OK" ]
+    mhs -XNoImplicitPrelude UseMine.hs -ousemine
+    [ "$(./usemine)" = "UseMine OK" ]
+    # Without the flag the Prelude's map is there too.
+    ${mustFail "mhs UseMine.hs -ousemine2" "ambiguous value: map"}
 
-    if mhs -XNoImplicitPrelude NoPreludeUndefined.hs -oundefined 2> err; then
-      echo "NoPreludeUndefined.hs compiled with -XNoImplicitPrelude" >&2
-      exit 1
-    fi
-    grep -q "undefined value: print" err || { cat err >&2; exit 1; }
-
-    # ... and without the flag the Prelude is there as usual.
+    ${mustFail "mhs -XNoImplicitPrelude NoPreludeUndefined.hs -oundefined" "undefined value: print"}
     mhs NoPreludeUndefined.hs -odefined
     [ "$(./defined)" = "()" ]
+
+    # Every module on the command line, whichever is reached first.
+    mhs -XNoImplicitPrelude -fno-code TopA TopB
+    mhs -XNoImplicitPrelude -fno-code TopB TopA
+
+    # A saved cache entry compiled with the Prelude is not reused without it.
+    mhs -Cmode.mhscache NoPreludeUndefined -ocached
+    [ "$(./cached)" = "()" ]
+    ${mustFail "mhs -Cmode.mhscache -XNoImplicitPrelude NoPreludeUndefined -ocached2" "undefined value: print"}
+
+    # The modules named for --interactive are command-line modules too.
+    ires=$(printf 'main\n:quit\n' | mhs -q --stdin -XNoImplicitPrelude --interactive UseMine 2>&1)
+    echo "$ires" | grep -q "UseMine OK" || { echo "$ires" >&2; exit 1; }
   '';
 
   package = stdenv.mkDerivation {
@@ -74,4 +125,21 @@ in lib.recurseIntoAttrs {
     '';
     passthru = { inherit pkg split; };
   };
-}
+
+  package-no-implicit-prelude = stdenv.mkDerivation {
+    name = "microhs-package-no-implicit-prelude";
+    buildCommand = ''
+      [ -f ${pkgNoPrelude}/${microhs.pkgDbSubdir}/packages/microhs-noprelude-0.1.0.0.pkg ]
+      touch $out
+    '';
+  };
+
+  package-microhs =
+    let ghcCompatOf = p: lib.findFirst (d: lib.hasPrefix "ghc-compat-" d.name) null
+          (lib.tail p.passthru.mhsPackageClosure);
+    in
+    assert (ghcCompatOf otherPkg).passthru.microhs.outPath == otherMicrohs.outPath;
+    assert (ghcCompatOf pkg).passthru.microhs.outPath == microhs.outPath;
+    assert !(builtins.tryEval mixedPkg.drvPath).success;
+    buildPackages.runCommand "microhs-package-microhs" {} "touch $out";
+}))

@@ -18,7 +18,12 @@
 #     package from Hackage, fetched with the sha256 hackage.nix records.
 #
 #   * `microhsHackage.<name>` -- a few such Hackage packages; at the moment
-#     `ghc-compat`, which mcabal makes every package depend on.
+#     `ghc-compat`, which mcabal makes every package depend on.  Every MicroHs
+#     has its own as `passthru.ghc-compat`, since packages built by different
+#     MicroHs versions do not mix.
+#
+# All of it is native only: under a cross nixpkgs these throw, pointing at
+# `buildPackages.haskell-nix.*` (see `nativeOnly`).
 #
 # No GHC is involved anywhere.  MicroHs ships its compiler as generated C
 # (`generated/mhs.c`), which a C compiler turns into a working `mhs`; that
@@ -30,6 +35,17 @@ final: prev:
 let
   inherit (final) lib;
 
+  # MicroHs is built and used natively only.  Its build runs the mhs it has
+  # just compiled, and the installed mhs links programs with a runtime
+  # (eval.o, MachDeps.h) compiled for the platform it runs on, so neither
+  # works with a cross stdenv.  Say so instead of failing in the build.
+  nativeOnly = what: stdenv: x:
+    if stdenv.hostPlatform != stdenv.buildPlatform
+      then throw ("haskell-nix.${what}: MicroHs cannot be built or used for a cross host"
+        + " (build ${stdenv.buildPlatform.config}, host ${stdenv.hostPlatform.config});"
+        + " use pkgs.buildPackages.haskell-nix.${what} for one that runs on the build platform.")
+      else x;
+
   mkMicroHs = lib.makeOverridable (
     { src
     , version
@@ -39,7 +55,7 @@ let
       # Run the checks that come with the source (see `checkPhase`).
     , doCheck ? true
     }:
-    stdenv.mkDerivation (finalAttrs: {
+    nativeOnly "microhs" stdenv (stdenv.mkDerivation (finalAttrs: {
       inherit pname version src patches doCheck;
 
       # `mhs.conf` names the C compiler mhs uses to turn the C it generates
@@ -116,6 +132,14 @@ let
         # Where `mcabal install` puts packages, relative to an install prefix
         # (this one, or a `microhsPackage`'s).
         pkgDbSubdir = "mhs-${version}";
+        # ghc-compat built with this MicroHs: mcabal makes every package
+        # depend on it, so it is `microhsPackage`'s default `depends`.
+        ghc-compat = microhsHackagePackage {
+          name = "ghc-compat";
+          version = "0.5.11.0";
+          microhs = finalAttrs.finalPackage;
+          depends = [];
+        };
       };
 
       meta = {
@@ -125,7 +149,7 @@ let
         mainProgram = "mhs";
         platforms = lib.platforms.unix;
       };
-    }));
+    })));
 
   # Upstream MicroHs master as of 2026-12-20 ("Fix typos").
   microhsSrc = final.fetchFromGitHub {
@@ -140,6 +164,16 @@ let
     version = "0.18.3.0";
     # augustss/MicroHs#609, without its regenerated generated/mhs.c (the
     # build regenerates it, see `mkMicroHs`).  Based on the commit above.
+    #
+    # The patch EXTENDS #609; it is not the PR as posted.  #609 applied
+    # -XNoImplicitPrelude only to a module compiled directly as a top
+    # module, so `mhs -XNoImplicitPrelude A B` with A importing B, and the
+    # modules named for --interactive / -e, got the implicit Prelude; ours
+    # keeps the command-line modules in Flags (topModules) and applies the
+    # flag to them however they are reached.  #609 also did not record the
+    # mode in a saved (-C) cache, so an entry compiled in one mode was reused
+    # in the other; ours folds it into the checksum the entry records.  The
+    # PR's tests/noimpprelude-cold.sh checks both.  See the patch's header.
     patches = [ ../patches/microhs/pr609-no-implicit-prelude.patch ];
   };
 
@@ -153,9 +187,10 @@ let
     , version ? null
     , name ? if pname != null && version != null then "${pname}-${version}" else "microhs-package"
     , microhs ? final.haskell-nix.microhs
-      # `microhsPackage`s this one needs.  mcabal makes every package except
-      # base and ghc-compat itself depend on ghc-compat, so that is the default.
-    , depends ? [ final.haskell-nix.microhsHackage.ghc-compat ]
+      # `microhsPackage`s this one needs, built with the same `microhs`.
+      # mcabal makes every package except base and ghc-compat itself depend
+      # on ghc-compat, so that is the default.
+    , depends ? [ microhs.ghc-compat ]
       # Cabal flags, e.g. [ "-foo" "bar" ].
     , flags ? []
       # Extra mhs options for every module (mcabal --options=).
@@ -165,7 +200,16 @@ let
     let
       deps = closure depends;
       pkgPath = lib.concatMapStringsSep ":" (d: "${d}/${microhs.pkgDbSubdir}") deps;
-    in stdenv.mkDerivation (finalAttrs: {
+      # A package built by another MicroHs has another package format and
+      # directory (mhs-$VERSION), so mixing them cannot work.
+      mismatched = lib.filter (d: d.passthru.microhs.outPath != microhs.outPath) deps;
+    in nativeOnly "microhsPackage" stdenv (
+      if mismatched != []
+      then throw ("haskell-nix.microhsPackage ${name}: dependencies built with another MicroHs"
+        + " than ${microhs.name}: "
+        + lib.concatMapStringsSep ", " (d: "${d.name} (${d.passthru.microhs.name})") mismatched
+        + ".  Pass them the same `microhs`.")
+      else stdenv.mkDerivation (finalAttrs: {
       inherit name src;
       nativeBuildInputs = [ microhs ];
 
@@ -196,7 +240,7 @@ let
         mhsPackagePath = lib.concatMapStringsSep ":" (d: "${d}/${microhs.pkgDbSubdir}")
           ([ finalAttrs.finalPackage ] ++ deps);
       };
-    }));
+    })));
 
   microhsHackagePackage = { name, version, ... }@args:
     microhsPackage (builtins.removeAttrs args [ "name" "version" ] // {
@@ -209,11 +253,7 @@ in {
   haskell-nix = prev.haskell-nix // {
     inherit mkMicroHs microhs microhsPackage microhsHackagePackage;
     microhsHackage = {
-      ghc-compat = microhsHackagePackage {
-        name = "ghc-compat";
-        version = "0.5.11.0";
-        depends = [];
-      };
+      inherit (microhs) ghc-compat;
     };
   };
 }

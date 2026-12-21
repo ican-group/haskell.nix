@@ -6,7 +6,9 @@ that will impact users.
   * MicroHs: `haskell-nix.microhs` is MicroHs (upstream master of
     2026-12-20) with augustss/MicroHs#609, which adds
     `-XNoImplicitPrelude`, `-XImplicitPrelude` and `-XNoCPP` command line
-    flags.  It is built with only a C compiler: the shipped
+    flags, extended so that the flag reaches every module named on the
+    command line (also when another one imports it first, and with
+    `--interactive`) and so that a saved `-C` cache records it.  It is built with only a C compiler: the shipped
     `generated/mhs.c` builds a first `mhs`, which recompiles the patched
     compiler to a fixed point (upstream's `make bootstrap`) and rebuilds
     `base`.  `haskell-nix.mkMicroHs { src, version, patches }` builds
@@ -14,8 +16,9 @@ that will impact users.
     `haskell-nix.microhsPackage { src, depends }` builds and installs a
     Cabal package with `mcabal`; `depends` are other such packages, and
     `haskell-nix.microhsHackagePackage { name, version }` makes one from
-    Hackage.  Dependencies are listed by hand: there is no solver.  No
-    existing derivation changes.
+    Hackage.  Dependencies are listed by hand: there is no solver.  All of
+    it is native only, and throws under a cross nixpkgs.  No existing
+    derivation changes.
 
 ## December 18, 2026
 

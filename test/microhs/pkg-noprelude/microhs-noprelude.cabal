@@ -1,0 +1,13 @@
+cabal-version:      2.4
+name:               microhs-noprelude
+version:            0.1.0.0
+build-type:         Simple
+
+-- mcabal hands the exposed modules to mhs in this order, so NP.B is first
+-- compiled as NP.A's import.  It needs -XNoImplicitPrelude all the same.
+library
+  exposed-modules:  NP.A NP.B NP.List
+  hs-source-dirs:   src
+  build-depends:    base
+  mhs-options:      -XNoImplicitPrelude
+  default-language: Haskell2010

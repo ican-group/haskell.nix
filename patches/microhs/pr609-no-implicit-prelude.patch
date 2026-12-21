@@ -1,8 +1,24 @@
 augustss/MicroHs#609 "Mhs: -XNoImplicitPrelude/-XImplicitPrelude, scoped to top modules"
 (stable-haskell:pr/no-implicit-prelude, commit e7a7979fec4cb089ab83861b630053e0c4f97bec,
-based on augustss/MicroHs 520515c60cba8a791c1c94af9b43e3da17940bfb), without
-generated/mhs.c: overlays/microhs.nix regenerates that by self-compilation,
-and the result is byte-identical to the PR's.
+based on augustss/MicroHs 520515c60cba8a791c1c94af9b43e3da17940bfb), extended by
+haskell.nix, and without generated/mhs.c: overlays/microhs.nix regenerates that by
+self-compilation.
+
+Our extensions to #609 (see the comment where overlays/microhs.nix uses this file):
+
+ * The modules named on the command line are kept in Flags (topModules), and
+   -XNoImplicitPrelude applies to each of them however it is reached.  #609 only
+   honoured the flag for a module compiled directly as a top module, so with
+   `mhs -XNoImplicitPrelude A B`, where A imports B, B got the implicit Prelude.
+   The same mechanism covers the modules named for --interactive and -e, which
+   #609 compiled as plain dependencies.
+
+ * The checksum a cache entry records is combined with a marker when the module
+   was compiled without the implicit Prelude (modeChksum), and validateCache
+   checks against the mode the module would get now, so a saved -C cache entry
+   compiled in the other mode is recompiled.
+
+ * tests/noimpprelude-cold.sh checks both.
 
 diff --git a/src/LSP/Check.hs b/src/LSP/Check.hs
 index 0c919991..d5878bfe 100644
@@ -18,68 +34,10 @@ index 0c919991..d5878bfe 100644
            -- A version of this module in the cache (compiled from disk because some other
            -- module imported it) is stale, and its instances would clash with the ones in the text.
 diff --git a/src/MicroHs/Compile.hs b/src/MicroHs/Compile.hs
-index fc919ff3..aafff458 100644
+index fc919ff3..530c722c 100644
 --- a/src/MicroHs/Compile.hs
 +++ b/src/MicroHs/Compile.hs
-@@ -76,7 +76,7 @@ compileMany :: Flags -> [IdentModule] -> Cache -> IO Cache
- compileMany flags mns ach = do
-   execStateIO (do mapM_ (loadPkg flags) (preload flags)
-                   mapM_ (loadEmbedPkg flags) Embed.packages
--                  mapM_ (compileModuleCached flags ImpNormal) mns)
-+                  mapM_ (compileModuleCachedTop True flags ImpNormal) mns)
-               ach
- 
- loadEmbedded :: Flags -> Cache -> IO Cache
-@@ -124,7 +124,7 @@ compile flags nm ach = do
-   let comp = do
-         mapM_ (loadPkg flags) (preload flags)
-         mapM_ (loadEmbedPkg flags) Embed.packages
--        res <- compileModuleCached flags ImpNormal nm
-+        res <- compileModuleCachedTop True flags ImpNormal nm
-         loadBoots flags
-         loadDependencies flags
-         return res
-@@ -146,7 +146,15 @@ compileInteractive flags mdl = do
- -- If the module has not been compiled, first try to find a source file.
- -- If there is no source file, try loading a package.
- compileModuleCached :: Flags -> ImpType -> IdentModule -> CM (TModule [LDef], Symbols, Time)
--compileModuleCached flags impt mn = do
-+compileModuleCached = compileModuleCachedTop False
-+
-+-- As compileModuleCached, but isTop marks a module named on the command
-+-- line (as opposed to a transitive dependency).  Only top modules honor
-+-- the CLI -XNoImplicitPrelude flag; dependencies are always compiled
-+-- with the implicit Prelude, so a cold-cache build with the flag does
-+-- not break lib modules that use Prelude names without importing them.
-+compileModuleCachedTop :: Bool -> Flags -> ImpType -> IdentModule -> CM (TModule [LDef], Symbols, Time)
-+compileModuleCachedTop isTop flags impt mn = do
-   cash <- get
-   case lookupCache mn cash of
-     Nothing ->
-@@ -179,7 +187,7 @@ compileModuleCached flags impt mn = do
-                 putStrLn ""
-               dumpIf flags Dpreproc $
-                 liftIO $ putStrLn $ "preprocessed:\n" ++ file
--              compileModule flags ImpNormal mn pathfn file
-+              compileModule isTop flags ImpNormal mn pathfn file
-     Just tm -> do
-       when (verbosityGT flags 1) $
-         putStrLnInd $ "importing cached " ++ showIdent mn
-@@ -208,10 +216,10 @@ compileBootModule flags mn = do
-     Just (pathfn, file) -> do
-       dumpIf flags Dpreproc $
-         liftIO $ putStrLn $ "preprocessed:\n" ++ file
--      compileModule flags ImpBoot mn pathfn file
-+      compileModule False flags ImpBoot mn pathfn file
- 
--compileModule :: Flags -> ImpType -> IdentModule -> FilePath -> String -> CM (TModule [LDef], Symbols, Time)
--compileModule flags impt mn pathfn file = do
-+compileModule :: Bool -> Flags -> ImpType -> IdentModule -> FilePath -> String -> CM (TModule [LDef], Symbols, Time)
-+compileModule isTop flags impt mn pathfn file = do
-   t1 <- liftIO getTimeMilli
-   mchksum <- liftIO (md5File pathfn)  -- XXX there is a small gap between reading and computing the checksum.
-   let chksum :: MD5CheckSum
-@@ -228,7 +236,14 @@ compileModule flags impt mn pathfn file = do
+@@ -228,7 +228,14 @@ compileModule flags impt mn pathfn file = do
      liftIO $ putStrLn $ "parsed:\n" ++ prettyShow pmdl
    when (isNothing (getFileName mn) && mn /= mnn) $
      mhsErrorLoc (getSLoc mnn) $ "module name does not agree with file name: " ++ showIdent mn ++ " " ++ showIdent mnn
@@ -89,13 +47,22 @@ index fc919ff3..aafff458 100644
 +  -- in-file LANGUAGE pragmas because Hackage ghc-compat (GHC.IO.Buffer)
 +  -- carries {-# LANGUAGE CPP, NoImplicitPrelude #-} without importing
 +  -- Prelude.  Dependencies always keep the implicit Prelude (see
-+  -- compileModuleCachedTop).
-+  let noImpPrel = isTop && noImplicitPrelude flags
++  -- noImplicitPreludeFor).
++  let noImpPrel = noImplicitPreludeFor flags mn pathfn
 +  ((dmdl, syms, imported, tTCDesug, tImp), _) <- compileModuleP flags impt (addPreludeImport noImpPrel pmdl)
  
    t4 <- liftIO getTimeMilli
    cmdl <- liftIO $ evaluate $ compileToCombinators dmdl
-@@ -292,8 +307,8 @@ compileToCombinators dmdl =
+@@ -247,7 +254,7 @@ compileModule flags impt mn pathfn file = do
+     liftIO $ putStrLn $ "loaded " ++ showIdent mn ++ " (" ++ pathfn ++ ")"
+ 
+   case impt of
+-    ImpNormal -> modify $ workToDone (cmdl, map snd imported, chksum)
++    ImpNormal -> modify $ workToDone (cmdl, map snd imported, modeChksum noImpPrel chksum)
+     ImpBoot   -> modify $ addBoot cmdl
+   -- It is possible to do a GC with reductions (System.Mem.performGCWithReduction)
+   -- here, after the first module has been compiled.  By then many CAFs and partial
+@@ -292,8 +299,8 @@ compileToCombinators dmdl =
  -- No implicitr imports are added when
  --   import qualified Prelude()
  -- is present.
@@ -106,7 +73,7 @@ index fc919ff3..aafff458 100644
    EModule mn es ds'
    where ds' = ps' ++ nps
          (ps, nps) = partition isImportPrelude ds
-@@ -303,8 +318,9 @@ addPreludeImport (EModule mn es ds) =
+@@ -303,8 +310,9 @@ addPreludeImport (EModule mn es ds) =
          iblt = Import $ ImportSpec ImpNormal True builtinMdlQ (Just builtinMdl) Nothing
          ps' =
            case ps of
@@ -118,7 +85,42 @@ index fc919ff3..aafff458 100644
              [Import (ImportSpec ImpNormal True _ Nothing (Just (False, [])))] -> []    -- exactly 'import qualified Prelude()', so import nothing
              _ -> iblt : ps                                                             -- keep the given Prelude imports, add Builtin
  
-@@ -605,9 +621,7 @@ loadDependencies flags = do
+@@ -335,13 +343,32 @@ validateCache flags acash = execStateIO (mapM_ (validate . fst) fdeps) acash
+             Nothing ->
+               -- Cannot find module, so invalidate it
+               invalidate mn
+-            Just (_, h) -> do
++            Just (path, h) -> do
+               cs <- liftIO $ md5Handle h
+               liftIO $ hClose h
+-              when (cs /= chksum) $
++              when (modeChksum (noImplicitPreludeFor flags mn path) cs /= chksum) $
+                 -- bad checksum, invalidate module
+                 invalidate mn
+ 
++-- Does the CLI -XNoImplicitPrelude apply to the module mn, read from the
++-- file pathfn?  Only to the modules named on the command line, by module
++-- name or by file name, however they are reached: as a top module, or as
++-- an import of another one (mhs A B, where A imports B), or as an import
++-- of the interactive module.  Their boot modules too.
++noImplicitPreludeFor :: Flags -> IdentModule -> FilePath -> Bool
++noImplicitPreludeFor flags mn pathfn =
++  noImplicitPrelude flags &&
++  (unIdent mn `elem` tops || normalise pathfn `elem` map normalise tops)
++  where tops = topModules flags
++
++-- The checksum a cache entry records: that of the source file, combined
++-- with a marker when the module was compiled without the implicit Prelude.
++-- A module compiled in one mode then fails validation of a saved cache
++-- (-C) in the other, and is compiled again (see validateCache).
++modeChksum :: Bool -> MD5CheckSum -> MD5CheckSum
++modeChksum False cs = cs
++modeChksum True  cs = md5Combine [cs, md5String "NoImplicitPrelude"]
++
+ -- Take a graph in adjencency list form and reverse all the arrow.
+ -- Used to invert the import graph.
+ invertGraph :: [(IdentModule, [IdentModule])] -> M.Map [IdentModule]
+@@ -605,9 +632,7 @@ loadDependencies flags = do
    let deps = concatMap pkgDepends loadedPkgs
        loaded = map pkgName loadedPkgs
        deps' = [ pv | pv@(p, _v) <- deps, p `notElem` loaded ]
@@ -130,7 +132,7 @@ index fc919ff3..aafff458 100644
      loadDependencies flags  -- loadDeps can add new dependencies
  
 diff --git a/src/MicroHs/Flags.hs b/src/MicroHs/Flags.hs
-index 7ca04aa7..185f39aa 100644
+index 7ca04aa7..db08721e 100644
 --- a/src/MicroHs/Flags.hs
 +++ b/src/MicroHs/Flags.hs
 @@ -1,6 +1,6 @@
@@ -141,23 +143,25 @@ index 7ca04aa7..185f39aa 100644
    wantGMP) where
  import qualified Prelude(); import MHSPrelude
  import MicroHs.Config
-@@ -37,6 +37,7 @@ data Flags = Flags {
+@@ -37,6 +37,8 @@ data Flags = Flags {
    fPgm       :: Maybe String, -- preprocessor for -F
    fArgs      :: [String],   -- arguments for preprocessor
    doF        :: Bool,       -- run preprocessor
 +  noImplicitPrelude :: Bool, -- disable the implicit 'import Prelude'
++  topModules :: [String],   -- the modules (names or files) on the command line
    interactive:: Bool,       -- enter interactive mode
    evalArg    :: Maybe String, -- evaluate an expression
    editor     :: Maybe String, -- Hugs-like flag to invoke the editor.
-@@ -83,6 +84,7 @@ defaultFlags = Flags {
+@@ -83,6 +85,8 @@ defaultFlags = Flags {
    fPgm       = Nothing,
    fArgs      = [],
    doF        = False,
 +  noImplicitPrelude = False,
++  topModules = [],
    interactive = False,
    evalArg     = Nothing,
    editor      = Nothing,
-@@ -99,3 +101,12 @@ dumpIf :: Monad m => Flags -> DumpFlag -> m () -> m ()
+@@ -99,3 +103,12 @@ dumpIf :: Monad m => Flags -> DumpFlag -> m () -> m ()
  dumpIf flags df act | df `elem` dfs || Dall `elem` dfs = act
                      | otherwise = return ()
    where dfs = dumpFlags flags
@@ -233,10 +237,21 @@ index b529bd6d..9d2f0c20 100644
      let idmap = translateMap $ concatMap tBindingsOf $ cachedModules ch
  --    putStrLnI $ "*** update isFast " ++ show nImps
 diff --git a/src/MicroHs/Main.hs b/src/MicroHs/Main.hs
-index 5eef4808..4c1b5fff 100644
+index 5eef4808..bccceabc 100644
 --- a/src/MicroHs/Main.hs
 +++ b/src/MicroHs/Main.hs
-@@ -86,7 +86,7 @@ mHSPKG :: String
+@@ -64,7 +64,9 @@ main = do
+             where dflags = defaultFlags{ pkgPaths = paths, srcPaths = srcs, mhsdir = mhsDir, interactive = interactive cflags' }
+       paths' <- filter (not . null) . splitColonPath <$> expandPath mpkg (intercalate ":" $ pkgPaths eflags)
+       paths'' <- nub <$> mapM canonicalizePath paths'
+-      let flags = eflags{ config = conf, pkgPaths = paths'' }
++      -- The modules named on the command line are the ones -XNoImplicitPrelude
++      -- applies to, however they are reached (see noImplicitPreludeFor).
++      let flags = eflags{ config = conf, pkgPaths = paths'', topModules = mdls }
+ 
+       when (verbosityGT flags 1) $
+         putStrLn $ "flags = " ++ show flags
+@@ -86,7 +88,7 @@ mHSPKG :: String
  mHSPKG = "MHSPKG"
  
  usage :: String
@@ -245,7 +260,7 @@ index 5eef4808..4c1b5fff 100644
  
  longUsage :: String
  longUsage = usage ++ "\nOptions:\n" ++ details
-@@ -139,6 +139,9 @@ longUsage = usage ++ "\nOptions:\n" ++ details
+@@ -139,6 +141,9 @@ longUsage = usage ++ "\nOptions:\n" ++ details
        \-v                 Increase verbosity (flag can be repeated)\n\
        \--version          Print the version\n\
        \-XCPP              Run cpphs on source files\n\
@@ -255,7 +270,7 @@ index 5eef4808..4c1b5fff 100644
        \-z                 Compress the combinator code\n\
        \-- ARG...          End of the mhs arguments, pass ARG... to the program being run (with -r)\n\
        \"
-@@ -161,7 +164,7 @@ decodeArgs f mdls (arg:args) =
+@@ -161,7 +166,7 @@ decodeArgs f mdls (arg:args) =
      '-':'C':'W':s@(_:_) -> decodeArgs f{writeCache = True, cacheName = s} mdls args
      '-':'C':s@(_:_)     -> decodeArgs f{readCache = True, writeCache = True, cacheName = s} mdls args
      "-T"        -> decodeArgs f{useTicks = True} mdls args
@@ -292,10 +307,10 @@ index 30cc0c94..f428f35e 100644
  
 diff --git a/tests/noimpprelude-cold.sh b/tests/noimpprelude-cold.sh
 new file mode 100755
-index 00000000..2dd5e3e6
+index 00000000..aa284ad8
 --- /dev/null
 +++ b/tests/noimpprelude-cold.sh
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,81 @@
 +#!/bin/sh
 +# Check that -XNoImplicitPrelude applies only to the top module:
 +# with a cold cache, lib dependencies (Data.ZipList, Data.List) must
@@ -341,4 +356,39 @@ index 00000000..2dd5e3e6
 +  exit 1
 +fi
 +grep -q "undefined.*map\|map" bad.err || { cat bad.err >&2; exit 1; }
++
++# Every module named on the command line is a top module, also when another
++# one imports it first.  TopB needs the flag: with the implicit Prelude its
++# 'map' is ambiguous.
++cat > Mine.hs <<'EOM'
++module Mine(map) where
++import Prelude ()
++map :: (a -> b) -> [a] -> [b]
++map _ [] = []
++map f (x:xs) = f x : map f xs
++EOM
++cat > TopB.hs <<'EOM'
++module TopB(str) where
++import Mine (map)
++str = map (\c -> c) "TopB"
++EOM
++cat > TopA.hs <<'EOM'
++module TopA(str) where
++import TopB (str)
++EOM
++"$compiler" "$@" -XNoImplicitPrelude -fno-code TopA TopB >/dev/null
++"$compiler" "$@" -XNoImplicitPrelude -fno-code TopB TopA >/dev/null
++
++# A saved cache (-C) entry compiled with the implicit Prelude is not reused
++# without it.
++cat > CachedTop.hs <<'EOM'
++module CachedTop(main) where
++main = print ()
++EOM
++"$compiler" "$@" -C"$work/mode.mhscache" CachedTop -r >/dev/null
++if "$compiler" "$@" -XNoImplicitPrelude -C"$work/mode.mhscache" CachedTop -r 2>mode.err; then
++  echo "cached CachedTop reused under -XNoImplicitPrelude" >&2
++  exit 1
++fi
++grep -q "undefined value: print" mode.err || { cat mode.err >&2; exit 1; }
 +echo "noimpprelude-cold ok"
