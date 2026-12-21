@@ -918,52 +918,66 @@ final: prev: {
               inherit (config) compiler-nix-name compilerSelection evalPackages evalSystem;
               selectedCompiler = (compilerSelection final.buildPackages).${compiler-nix-name};
               # ── Committed plans (`plans`) ──
+              committedPlanLib = import ../lib/committed-plan.nix { inherit (final) lib; };
               # A plan depends on the compiler and the platform it is solved
-              # for; a two-stage (stable-haskell `-target`) plan also has the
-              # build machine's units in it.
+              # for.  A cross plan depends on the build platform too: plan-nix
+              # sets CABAL_INSTALLED_PACKAGE_ID_OS from its kernel, which picks
+              # the UnitId format (and a two-stage, stable-haskell `-target`,
+              # plan has the build machine's units in it).
               isTwoStagePlan = selectedCompiler.emptyGlobalPackageDb or false;
+              isCrossPlan = isTwoStagePlan || final.stdenv.hostPlatform != final.stdenv.buildPlatform;
               # The builder is in the name too: v2 plans with the
               # stable-haskell cabal fork, whose UnitIds differ, so one
               # directory can hold a project's plans for both builders.
               planFileName = "plan-${compiler-nix-name}-v${toString config.builderVersion}-${final.stdenv.hostPlatform.config}"
-                + final.lib.optionalString isTwoStagePlan "-from-${final.stdenv.buildPlatform.config}"
+                + final.lib.optionalString isCrossPlan "-from-${final.stdenv.buildPlatform.config}"
                 + ".json";
               # The planning inputs a committed plan records, hashed: what
-              # cabal reads besides the index and the local package files
-              # (those are hashed one by one in lib/load-cabal-plan.nix).  An
-              # `index-state` left unset is not included: a committed plan
-              # pins its versions, so a newer haskell.nix index does not make
-              # it stale (`index-state` is then the plan's, see below).  The
-              # planner is an input too: the stable-haskell cabal fork (v2 and
-              # stable-haskell projects) hashes UnitIds differently, so a v1
-              # plan is stale for the same project built with v2.
-              # Store paths in the project text (haskell.nix's own
-              # repositories, e.g. `usePatchedHsc2hs`'s, are `file:` store
-              # paths) are hashed without their hashes: they differ with the
-              # eval system and with every nixpkgs bump.  The committed plan's
-              # `repo.uri`s are mapped back to this evaluation's paths of the
-              # same name (`renameStorePaths`); the tarball hashes in the plan
-              # still check the contents.
+              # cabal reads besides the index, the local package files and
+              # the local files the project imports (those are hashed one by
+              # one in lib/load-cabal-plan.nix).
+              # - The project text is the one plan-to-nix gets (the
+              #   `cabal.project`, `cabalProjectLocal` and the
+              #   `cabalProjectRewrite` hook), with the hashes of its store
+              #   paths masked (haskell.nix's own repositories, e.g.
+              #   `usePatchedHsc2hs`'s, are `file:` store paths, which differ
+              #   with the eval system and every nixpkgs bump).  The committed
+              #   plan's `repo.uri`s are mapped to this evaluation's paths
+              #   (`renameStorePaths`); the tarball hashes in the plan still
+              #   check the contents.
+              # - An `index-state` left unset is not included: a committed plan
+              #   pins its versions, so a newer haskell.nix index does not make
+              #   it stale (the index-state is then the plan's, see below).
+              # - The planner: the stable-haskell cabal fork (v2 and
+              #   stable-haskell projects) hashes UnitIds differently.
+              # - `inputMap` by rev/narHash (or masked path), and
+              #   `extra-hackage-tarballs` by file hash (or path).  Only the
+              #   names of `source-repo-override` and the number of
+              #   `extra-hackages` are hashed: they are functions.
               planInputsHash = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (
                 builtins.toJSON {
                   inherit compiler-nix-name;
-                  inherit (config) index-state configureArgs;
-                  cabalProject = maskStorePaths config.cabalProject;
-                  cabalProjectLocal = maskStorePaths config.cabalProjectLocal;
+                  inherit (config) index-state configureArgs sha256map;
+                  buildPlatform = final.stdenv.buildPlatform.config;
+                  project = maskStorePaths solvedProjectResults.rewrittenCabalProject;
                   cabalProjectFreeze = maskStorePaths config.cabalProjectFreeze;
                   planner = if config.nix-tools == null then "default" else config.nix-tools.name;
+                  inputMap = builtins.mapAttrs (_: v:
+                      if builtins.isPath v then builtins.path { path = v; name = "input"; }
+                      else if builtins.isAttrs v then v.rev or v.narHash or (maskStorePaths (toString v))
+                      else maskStorePaths (toString v))
+                    (if config.inputMap == null then {} else config.inputMap);
+                  extra-hackage-tarballs = builtins.mapAttrs (_: v:
+                      if builtins.isPath v then builtins.hashFile "sha256" v else toString v)
+                    (if config.extra-hackage-tarballs == null then {} else config.extra-hackage-tarballs);
+                  source-repo-override = builtins.attrNames config.source-repo-override;
+                  extra-hackages = builtins.length config.extra-hackages;
                 }));
-              storePathRegex = "(${builtins.storeDir}/[a-z0-9]{32}-([^/[:space:]\"']*))";
-              splitStorePaths = t: builtins.split storePathRegex (builtins.unsafeDiscardStringContext t);
-              maskStorePaths = t: if t == null then null else final.lib.concatStrings (map (x:
-                  if builtins.isList x then "${builtins.storeDir}/<hash>-${builtins.elemAt x 1}" else x)
-                (splitStorePaths t));
-              projectStorePaths = builtins.listToAttrs (map (x: final.lib.nameValuePair (builtins.elemAt x 1) (builtins.head x))
-                (builtins.filter builtins.isList (final.lib.concatMap (t: if t == null then [] else splitStorePaths t)
-                  [ config.cabalProject config.cabalProjectLocal config.cabalProjectFreeze ])));
-              renameStorePaths = t: final.lib.concatStrings (map (x:
-                  if builtins.isList x then projectStorePaths.${builtins.elemAt x 1} or (builtins.head x) else x)
-                (splitStorePaths t));
+              inherit (committedPlanLib) maskStorePaths;
+              renameStorePaths = committedPlanLib.mkRenameStorePaths {
+                texts = [ solvedProjectResults.rewrittenCabalProject config.cabalProjectFreeze ];
+                hint = plansUpdateHint;
+              };
               committedPlanFile =
                 if config.plans == null then null
                 else config.plans + "/${planFileName}";
@@ -980,11 +994,16 @@ final: prev: {
               solvedProjectResults = callCabalProjectToNix config;
               # With a committed plan, the offline index (`dotCabalDir`, which
               # the v2 slices solve against) is the one the plan was solved
-              # with, unless the project sets its own `index-state`.
+              # with, unless the project sets its own `index-state`.  The
+              # plan records haskell.nix's latest index-state when it was
+              # written (what selects that index).
+              # It goes in as `committedIndexState`, not `index-state`, so that
+              # a project text's own `index-state:` still wins (see
+              # lib/call-cabal-project-to-nix.nix).
               callProjectResults =
                 if committedPlan != null && config.index-state == null
                     && (committedPlan.haskell-nix.index-state or null) != null
-                  then callCabalProjectToNix (config // { index-state = committedPlan.haskell-nix.index-state; })
+                  then callCabalProjectToNix (config // { committedIndexState = committedPlan.haskell-nix.index-state; })
                   else solvedProjectResults;
               plan-pkgs = if committedPlan == null && !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
                 then
@@ -1070,11 +1089,22 @@ final: prev: {
                         build-platform = final.stdenv.buildPlatform.config;
                       };
                     };
-                    defaultDir =
-                      if config.plans != null && !final.lib.hasPrefix builtins.storeDir (toString config.plans)
-                        then toString config.plans else "nix/plans";
                   in rec {
                     fileName = planFileName;
+                    # Where `update` writes by default: the `plans` directory.
+                    # In a flake it is a store path, `<source>/ci/plans`, so
+                    # the path in the source (`ci/plans`, relative to the
+                    # directory the script runs in, normally the source root)
+                    # is used; a directory that is a store path of its own
+                    # gives no default (null), and `update` asks for DIR.
+                    defaultDir =
+                      let
+                        dir = toString config.plans;
+                        inSource = builtins.match "${builtins.storeDir}/[^/]+/(.+)" dir;
+                      in if config.plans == null then "nix/plans"
+                        else if !final.lib.hasPrefix "${builtins.storeDir}/" dir then dir
+                        else if inSource != null then builtins.head inSource
+                        else null;
                     # Solves the plan as usual (at the committed plan's
                     # index-state) and fails if the committed plan differs,
                     # compared without its `haskell-nix` object and with store
@@ -1113,7 +1143,11 @@ final: prev: {
                     } "jq --sort-keys . < $planPath > $out";
                     # Writes this plan into DIR (default: the `plans` directory, or nix/plans).
                     update = evalPackages.writeShellScriptBin "update-plan" ''
-                      dir=''${1:-${defaultDir}}
+                      dir=''${1:-${if defaultDir == null then "" else defaultDir}}
+                      if [ -z "$dir" ]; then
+                        echo ${final.lib.escapeShellArg "update-plan: the plans directory (${toString config.plans}) is a store path, so where it is in your source is unknown; run: update-plan DIR"} >&2
+                        exit 1
+                      fi
                       mkdir -p "$dir"
                       cat ${json} > "$dir/${fileName}"
                       echo "wrote $dir/${fileName}"

@@ -88,11 +88,86 @@ let
   };
   wrongCheckFailure = evalPackages.testers.testBuildFailure wrong.plans.check;
 
+  committedPlanLib = import ../../lib/committed-plan.nix { inherit lib; };
+
+  # A project that pins its own `index-state:` (a month back), with its
+  # committed plan written before a Hackage update: the plan records the
+  # newest index-state haskell.nix had then (here the one before the last).
+  # The pin must still win, so the plan check solves the same plan.
+  indexStates = builtins.attrNames (import evalPackages.haskell-nix.indexStateHashesPath);
+  pinnedState = builtins.elemAt indexStates (builtins.length indexStates - 31);
+  pinned = project.appendModule {
+    cabalProjectLocal = lib.mkForce (project.args.cabalProjectLocal + "\nindex-state: hackage.haskell.org ${pinnedState}\n");
+  };
+  pinnedBeforeUpdate =
+    let p = builtins.fromJSON (builtins.readFile pinned.plans.json);
+    in pinned.appendModule {
+      plans = writeTextDir pinned.plans.fileName (builtins.toJSON (p // {
+        haskell-nix = p.haskell-nix // {
+          index-state = builtins.elemAt indexStates (builtins.length indexStates - 2);
+        };
+      }));
+    };
+
+  # `update`'s default directory: a `plans` directory inside a source (as a
+  # flake's `./ci/plans` is) is written at that path in the source.
+  nestedSource = runCommand "source" {} ''
+    mkdir -p $out/ci/plans
+    cat ${project.plans.json} > $out/ci/plans/${project.plans.fileName}
+  '';
+  nested = project.appendModule { plans = "${nestedSource}/ci/plans"; };
+
+  # A project's planning inputs outside its project text.
+  imports = dir: project' {
+    inherit compiler-nix-name evalSystem;
+    src = haskellLib.cleanSourceWith { src = dir; name = "imports"; };
+  };
+  # The same project with another imported file, and the first one's plan.
+  importsChanged = (imports ./imports-b).appendModule {
+    plans = writeTextDir (imports ./imports-a).plans.fileName
+      (builtins.readFile (imports ./imports-a).plans.json);
+  };
+  rewritten = committed.appendModule { cabalProjectRewrite = t: t + "\n-- rewritten\n"; };
+  withSha256map = committed.appendModule {
+    sha256map = { "https://example.com/repo.git" = { "0000000000000000000000000000000000000000" = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="; }; };
+  };
+
+  # Cabal2Nix data, serialized and rehydrated, is what the file gives.
+  shapesArgs = {
+    system = { isWindows = false; };
+    compiler = { isGhc = true; };
+    flags = {};
+    config = {};
+    hsPkgs = {
+      base = "hs-base";
+      other.components.sublibs.sub = "hs-other-sub";
+      pkgsBuildBuild = {
+        base = "bb-base";
+        cabal-doctest.components.sublibs.inner = "bb-cabal-doctest-inner";
+        alex.components.exes.alex = "bb-alex";
+      };
+    };
+    pkgs = { z = "sys-z"; pkgsBuildBuild = { happy = "nix-happy"; happy-lib = "not-the-exe"; }; };
+    pkgconfPkgs = { "glib-2.0" = "pc-glib"; };
+    errorHandler = lib.genAttrs (builtins.attrNames committedPlanLib.markerHandler) (k: n: "${k} ${n}");
+  };
+  shapesDirect = let c = import ./cabal2nix-shapes.nix shapesArgs; in { inherit (c) package components; };
+  shapesRehydrated = committedPlanLib.rehydrate shapesArgs
+    (committedPlanLib.serializeCabal2nixFn (import ./cabal2nix-shapes.nix)
+      { inherit (shapesArgs) system compiler flags config; });
+
+  # Repository URIs in a committed plan, against this project text.
+  fakePath = c: n: "${builtins.storeDir}/${lib.fixedWidthString 32 c ""}-${n}";
+  renameRepos = committedPlanLib.mkRenameStorePaths {
+    texts = [ "url: file:${fakePath "a" "source"}\nurl: file:${fakePath "b" "source"}\nurl: file:${fakePath "c" "repo"}\n" ];
+  };
+
   exe = p: p.hsPkgs.cabal-simple.components.exes.cabal-simple;
   same = name: a: b:
     lib.optional (a.drvPath != b.drvPath) "${name}: ${a.drvPath} (solved) != ${b.drvPath} (committed)";
   refused = name: p:
-    lib.optional (builtins.tryEval (exe p).drvPath).success "${name} committed plan was accepted";
+    lib.optional (builtins.tryEval (builtins.head (builtins.attrValues
+      (haskellLib.selectProjectPackages p.hsPkgs))).components.exes).success "${name} committed plan was accepted";
   # The real derivation under an exposed component's plan-check wrapper.
   real = c: c.withoutPlanCheck;
   failures =
@@ -107,6 +182,27 @@ let
     ++ lib.optional ((exe committed).drvPath == (real (exe committed)).drvPath) "the exposed exe has no plan check"
     ++ same "the library" project.hsPkgs.cabal-simple.components.library
          (real committed.hsPkgs.cabal-simple.components.library)
+    # A cross plan's UnitIds depend on the build platform, so it is in the name.
+    ++ lib.optional (!lib.hasSuffix "-from-${stdenv.buildPlatform.config}.json" project.projectCross.musl64.plans.fileName)
+         "a cross plan file name has no build platform: ${project.projectCross.musl64.plans.fileName}"
+    # A cabal.project `index-state:` wins over the committed plan's.
+    ++ same "pinned index-state" pinned.hsPkgs.cabal-simple.components.exes.cabal-simple
+         (real pinnedBeforeUpdate.hsPkgs.cabal-simple.components.exes.cabal-simple)
+    ++ lib.optional (project.plans.defaultDir != "nix/plans") "default plans directory: ${toString project.plans.defaultDir}"
+    ++ lib.optional (committed.plans.defaultDir != null) "a store path plans directory gave a default: ${toString committed.plans.defaultDir}"
+    ++ lib.optional (nested.plans.defaultDir != "ci/plans") "plans directory in a source: ${toString nested.plans.defaultDir}"
+    ++ same "plans in a source" (exe project) (real (exe nested))
+    ++ refused "a changed imported file's" importsChanged
+    ++ refused "a changed cabalProjectRewrite's" rewritten
+    ++ refused "a changed sha256map's" withSha256map
+    ++ lib.optional (builtins.toJSON shapesDirect != builtins.toJSON shapesRehydrated)
+         "rehydrated Cabal2Nix data differs: ${builtins.toJSON shapesDirect} != ${builtins.toJSON shapesRehydrated}"
+    ++ lib.optional (renameRepos "file:${fakePath "b" "source"}" != "file:${fakePath "b" "source"}")
+         "a repository path in the project text was renamed"
+    ++ lib.optional (renameRepos "file:${fakePath "d" "repo"}" != "file:${fakePath "c" "repo"}")
+         "a repository path from another store was not renamed"
+    ++ lib.optional (builtins.tryEval (renameRepos "file:${fakePath "d" "source"}")).success
+         "an ambiguous repository name was renamed"
     ++ lib.optionals (wrongPlan != null) (
          lib.optional (!(builtins.tryEval (exe wrong).drvPath).success) "a wrong plan with the right fingerprint did not evaluate")
     ++ refused "a stale" stale
@@ -119,7 +215,7 @@ in lib.recurseIntoAttrs {
   };
 
   run = runCommand "committed-plans-test" {
-    passthru = { inherit project committed committedV2 wrong; };
+    passthru = { inherit project committed committedV2 wrong pinnedBeforeUpdate; };
     meta = rec {
       platforms = lib.platforms.all;
       broken = stdenv.hostPlatform.isGhcjs;
@@ -129,6 +225,8 @@ in lib.recurseIntoAttrs {
       # Built from the committed plan, by both builders (and so with the
       # plan check passing).
       echo ${exe committed} ${exe committedV2}
+      # The pinned project's plan check passes after the Hackage update.
+      echo ${pinnedBeforeUpdate.plans.check}
     '' + lib.optionalString (wrongPlan != null) ''
       # The plan check refuses the wrong plan, saying what differs.
       grep -q 'is not the plan cabal solves' ${wrongCheckFailure}/testBuildFailure.log
