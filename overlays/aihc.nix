@@ -93,13 +93,12 @@ let
       project = final.haskell-nix.cabalProject' ({
         name = "aihc";
         inherit src compiler-nix-name evalSystem;
-        cabalProjectFileName = "cabal.project.ghc-compat";
-        # Later `flags:` win, so this overrides the `-embed-core-libs` of
-        # cabal.project.ghc-compat.
-        cabalProjectLocal = ''
-          package aihc
-            flags: +embed-core-libs
-        '';
+        # cabal.project.ghc-compat turns `embed-core-libs` off (it has no
+        # generated C file).  A later `flags: +embed-core-libs` stanza (as in
+        # `cabalProjectLocal`) does not override it, so flip it in the text.
+        cabalProject = builtins.replaceStrings
+          [ "flags: -embed-core-libs" ] [ "flags: +embed-core-libs" ]
+          (builtins.readFile "${src}/cabal.project.ghc-compat");
         # mkForce: the plan already sets `src` for each of aihc's components.
         modules = [{ packages.aihc.src = lib.mkForce aihcPackageSrc; }]
           ++ (args.modules or []);
