@@ -917,6 +917,11 @@ let
   #                          as possible.  A native ghc 9.14.
   #   ghc914-sh-mhs          the usual Stage 2, built by stage15 in place of
   #                          stage1Project's ghc.
+  #
+  # No compiler in that chain is built by nixpkgs' GHC.  The one nixpkgs-GHC
+  # dependency left is v2CabalInstall, the cabal-install 3.19 that drives
+  # every builderVersion 2 slice: it is built with nixpkgs' ghc-9.14.1, itself
+  # booted from ghc-9.10.3 (see `buildGHC` in stage1Compiler's passthru).
   mkGhc = { evalSystem ? pkgs.pkgsBuildBuild.stdenv.hostPlatform.system
           , mhsBoot ? false, mhsQuick ? false }:
   let
@@ -1429,6 +1434,15 @@ let
         # package.setup}-depends so the setup's package DB only contains
         # packages from the boot GHC's nonReinstallablePkgs — avoiding the
         # ghc-internal-9.1400.0 "Invalid platform constants" panic.
+        #
+        # Only the v1 setup-builder and two-stage v2 plans (build-cabal-slice /
+        # comp-v2-builder, `isBuildStageUnit` / `twoStage`) read `buildGHC`.
+        # Stage 2 is a native single-stage v2 plan, so cabal builds each
+        # Setup.hs with this stage1 compiler, its setup-depends units built
+        # in the plan, and for `mhsBoot` nixpkgs' GHC does not reach the
+        # closure through here.  The remaining nixpkgs-GHC dependency there is
+        # v2CabalInstall (cabal-install 3.19 built with nixpkgs' ghc-9.14.1,
+        # itself booted from ghc-9.10.3).
         buildGHC             = bootGhc;
         # `evalWith` (final block) is built from `override`; consumers select
         # `ghc.evalWith.${evalSystem}` rather than calling `.override` directly.
