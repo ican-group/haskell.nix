@@ -45,6 +45,12 @@
       #     overlays/patches/ghc/ghc-9.14-interpreter-unlock-on-failure.patch).
       #   * X86 NCG: Mach-O info tables stay in the same atom as their entry
       #     code (`.alt_entry`), so the linker cannot pad between them.
+      #   * AArch64 NCG on Darwin: subsections via symbols are on, with each
+      #     proc one atom (a linker-private `l..._dsp` label before its entry
+      #     info table, `.alt_entry` info labels, jump tables in __text), so
+      #     `ld -dead_strip` removes unused code (GHC #24962, haskell.nix
+      #     #2735; the hadrian GHCs get it from
+      #     overlays/patches/ghc/ghc-9.14-aarch64-darwin-subsections-via-symbols.patch).
       #   * `--abi-hash` does not claim an executable link (it stripped
       #     -dynamic on wasm and then rejected the dyn interfaces).
       #   * The dyn way defines DYNAMIC (as the prof way defines PROFILING), so

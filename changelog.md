@@ -14,10 +14,11 @@ that will impact users.
     unit ids of #2731 too, and the internal `uniqueUnitIds` option is gone.
   * The `generated` output of the hadrian GHCs now has ghc-boot's
     `GHC/Version.hs` (a `.hss` typo left it out).
-  * GHC 9.14 (hadrian builds) on aarch64-darwin: `ld -dead_strip` can now
-    remove unused code compiled with the native code generator, as GHC
-    sets subsections via symbols there and starts a linker atom at each
-    function's info table.  Based on simplex-chat/haskell.nix#13, for #2735.
+  * GHC 9.14 (hadrian builds and ghc914-sh) on aarch64-darwin:
+    `ld -dead_strip` can now remove unused code compiled with the native
+    code generator, as GHC sets subsections via symbols there and starts a
+    linker atom at each function's info table.  Based on
+    simplex-chat/haskell.nix#13, for #2735.
   * Android (`*-android-prebuilt`): nixpkgs now uses NDK 30, whose headers
     reject a compiler target without an API level.  The NDK clang wrapper
     now passes `-target aarch64-linux-android<sdk>` (the API level is
