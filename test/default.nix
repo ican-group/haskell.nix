@@ -280,6 +280,7 @@ let
     cabal-simple-debug = callTest ./cabal-simple-debug { inherit util; };
     cabal-simple-prof = callTest ./cabal-simple-prof { inherit util; };
     cabal-sublib = callTest ./cabal-sublib { inherit util; };
+    committed-plans = callTest ./committed-plans {};
     cabal-sublib-shell = callTest ./cabal-sublib-shell {};
     shell-build-tool-depends = callTest ./shell-build-tool-depends {};
     shell-for-build-tool-depends = callTest ./shell-for-build-tool-depends {};

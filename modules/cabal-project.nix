@@ -58,6 +58,21 @@ in {
       default = null;
       description = "If true the nix files will be generated used to check plan-sha256 and material";
     };
+    plans = mkOption {
+      type = nullOr path;
+      default = null;
+      description = ''
+        A directory of committed plans (see `project.plans`).  When it holds
+        the plan for this project's compiler and platform
+        (`project.plans.fileName`, e.g.
+        `plan-ghc9124-x86_64-unknown-linux-gnu.json`), that plan is used
+        as it is: there is no cabal solve and no import from derivation
+        for the plan.  Write or refresh the files with `project.plans.update`.
+        If the file is missing, the plan is solved as usual, with a warning;
+        if the project's inputs have changed since it was written, evaluation
+        fails and says how to update it.
+      '';
+    };
     cabalProjectFileName = mkOption {
       type = str;
       default = "cabal.project";
