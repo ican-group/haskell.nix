@@ -917,8 +917,73 @@ final: prev: {
             let
               inherit (config) compiler-nix-name compilerSelection evalPackages evalSystem;
               selectedCompiler = (compilerSelection final.buildPackages).${compiler-nix-name};
-              callProjectResults = callCabalProjectToNix config;
-              plan-pkgs = if !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
+              # ── Committed plans (`plans`) ──
+              # A plan depends on the compiler and the platform it is solved
+              # for; a two-stage (stable-haskell `-target`) plan also has the
+              # build machine's units in it.
+              isTwoStagePlan = selectedCompiler.emptyGlobalPackageDb or false;
+              planFileName = "plan-${compiler-nix-name}-${final.stdenv.hostPlatform.config}"
+                + final.lib.optionalString isTwoStagePlan "-from-${final.stdenv.buildPlatform.config}"
+                + ".json";
+              # The planning inputs a committed plan records, hashed: what
+              # cabal reads besides the index and the local package files
+              # (those are hashed one by one in lib/load-cabal-plan.nix).  An
+              # `index-state` left unset is not included: a committed plan
+              # pins its versions, so a newer haskell.nix index does not make
+              # it stale (`index-state` is then the plan's, see below).  The
+              # planner is an input too: the stable-haskell cabal fork (v2 and
+              # stable-haskell projects) hashes UnitIds differently, so a v1
+              # plan is stale for the same project built with v2.
+              # Store paths in the project text (haskell.nix's own
+              # repositories, e.g. `usePatchedHsc2hs`'s, are `file:` store
+              # paths) are hashed without their hashes: they differ with the
+              # eval system and with every nixpkgs bump.  The committed plan's
+              # `repo.uri`s are mapped back to this evaluation's paths of the
+              # same name (`renameStorePaths`); the tarball hashes in the plan
+              # still check the contents.
+              planInputsHash = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (
+                builtins.toJSON {
+                  inherit compiler-nix-name;
+                  inherit (config) index-state configureArgs;
+                  cabalProject = maskStorePaths config.cabalProject;
+                  cabalProjectLocal = maskStorePaths config.cabalProjectLocal;
+                  cabalProjectFreeze = maskStorePaths config.cabalProjectFreeze;
+                  planner = if config.nix-tools == null then "default" else config.nix-tools.name;
+                }));
+              storePathRegex = "(${builtins.storeDir}/[a-z0-9]{32}-([^/[:space:]\"']*))";
+              splitStorePaths = t: builtins.split storePathRegex (builtins.unsafeDiscardStringContext t);
+              maskStorePaths = t: if t == null then null else final.lib.concatStrings (map (x:
+                  if builtins.isList x then "${builtins.storeDir}/<hash>-${builtins.elemAt x 1}" else x)
+                (splitStorePaths t));
+              projectStorePaths = builtins.listToAttrs (map (x: final.lib.nameValuePair (builtins.elemAt x 1) (builtins.head x))
+                (builtins.filter builtins.isList (final.lib.concatMap (t: if t == null then [] else splitStorePaths t)
+                  [ config.cabalProject config.cabalProjectLocal config.cabalProjectFreeze ])));
+              renameStorePaths = t: final.lib.concatStrings (map (x:
+                  if builtins.isList x then projectStorePaths.${builtins.elemAt x 1} or (builtins.head x) else x)
+                (splitStorePaths t));
+              committedPlanFile =
+                if config.plans == null then null
+                else config.plans + "/${planFileName}";
+              committedPlan =
+                if committedPlanFile == null then null
+                else if builtins.pathExists committedPlanFile
+                  then builtins.fromJSON (builtins.readFile committedPlanFile)
+                else final.lib.warn
+                  ("haskell.nix: no committed plan ${planFileName} in ${toString config.plans}, so the plan is solved."
+                    + "  Write it with: ${plansUpdateHint}")
+                  null;
+              plansUpdateHint = "nix run <project>.plans.update (or `nix-build -A <project>.plans.update` and run the result) [DIR]";
+              # The project as the user wrote it (the solve `plans.update` writes).
+              solvedProjectResults = callCabalProjectToNix config;
+              # With a committed plan, the offline index (`dotCabalDir`, which
+              # the v2 slices solve against) is the one the plan was solved
+              # with, unless the project sets its own `index-state`.
+              callProjectResults =
+                if committedPlan != null && config.index-state == null
+                    && (committedPlan.haskell-nix.index-state or null) != null
+                  then callCabalProjectToNix (config // { index-state = committedPlan.haskell-nix.index-state; })
+                  else solvedProjectResults;
+              plan-pkgs = if committedPlan == null && !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
                 then
                   # If there is no `plan.json` file assume this is a materialized
                   # `plan-nix` and use the old code path.
@@ -927,9 +992,12 @@ final: prev: {
                     inherit (callProjectResults) projectNix sourceRepos src;
                   }
                 else
-                  loadCabalPlan {
+                  loadCabalPlan ({
                     inherit selectedCompiler callProjectResults;
-                  };
+                  } // final.lib.optionalAttrs (committedPlan != null) {
+                    inherit committedPlan planInputsHash renameStorePaths;
+                    updateHint = plansUpdateHint;
+                  });
               buildProject = if final.stdenv.hostPlatform != final.stdenv.buildPlatform
                 then final.pkgsBuildBuild.haskell-nix.cabalProject' projectModule
                 else project;
@@ -978,6 +1046,45 @@ final: prev: {
                   inherit options;
                   args = config;
                   plan-nix = callProjectResults.projectNix;
+                  # Committed plans: `plans.json` is this project's plan as
+                  # `plans` reads it, solved afresh (`fileName` in the
+                  # `plans` directory); `plans.update [DIR]` writes it there.
+                  # `plans.updateAll` (added in `addProjectAndPackageAttrs`)
+                  # also writes the `crossPlatforms` projects' plans.
+                  plans = let
+                    solved = loadCabalPlan {
+                      inherit selectedCompiler;
+                      callProjectResults = solvedProjectResults;
+                      inherit planInputsHash;
+                    };
+                    plan = solved.extendedPlan {
+                      inherit (pkg-set.config.cabal) system compiler;
+                      header = {
+                        inherit compiler-nix-name;
+                        platform = final.stdenv.hostPlatform.config;
+                        index-state = solvedProjectResults.index-state-max;
+                      } // final.lib.optionalAttrs isTwoStagePlan {
+                        build-platform = final.stdenv.buildPlatform.config;
+                      };
+                    };
+                    defaultDir =
+                      if config.plans != null && !final.lib.hasPrefix builtins.storeDir (toString config.plans)
+                        then toString config.plans else "nix/plans";
+                  in rec {
+                    fileName = planFileName;
+                    json = evalPackages.runCommand fileName {
+                      nativeBuildInputs = [ evalPackages.jq ];
+                      plan = builtins.toJSON plan;
+                      passAsFile = [ "plan" ];
+                    } "jq --sort-keys . < $planPath > $out";
+                    # Writes this plan into DIR (default: the `plans` directory, or nix/plans).
+                    update = evalPackages.writeShellScriptBin "update-plan" ''
+                      dir=''${1:-${defaultDir}}
+                      mkdir -p "$dir"
+                      cat ${json} > "$dir/${fileName}"
+                      echo "wrote $dir/${fileName}"
+                    '';
+                  };
                   inherit (callProjectResults) index-state-max;
                   # The offline `.cabal` dir (prepopulated hackage index at
                   # the project's `index-state`) that plan-to-nix solved
@@ -1092,6 +1199,25 @@ final: prev: {
                 # Re-apply overlay from original project:
                 .extend project.__overlay__
               ) final.pkgsCross) // { recurseForDerivations = false; };
+
+            # `plans.updateAll [DIR]` writes the committed plans of this
+            # project, of its `crossPlatforms` projects, and of each one's
+            # build-platform project (the plans `plans` looks for).
+            plans = final.lib.optionalAttrs (rawProject ? plans) (rawProject.plans // {
+              updateAll =
+                let
+                  projects = [ project ] ++ rawProject.args.crossPlatforms project.projectCross;
+                  # One script per file: a cross project's build project
+                  # is usually the native one.
+                  updates = final.lib.listToAttrs (map (p: final.lib.nameValuePair p.plans.fileName p.plans.update)
+                    (final.lib.concatMap (p: [ p p.buildProject ]) projects));
+                in final.buildPackages.writeShellScriptBin "update-plans" ''
+                  set -e
+                  ${final.lib.concatMapStrings (u: ''
+                    ${u}/bin/update-plan "$@"
+                  '') (builtins.attrValues updates)}
+                '';
+            });
 
             # attribute set of variant (with an extra module applied) for the project,
             # mapped from `flake.variants` config values.
