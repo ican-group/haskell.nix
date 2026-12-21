@@ -904,13 +904,21 @@ let
   # attrset, so internal cabalProject'/tool calls thread `evalSystem` rather
   # than setting `evalPackages` directly (which the read-only option forbids).
   #
-  # `mhsBoot = true` replaces Stage 1 -- `stage1Project`, built by nixpkgs' GHC
-  # -- with stable-haskell/ghc#207's MicroHs-built Stage 1 ghc and tools
-  # (overlays/stable-haskell-mhs.nix).  Stage 2 is built from them exactly as
-  # usual.  Exposed as `compiler.ghc914-sh-mhs` (and its stage1,
-  # `ghc914-sh-mhs-stage1`).
+  # `mhsBoot = true` boots from MicroHs instead of nixpkgs' GHC, in three
+  # steps (the shape of stable-haskell/ghc#207's own pipeline):
+  #
+  #   ghc914-sh-mhs-stage1   stable-haskell/ghc#207's Stage 1 ghc and tools,
+  #                          built by MicroHs (overlays/stable-haskell-mhs.nix).
+  #                          A combinator program: correct but very slow (a
+  #                          large -O module takes minutes).
+  #   ghc914-sh-mhs-stage15  `mhsQuick`: Stage 2 built by that, cut down to
+  #                          what a Stage 1 needs -- -O0, static only, no
+  #                          profiling -- so the slow compiler does as little
+  #                          as possible.  A native ghc 9.14.
+  #   ghc914-sh-mhs          the usual Stage 2, built by stage15 in place of
+  #                          stage1Project's ghc.
   mkGhc = { evalSystem ? pkgs.pkgsBuildBuild.stdenv.hostPlatform.system
-          , mhsBoot ? false }:
+          , mhsBoot ? false, mhsQuick ? false }:
   let
   # The actual eval nixpkgs, from the memoised per-system attrset (one instance
   # shared across every project on this eval platform).  Used where a nixpkgs
@@ -1275,13 +1283,17 @@ let
 
   # Convenience: path to a stage1 executable.
   s1exe = pkg: exe:
-    if mhsBoot
+    if exe == "ghc-toolchain-bin" && mhsBoot then "${mhsToolchainSettings}"
+    else if mhsQuick
     # `libexec/ghc` is the mhs ghc with its RTS flags but no -B (the
     # wrapper below passes its own).
     then (if exe == "ghc" then "${mhsStage1}/libexec/ghc"
-          else if exe == "ghc-toolchain-bin" then "${mhsToolchainSettings}"
           else "${mhsStage1}/bin/${exe}")
+    else if mhsBoot
+    # The quick Stage 2's executables (built by the mhs Stage 1).
+    then mhsQuickBuilt.stage2Project.hsPkgs.${pkg}.components.exes.${exe}.exePath
     else s1.${pkg}.components.exes.${exe}.exePath;
+  mhsQuickBuilt = mkGhc { inherit evalSystem; mhsBoot = true; mhsQuick = true; };
   # The MicroHs Stage 1 has no ghc-toolchain-bin: build-stage1-mhs.sh wrote
   # its settings (and the rest of its libdir) from the same probes.  This
   # stands in for the `ghc-toolchain-bin ... -o <libdir>/settings` call in
@@ -1329,7 +1341,7 @@ let
   # let binding used by stage2Project's ghcOverride — without it every
   # stage2 library build emits "WARNING: ghc.cachedDeps not found".
   stage1Compiler =
-    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-stage1-compiler" {
+    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot (if mhsQuick then "-mhs" else "-mhs-stage15")}-stage1-compiler" {
       passthru = {
         version              = ghcVersion;
         targetPrefix         = "";
@@ -1339,6 +1351,12 @@ let
         # `ghc-boot-packages-src-and-nix` to skip the source-tree boot-package
         # machinery (see the comment there).
         isStableHaskell      = true;
+      } // lib.optionalAttrs (mhsBoot && !mhsQuick) {
+        # stage15 is a stage2 `ghc-bin`, whose `ghc` library has the bare
+        # unit id (see the native compiler's projectUnitId), not stage1's
+        # `-inplace` one; the stage2 plan's dummy must report the same.
+        projectUnitId        = "ghc-${ghcVersion}";
+      } // {
         libDir               = "lib/ghc-${ghcVersion}";
         project              = stage1Project;
         # comp-builder.nix:44 accesses ghc.enableShared to decide whether to
@@ -1380,7 +1398,7 @@ let
         # `ghc.evalWith.${evalSystem}` rather than calling `.override` directly.
         # override references the outer stage1Compiler (with cachedDeps) so
         # callers always get the fully-formed version.
-        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).stage1Compiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot mhsQuick; } // args)).stage1Compiler;
       };
       # Make bintools (ranlib, nm, ar, otool, install_name_tool) available in
       # PATH so ghc-toolchain-bin can auto-discover them.  Also make the C
@@ -1567,7 +1585,9 @@ ENDSCRIPT
       + builtins.readFile bootRepoEval.project;
     # Use the stage1 compiler (exported as ghc914-sh-stage1) to build
     # all stage2 boot libraries and executables.
-    compiler-nix-name    = "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-stage1";
+    compiler-nix-name    = if mhsQuick then "ghc914-sh-mhs-stage1"
+                           else if mhsBoot then "ghc914-sh-mhs-stage15"
+                           else "ghc914-sh-stage1";
     inherit evalSystem;
     # The plan step passes --enable-tests --enable-benchmarks by default.
     # GHC 9.14's base-4.22 is not yet in the transitive test-dep closure of
@@ -1616,8 +1636,8 @@ ENDSCRIPT
     # the same in GHC's own cabal.project.
     cabalProjectLocal = ''
       inplace-builds: False
-      ${bootLibProfiling}
-      ${bootLibShared}
+      ${if mhsQuick then mhsQuickLocal else bootLibProfiling}
+      ${if mhsQuick then "" else bootLibShared}
       package ghc-bin
         flags: -debug
       package unlit
@@ -2005,6 +2025,19 @@ ENDSCRIPT
 
   s2 = stage2Project.hsPkgs;
 
+  # The quick Stage 2's settings, as #207's cabal.project.stage2.mhs: the
+  # MicroHs-built Stage 1 is slow, so it builds no optimised code (bar the
+  # rts's C), no dyn or profiling way.
+  mhsQuickLocal = ''
+    package *
+      optimization: False
+      shared: False
+      library-profiling: False
+      executable-dynamic: False
+    package rts
+      optimization: 1
+  '';
+
   # `[ { bare; id; } ]` for every registered boot library unit (see
   # `bootUnitIds` on the native compiler): the main library of each of
   # `bootLibraries`, and its sub-libraries (the rts flavours).
@@ -2111,7 +2144,7 @@ ENDSCRIPT
 
   # ── Final ghc914-sh compiler ────────────────────────────────────────────────
   ghc914-shCompiler =
-    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-compiler" {
+    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot (if mhsQuick then "-mhs-quick" else "-mhs")}-compiler" {
       passthru = {
         version              = ghcVersion;
         targetPrefix         = "";
@@ -2199,7 +2232,7 @@ ENDSCRIPT
         boot-target-repo     = bootRepoEval.target-repo;
         target-boot-dirs     = targetBootDirs;
         # override references the outer ghc914-shCompiler (with cachedDeps).
-        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).ghc914-shCompiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot mhsQuick; } // args)).ghc914-shCompiler;
       };
     } ''
     mkdir -p $out/bin
@@ -2812,7 +2845,7 @@ ENDSCRIPT
         # libffi for the wasm rts — referenced by the injected
         # `package rts` extra-include-dirs/extra-lib-dirs on wasm targets.
         libffi-wasm          = libffiWasm;
-        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).crossCompiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot mhsQuick; } // args)).crossCompiler;
       };
       nativeBuildInputs = [ targetCC targetBintools ];
     } ''
@@ -3327,12 +3360,13 @@ ENDSCRIPT
   in {
     inherit isCrossTarget isCrossHost
             stage1Compiler ghc914-shCompiler crossCompiler
-            ghc914-shShells;
+            ghc914-shShells stage2Project;
   };
 
   built = mkGhc { };
   # The MicroHs-booted variant (native only; see `mhsBoot`).
   builtMhs = mkGhc { mhsBoot = true; };
+  builtMhsQuick = mkGhc { mhsBoot = true; mhsQuick = true; };
   inherit (built) isCrossTarget isCrossHost
                   stage1Compiler ghc914-shCompiler crossCompiler
                   ghc914-shShells;
@@ -3373,8 +3407,9 @@ in {
         else {
           "ghc914-sh-stage1" = stage1Compiler;
           ghc914-sh           = ghc914-shCompiler;
-          "ghc914-sh-mhs-stage1" = builtMhs.stage1Compiler;
-          ghc914-sh-mhs          = builtMhs.ghc914-shCompiler;
+          "ghc914-sh-mhs-stage1"  = builtMhsQuick.stage1Compiler;
+          "ghc914-sh-mhs-stage15" = builtMhs.stage1Compiler;
+          ghc914-sh-mhs           = builtMhs.ghc914-shCompiler;
         }
       );
       in builtins.mapAttrs (_name: c:
