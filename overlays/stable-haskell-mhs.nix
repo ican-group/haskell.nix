@@ -376,7 +376,13 @@ let
   # mhs programs recurse on the C stack, and Linux gives the main thread
   # RLIMIT_STACK whatever the link-time stack size (the #207 workflow runs
   # Stage 2 under `ulimit -s 65536`).  Without it the Stage 1 ghc segfaults
-  # on the first large module (GHC.Internal.Types).  Kept out of the build
+  # on the first large module (GHC.Internal.Types).  They also end the
+  # command line with `-j1`: with cabal's `-j4` this Stage 1 failed
+  # ghc-internal twice, differently each time (an NCG "allocateRegsAndSpill:
+  # Cannot read from uninitialized register" panic in GHC.Internal.Data.Bits,
+  # then a bogus "Could not deduce k1 ~ *" in GHC.Internal.Data.Type.Coercion)
+  # -- nondeterminism that points at `--make` concurrency (unique supplies,
+  # say) in the MicroHs runtime's green threads; #207's Stage 2 uses -j1.  Kept out of the build
   # derivation so a wrapper change does not rebuild Stage 1.
   ghcMhsStage1 =
     let ghcRts = if stdenv.hostPlatform.isDarwin
@@ -395,7 +401,7 @@ let
       wrap() {
         { echo "#!${pkgs.runtimeShell}"
           echo "ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 2>/dev/null || true"
-          echo "exec ${raw}/bin/ghc.bin ${ghcRts} $2 \"\$@\""
+          echo "exec ${raw}/bin/ghc.bin ${ghcRts} $2 \"\$@\" -j1"
         } > $1
         chmod +x $1
       }
