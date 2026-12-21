@@ -371,7 +371,17 @@ in let
   # See: https://github.com/ican-group/haskell.nix/pull/1588
   #      https://github.com/ican-group/haskell.nix/pull/1639
   #
-  rawCabalProject = ''
+  # With a committed plan (`plans`, see overlays/haskell.nix) whose project
+  # sets no `index-state`, the plan's index-state goes first in the text: the
+  # project's own `index-state:` (if any) comes later and so wins, as it did
+  # when the plan was solved.  (Passing it as `index-state` would become
+  # `--index-state`, which overrides the project's.)  Only for Hackage, which
+  # is the index it selects: another repository (head.hackage, say) may be
+  # older, and cabal refuses an index-state past a repository's last entry.
+  committedIndexState = if index-state == null then args.committedIndexState or null else null;
+  rawCabalProject = pkgs.lib.optionalString (committedIndexState != null) ''
+    index-state: hackage.haskell.org ${committedIndexState}
+  '' + ''
     ${
       if cabalProject == null
         then ''
@@ -391,6 +401,8 @@ in let
   index-state-max =
     if index-state != null
     then index-state
+    else if committedIndexState != null
+    then committedIndexState
     else pkgs.lib.last (builtins.attrNames index-state-hashes);
 
   # If a hash was not specified find a suitable cached index state to
@@ -993,4 +1005,16 @@ in {
   # Used in load-cabal-plan.nix to add context to URLs referencing store paths
   # without using builtins.appendContext (which fails for non-local paths).
   rawCabalProjectContext = builtins.substring 0 0 rawCabalProject;
+  # For committed plans' fingerprints (overlays/haskell.nix,
+  # lib/load-cabal-plan.nix): the project text as plan-to-nix gets it, and
+  # the hashes of the local files it imports, by path under the source root
+  # (only when the source is a Nix path, which is read without building).
+  rewrittenCabalProject = (args.cabalProjectRewrite or (p: p)) rawCabalProject;
+  importedFileHashes =
+    if builtins.isPath cabalFilesOrigSrc
+      then builtins.listToAttrs (map (f: {
+          name = pkgs.lib.removePrefix (cabalFilesRootStr + "/") f;
+          value = builtins.hashFile "sha256" (cabalFilesRoot + pkgs.lib.removePrefix cabalFilesRootStr f);
+        }) importedFiles)
+      else null;
 }

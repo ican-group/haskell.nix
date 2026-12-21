@@ -466,52 +466,11 @@ let
     + (if (p.flags or {}) == {} then ""
        else "-" + builtins.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON p.flags)));
 
-  # Evaluate a Cabal2Nix file to plain data.  Its `os(..)`, `arch(..)`,
-  # `impl(..)` and `flag(..)` conditions are answered by `args`, which is all
-  # a plan fixes; the references it makes to other packages are left as
-  # `{ __hn = <errorHandler function>; name; }` markers, which `rehydrate`
-  # turns back into the expressions Cabal2Nix writes for them.
-  markerHandler = pkgs.lib.genAttrs
-    [ "buildDepError" "sysDepError" "pkgConfDepError" "exeDepError"
-      "legacyExeDepError" "setupDepError" "buildToolDepError" ]
-    (k: name: { __hn = k; inherit name; });
+  # Cabal2Nix files as data and back (lib/committed-plan.nix).
+  committedPlanLib = import ./committed-plan.nix { inherit (pkgs) lib; };
+  inherit (committedPlanLib) rehydrate;
   serializeCabal2nix = file: args:
-    if file == null then null else
-    let c = import file (args // {
-          hsPkgs = {}; pkgconfPkgs = {}; pkgs = { inherit (pkgs) lib; };
-          errorHandler = markerHandler;
-        });
-    in { inherit (c) package components; }
-      // pkgs.lib.optionalAttrs (c ? package-description-override) { inherit (c) package-description-override; }
-      // pkgs.lib.optionalAttrs (c ? cabal-generator) { inherit (c) cabal-generator; };
-
-  # The inverse of `serializeCabal2nix`, given the package's module `args`:
-  # each marker becomes the lookup (with its error fallback) that Cabal2Nix
-  # generates for that kind of reference.
-  rehydrate = args:
-    let
-      e = args.errorHandler;
-      at = builtins.elemAt;
-      resolve = m:
-        let n = m.name; parts = pkgs.lib.splitString ":" n; two = builtins.length parts == 2; in
-        if m.__hn == "sysDepError" then args.pkgs.${n} or (e.sysDepError n)
-        else if m.__hn == "pkgConfDepError" then args.pkgconfPkgs.${n} or (e.pkgConfDepError n)
-        else if m.__hn == "buildDepError" then
-          (if two then args.hsPkgs.${at parts 0}.components.sublibs.${at parts 1} or (e.buildDepError n)
-           else args.hsPkgs.${n} or (e.buildDepError n))
-        else if m.__hn == "buildToolDepError" then
-          (if two
-           then args.hsPkgs.pkgsBuildBuild.${at parts 0}.components.exes.${at parts 1}
-                  or (args.pkgs.pkgsBuildBuild.${at parts 0} or (e.buildToolDepError n))
-           else args.hsPkgs.pkgsBuildBuild.${n} or (args.pkgs.pkgsBuildBuild.${n} or (e.buildToolDepError n)))
-        else if m.__hn == "setupDepError" then
-          args.hsPkgs.pkgsBuildBuild.${n} or (args.pkgs.pkgsBuildBuild.${n} or (e.setupDepError n))
-        else e.${m.__hn} n;
-      go = v:
-        if builtins.isAttrs v then (if v ? __hn then resolve v else builtins.mapAttrs (_: go) v)
-        else if builtins.isList v then map go v
-        else v;
-    in go;
+    if file == null then null else committedPlanLib.serializeCabal2nixFn (import file) args;
 
   committedInfoFor = p: committedPlan.haskell-nix.packages.${infoKey p} or null;
   committedCabal2nix = args: p:
@@ -568,21 +527,24 @@ let
   fingerprintOf = install-plan: {
     project = planInputsHash;
     packages = if builtins.isPath srcRoot then localPackageFiles install-plan else null;
+    # The local files the project text pulls in with `import:`.
+    imports = callProjectResults.importedFileHashes or null;
   };
   staleCheck =
     let
       stored = committedPlan.haskell-nix.fingerprint or {};
       current = fingerprintOf committedPlan.install-plan;
       projectStale = planInputsHash != null && (stored.project or null) != planInputsHash;
-      changed =
-        if current.packages == null || (stored.packages or null) == null then []
-        else builtins.filter (n: (stored.packages.${n} or null) != (current.packages.${n} or null))
-          (pkgs.lib.unique (builtins.attrNames stored.packages ++ builtins.attrNames current.packages));
+      changedIn = field:
+        if current.${field} == null || (stored.${field} or null) == null then []
+        else builtins.filter (n: (stored.${field}.${n} or null) != (current.${field}.${n} or null))
+          (pkgs.lib.unique (builtins.attrNames stored.${field} ++ builtins.attrNames current.${field}));
+      changed = changedIn "packages" ++ changedIn "imports";
     in
       if projectStale || changed != []
         then throw ("haskell.nix: the committed plan is stale ("
           + pkgs.lib.concatStringsSep ", " (
-              pkgs.lib.optional projectStale "the cabal.project, cabalProjectLocal, cabalProjectFreeze, index-state or compiler changed"
+              pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
               ++ map (n: "${n} changed") changed)
           + ").  Update it with: ${updateHint}")
         else true;

@@ -63,14 +63,25 @@ in {
       default = null;
       description = ''
         A directory of committed plans (see `project.plans`).  When it holds
-        the plan for this project's compiler and platform
+        the plan for this project's compiler, builder and platform
         (`project.plans.fileName`, e.g.
-        `plan-ghc9124-x86_64-unknown-linux-gnu.json`), that plan is used
+        `plan-ghc9124-v1-x86_64-unknown-linux-gnu.json`, with
+        `-from-<build platform>` for a cross project), that plan is used
         as it is: there is no cabal solve and no import from derivation
-        for the plan.  Write or refresh the files with `project.plans.update`.
-        If the file is missing, the plan is solved as usual, with a warning;
-        if the project's inputs have changed since it was written, evaluation
-        fails and says how to update it.
+        for the plan.  Write or refresh the files with `project.plans.update`
+        (or `updateAll` for the `crossPlatforms` too).
+        If the file is missing, the plan is solved as usual, with a warning.
+        Evaluation fails, saying how to update the plan, if any of these
+        changed since it was written: the project text (`cabal.project`,
+        `cabalProjectLocal`, `cabalProjectRewrite`), `cabalProjectFreeze`,
+        an explicit `index-state`, `configureArgs`, `sha256map`, `inputMap`,
+        `extra-hackage-tarballs`, the compiler, builder or build platform,
+        and, when `src` is a local path, the local packages' `.cabal` (or
+        `package.yaml`) files and the local files the project `import:`s.
+        Not detected: changes inside `source-repo-override` functions or
+        `extra-hackages`, and a new package matched by a `packages:` glob.
+        Building a component `project.hsPkgs` exposes also solves the plan
+        and fails if the committed one differs (`project.plans.check`).
       '';
     };
     cabalProjectFileName = mkOption {
