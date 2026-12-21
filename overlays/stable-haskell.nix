@@ -903,7 +903,14 @@ let
   # `evalSystem` via the memoised `haskell-nix.evalPackages.${evalSystem}`
   # attrset, so internal cabalProject'/tool calls thread `evalSystem` rather
   # than setting `evalPackages` directly (which the read-only option forbids).
-  mkGhc = { evalSystem ? pkgs.pkgsBuildBuild.stdenv.hostPlatform.system }:
+  #
+  # `mhsBoot = true` replaces Stage 1 -- `stage1Project`, built by nixpkgs' GHC
+  # -- with stable-haskell/ghc#207's MicroHs-built Stage 1 ghc and tools
+  # (overlays/stable-haskell-mhs.nix).  Stage 2 is built from them exactly as
+  # usual.  Exposed as `compiler.ghc914-sh-mhs` (and its stage1,
+  # `ghc914-sh-mhs-stage1`).
+  mkGhc = { evalSystem ? pkgs.pkgsBuildBuild.stdenv.hostPlatform.system
+          , mhsBoot ? false }:
   let
   # The actual eval nixpkgs, from the memoised per-system attrset (one instance
   # shared across every project on this eval platform).  Used where a nixpkgs
@@ -1018,14 +1025,20 @@ let
   # ── External tools (built with boot GHC) ──────────────────────────────────
   # alex and happy are needed by compiler/Setup.hs (via +build-tool-depends)
   # to generate the parser/lexer files for the GHC compiler package.
-  alexTool  = pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
-  happyTool = pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
+  # With `mhsBoot` every tool Stage 2 runs is the MicroHs-built one.
+  mhsStage1 = pkgs.haskell-nix.mhs-boot.ghc914-sh-mhs-stage1;
+  mhsTool = name: pkgs.runCommand "${name}-mhs" { } ''
+    mkdir -p $out/bin
+    ln -s ${mhsStage1}/bin/${name} $out/bin/${name}
+  '';
+  alexTool  = if mhsBoot then mhsTool "alex" else pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
+  happyTool = if mhsBoot then mhsTool "happy" else pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
 
   # genprimopcode is built from the GHC 9.14 in-tree source because the boot
   # GHC 9.10.3's copy doesn't understand attributes new in 9.14 (e.g.
   # defined_bits).  It only depends on base + array, with alex/happy for
   # Lexer.x / Parser.y (resolved from Hackage by haskell-nix.tool).
-  genPrimopCodeTool = pkgs.haskell-nix.tool bootGhcName "genprimopcode" {
+  genPrimopCodeTool = if mhsBoot then mhsTool "genprimopcode" else pkgs.haskell-nix.tool bootGhcName "genprimopcode" {
     src = "${configuredSrc}/utils/genprimopcode";
     # Read the tool's `.cabal` from an eval-platform configured tree so its
     # plan-to-nix does not force a build-platform `configuredSrc` at eval time.
@@ -1048,7 +1061,7 @@ let
   # Prepending this tool to PATH in preConfigure ensures the in-tree (9.14)
   # deriveConstants is used, so both .hs and .h files are generated with the
   # same N_9.14 constant count.
-  deriveConstantsTool = pkgs.haskell-nix.tool bootGhcName "deriveConstants" {
+  deriveConstantsTool = if mhsBoot then mhsTool "deriveConstants" else pkgs.haskell-nix.tool bootGhcName "deriveConstants" {
     src = "${configuredSrc}/utils/deriveConstants";
     evalSrc = "${configuredSrcEval}/utils/deriveConstants";
     inherit evalSystem;
@@ -1258,14 +1271,19 @@ let
   s1 = stage1Project.hsPkgs;
 
   # Convenience: path to a stage1 executable.
-  s1exe = pkg: exe: s1.${pkg}.components.exes.${exe}.exePath;
+  s1exe = pkg: exe:
+    if mhsBoot
+    # `libexec/ghc` is the mhs ghc with its RTS flags but no -B (the
+    # wrapper below passes its own).
+    then (if exe == "ghc" then "${mhsStage1}/libexec/ghc" else "${mhsStage1}/bin/${exe}")
+    else s1.${pkg}.components.exes.${exe}.exePath;
 
   # Programs rts's configure locates via AC_PATH_PROG (DERIVE_CONSTANTS,
   # GENAPPLY, PYTHON, NM, OBJDUMP) — put on the build PATH via the rts
   # components' build-tools (see the stage2 rts module).
   rtsConfigureTools = [
     deriveConstantsTool
-    s1.genapply.components.exes.genapply
+    (if mhsBoot then mhsTool "genapply" else s1.genapply.components.exes.genapply)
     pkgs.buildPackages.python3
     pkgs.stdenv.cc.bintools.bintools
   ];
@@ -1281,7 +1299,7 @@ let
   # let binding used by stage2Project's ghcOverride — without it every
   # stage2 library build emits "WARNING: ghc.cachedDeps not found".
   stage1Compiler =
-    let rawDrv = pkgs.runCommand "ghc914-sh-stage1-compiler" {
+    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-stage1-compiler" {
       passthru = {
         version              = ghcVersion;
         targetPrefix         = "";
@@ -1332,7 +1350,7 @@ let
         # `ghc.evalWith.${evalSystem}` rather than calling `.override` directly.
         # override references the outer stage1Compiler (with cachedDeps) so
         # callers always get the fully-formed version.
-        override             = args: (mkGhc ({ inherit evalSystem; } // args)).stage1Compiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).stage1Compiler;
       };
       # Make bintools (ranlib, nm, ar, otool, install_name_tool) available in
       # PATH so ghc-toolchain-bin can auto-discover them.  Also make the C
@@ -1436,6 +1454,15 @@ ENDSCRIPT
     # ghc-toolchain-bin calls `sh config.sub <triple>` to normalise the target
     # triple; config.sub must be in the current directory (sh looks there for
     # non-absolute script arguments).  Copy it from the configured source tree.
+    ${if mhsBoot then ''
+    # The MicroHs Stage 1 has no ghc-toolchain-bin; build-stage1-mhs.sh wrote
+    # its settings (and the rest of its libdir) from the same probes.
+    # Its package db is left out: Stage 2 starts from the empty one above.
+    for f in ${mhsStage1}/lib/*; do
+      [ "$(basename $f)" = package.conf.d ] && continue
+      cp -R --no-preserve=mode $f $out/lib/ghc-${ghcVersion}/
+    done
+    '' else ''
     cp ${configuredSrc}/config.sub ./config.sub
     ${s1exe "ghc-toolchain-bin" "ghc-toolchain-bin"} \
       --disable-ld-override ${lib.optionalString hp.isDarwin
@@ -1457,6 +1484,7 @@ ENDSCRIPT
       --cxx $(type -P c++) \
       --output-settings \
       -o $out/lib/ghc-${ghcVersion}/settings
+    ''}
 
     ${fixRtsWays "$out/lib/ghc-${ghcVersion}/settings"}
     ${addTargetDials "$out/lib/ghc-${ghcVersion}/settings"}
@@ -1519,7 +1547,7 @@ ENDSCRIPT
       + builtins.readFile bootRepoEval.project;
     # Use the stage1 compiler (exported as ghc914-sh-stage1) to build
     # all stage2 boot libraries and executables.
-    compiler-nix-name    = "ghc914-sh-stage1";
+    compiler-nix-name    = "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-stage1";
     inherit evalSystem;
     # The plan step passes --enable-tests --enable-benchmarks by default.
     # GHC 9.14's base-4.22 is not yet in the transitive test-dep closure of
@@ -2063,7 +2091,7 @@ ENDSCRIPT
 
   # ── Final ghc914-sh compiler ────────────────────────────────────────────────
   ghc914-shCompiler =
-    let rawDrv = pkgs.runCommand "ghc914-sh-compiler" {
+    let rawDrv = pkgs.runCommand "ghc914-sh${lib.optionalString mhsBoot "-mhs"}-compiler" {
       passthru = {
         version              = ghcVersion;
         targetPrefix         = "";
@@ -2128,8 +2156,10 @@ ENDSCRIPT
         # `evalWith` variant's when the eval system differs from the build
         # system) so CI pushes them to the binary cache and later
         # evaluations substitute the plans instead of building them mid-eval.
-        plan-nixes           = {
+        plan-nixes           = lib.optionalAttrs (!mhsBoot) {
+          # (A MicroHs-booted compiler has no stage1 plan.)
           stage1 = stage1Project.plan-nix;
+        } // {
           stage2 = stage2Project.plan-nix;
         };
         # The bare configured tree on the BUILD platform, for consumers that
@@ -2149,7 +2179,7 @@ ENDSCRIPT
         boot-target-repo     = bootRepoEval.target-repo;
         target-boot-dirs     = targetBootDirs;
         # override references the outer ghc914-shCompiler (with cachedDeps).
-        override             = args: (mkGhc ({ inherit evalSystem; } // args)).ghc914-shCompiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).ghc914-shCompiler;
       };
     } ''
     mkdir -p $out/bin
@@ -2762,7 +2792,7 @@ ENDSCRIPT
         # libffi for the wasm rts — referenced by the injected
         # `package rts` extra-include-dirs/extra-lib-dirs on wasm targets.
         libffi-wasm          = libffiWasm;
-        override             = args: (mkGhc ({ inherit evalSystem; } // args)).crossCompiler;
+        override             = args: (mkGhc ({ inherit evalSystem mhsBoot; } // args)).crossCompiler;
       };
       nativeBuildInputs = [ targetCC targetBintools ];
     } ''
@@ -3281,6 +3311,8 @@ ENDSCRIPT
   };
 
   built = mkGhc { };
+  # The MicroHs-booted variant (native only; see `mhsBoot`).
+  builtMhs = mkGhc { mhsBoot = true; };
   inherit (built) isCrossTarget isCrossHost
                   stage1Compiler ghc914-shCompiler crossCompiler
                   ghc914-shShells;
@@ -3321,6 +3353,8 @@ in {
         else {
           "ghc914-sh-stage1" = stage1Compiler;
           ghc914-sh           = ghc914-shCompiler;
+          "ghc914-sh-mhs-stage1" = builtMhs.stage1Compiler;
+          ghc914-sh-mhs          = builtMhs.ghc914-shCompiler;
         }
       );
       in builtins.mapAttrs (_name: c:

@@ -137,6 +137,7 @@ let
     rcodesign = import ./rcodesign.nix;
     wasm = import ./wasm.nix;
     stable-haskell = import ./stable-haskell.nix;
+    stable-haskell-mhs = import ./stable-haskell-mhs.nix;
     hsc2hs = import ./hsc2hs.nix;
   };
 
@@ -183,6 +184,7 @@ let
     # After lazy-inputs (its source), before stable-haskell (a user of it).
     hsc2hs
     stable-haskell
+    stable-haskell-mhs
     cacheCompilerDeps
     rcodesign
   ];
