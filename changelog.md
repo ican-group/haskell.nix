@@ -1,6 +1,22 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 21, 2026
+
+  * AIHC (https://github.com/ai-haskell-compiler/aihc), the AI written
+    Haskell compiler, is available.  `haskell-nix.aihc` is aihc 1.0.2
+    built from source by GHC (`haskell-nix.aihcFromSource` takes a
+    different `compiler-nix-name`), `haskell-nix.aihc-bin` is the
+    prebuilt release (aarch64-darwin and x86_64-linux only).  aihc is not
+    GHC compatible and not a `compiler-nix-name`: build a Cabal package
+    with `haskell-nix.aihcPackage { src = ./.; }`, which follows the
+    `aihc.lock` of the package (make it with `aihc build . --update`).
+    Each core and Hackage package of the lock is its own derivation and
+    every Hackage download is a fixed-output fetch, so aihc runs
+    `--locked --offline` in the sandbox and evaluation needs no IFD.
+    `haskell-nix.aihc-core-libs` is the aihc store with just the core
+    libraries.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs

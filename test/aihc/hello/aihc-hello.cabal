@@ -1,0 +1,10 @@
+cabal-version: 2.4
+name:          aihc-hello
+version:       0.1.0.0
+license:       NONE
+build-type:    Simple
+
+executable aihc-hello
+  main-is:          Main.hs
+  build-depends:    base
+  default-language: Haskell2010

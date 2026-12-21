@@ -1,0 +1,31 @@
+format = 2
+compiler = "ghc-9.12.4"
+index-state = "2026-12-08T13:22:51Z"
+
+[platforms]
+linux-x86_64 = [
+  {name = "aihc-base", version = "4.21.2.0", source = "core", depends = ["aihc-prim"]},
+  {name = "aihc-internal", version = "9.1204.0", source = "core", depends = ["aihc-base", "aihc-prim"]},
+  {name = "aihc-prim", version = "0.13.0", source = "core", depends = ["aihc-rts"]},
+  {name = "aihc-rts", version = "1.0.2", source = "core", depends = []},
+  {name = "aihc-template-haskell", version = "2.23.0.0", source = "core", depends = ["aihc-base", "aihc-internal", "aihc-prim"]},
+  {name = "array", version = "0.5.8.0", source = "hackage", revision = 2, sha256 = "3a022dd6ac608d678f404db0b44fc9849c67dea19702eb3b82f358744f65e66b", cabal-sha256 = "ccbcfb49801de128caf8404bcbad99cd55ccb1b65907bb53910da3d61ec0c39b", depends = ["aihc-base", "aihc-prim"]},
+  {name = "containers", version = "0.8.1", source = "hackage", revision = 0, sha256 = "9bd0f5156306b04a799c32ff49a6129f7c8dd6ec96c6ddeb7885975ffffc9e99", cabal-sha256 = "11cc66be32854dc6b9c04c1e4f9a3ecb4939399a3b54bf00c6c085d538470b12", depends = ["aihc-base", "aihc-prim", "aihc-template-haskell", "array", "deepseq"]},
+  {name = "deepseq", version = "1.5.2.0", source = "hackage", revision = 0, sha256 = "09d7800d7f45085b7c0083a2d46ea454ea9aa3d744d8bbc8b8b1bd38ec0cfbe5", cabal-sha256 = "389965a3e1ef85b7eb51aa19e8622560e04a5d748db78cd21e29873552bd5684", depends = ["aihc-base", "aihc-prim"]},
+  {name = "mtl", version = "2.3.2", source = "hackage", revision = 1, sha256 = "3f9aa94facd3927a2a0f18968bfc3200b6a48ab5112ed0c7ec34c53785fd64b6", cabal-sha256 = "4d7aedf021355535c2197ce0e631282ae8fa6ec557d2131ceeb045d72d85a925", depends = ["aihc-base", "aihc-prim", "transformers"]},
+  {name = "transformers", version = "0.6.3.0", source = "hackage", revision = 2, sha256 = "5168de8f2f07932968eb8349da1093b3c1f1e63fb7a5447b481618ea733ff683", cabal-sha256 = "17a8cc9d58776a00c0c6c2283acae2f197d71380e569b2d49c9aaa2dbba7f8a1", depends = ["aihc-base", "aihc-prim"]},
+  {name = "aihc-deps", version = "0.1.0.0", source = "local", depends = ["aihc-base", "aihc-prim", "containers", "mtl"]},
+]
+osx-aarch64 = [
+  {name = "aihc-base", version = "4.21.2.0", source = "core", depends = ["aihc-prim"]},
+  {name = "aihc-internal", version = "9.1204.0", source = "core", depends = ["aihc-base", "aihc-prim"]},
+  {name = "aihc-prim", version = "0.13.0", source = "core", depends = ["aihc-rts"]},
+  {name = "aihc-rts", version = "1.0.2", source = "core", depends = []},
+  {name = "aihc-template-haskell", version = "2.23.0.0", source = "core", depends = ["aihc-base", "aihc-internal", "aihc-prim"]},
+  {name = "array", version = "0.5.8.0", source = "hackage", revision = 2, sha256 = "3a022dd6ac608d678f404db0b44fc9849c67dea19702eb3b82f358744f65e66b", cabal-sha256 = "ccbcfb49801de128caf8404bcbad99cd55ccb1b65907bb53910da3d61ec0c39b", depends = ["aihc-base", "aihc-prim"]},
+  {name = "containers", version = "0.8.1", source = "hackage", revision = 0, sha256 = "9bd0f5156306b04a799c32ff49a6129f7c8dd6ec96c6ddeb7885975ffffc9e99", cabal-sha256 = "11cc66be32854dc6b9c04c1e4f9a3ecb4939399a3b54bf00c6c085d538470b12", depends = ["aihc-base", "aihc-prim", "aihc-template-haskell", "array", "deepseq"]},
+  {name = "deepseq", version = "1.5.2.0", source = "hackage", revision = 0, sha256 = "09d7800d7f45085b7c0083a2d46ea454ea9aa3d744d8bbc8b8b1bd38ec0cfbe5", cabal-sha256 = "389965a3e1ef85b7eb51aa19e8622560e04a5d748db78cd21e29873552bd5684", depends = ["aihc-base", "aihc-prim"]},
+  {name = "mtl", version = "2.3.2", source = "hackage", revision = 1, sha256 = "3f9aa94facd3927a2a0f18968bfc3200b6a48ab5112ed0c7ec34c53785fd64b6", cabal-sha256 = "4d7aedf021355535c2197ce0e631282ae8fa6ec557d2131ceeb045d72d85a925", depends = ["aihc-base", "aihc-prim", "transformers"]},
+  {name = "transformers", version = "0.6.3.0", source = "hackage", revision = 2, sha256 = "5168de8f2f07932968eb8349da1093b3c1f1e63fb7a5447b481618ea733ff683", cabal-sha256 = "17a8cc9d58776a00c0c6c2283acae2f197d71380e569b2d49c9aaa2dbba7f8a1", depends = ["aihc-base", "aihc-prim"]},
+  {name = "aihc-deps", version = "0.1.0.0", source = "local", depends = ["aihc-base", "aihc-prim", "containers", "mtl"]},
+]

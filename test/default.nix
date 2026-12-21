@@ -264,6 +264,7 @@ let
   # All tests.
   allTests = {
     cabal-simple = callTest ./cabal-simple { inherit util; };
+    aihc = callTest ./aihc {};
     optparse-completions = callTest ./optparse-completions {};
     cabal-files-filter = callTest ./cabal-files-filter {};
     cabal-file-noindex = callTest ./cabal-file-noindex {};

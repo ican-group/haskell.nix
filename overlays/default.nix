@@ -138,6 +138,7 @@ let
     wasm = import ./wasm.nix;
     stable-haskell = import ./stable-haskell.nix;
     hsc2hs = import ./hsc2hs.nix;
+    aihc = import ./aihc.nix;
   };
 
   composeExtensions = f: g: final: prev:
@@ -183,6 +184,9 @@ let
     # After lazy-inputs (its source), before stable-haskell (a user of it).
     hsc2hs
     stable-haskell
+    # After lazy-inputs (its source) and after nixpkgs haskellPackages is
+    # restored (the default happy/alex/hsc2hs of its builder).
+    aihc
     cacheCompilerDeps
     rcodesign
   ];
