@@ -2064,14 +2064,22 @@ ENDSCRIPT
   # The quick Stage 2's settings, as #207's cabal.project.stage2.mhs: the
   # MicroHs-built Stage 1 is slow, so it builds no optimised code (bar the
   # rts's C), no dyn or profiling way.
+  #
+  # `optimization: False` alone is not enough: packages that put -O2 in their
+  # .cabal `ghc-options` (text, bytestring, ...) override it, and the MicroHs
+  # Stage 1 spent over two hours on text's Data.Text.Internal.Fusion.CaseMapping
+  # at -O2 (killed by max-silent-time).  Project `ghc-options` come after the
+  # package's own, so `-O0` there wins; rts keeps its `-O1`.
   mhsQuickLocal = ''
     package *
       optimization: False
+      ghc-options: -O0
       shared: False
       library-profiling: False
       executable-dynamic: False
     package rts
       optimization: 1
+      ghc-options: -O1
   '';
 
   # `[ { bare; id; } ]` for every registered boot library unit (see
