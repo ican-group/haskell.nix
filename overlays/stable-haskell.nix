@@ -1275,8 +1275,35 @@ let
     if mhsBoot
     # `libexec/ghc` is the mhs ghc with its RTS flags but no -B (the
     # wrapper below passes its own).
-    then (if exe == "ghc" then "${mhsStage1}/libexec/ghc" else "${mhsStage1}/bin/${exe}")
+    then (if exe == "ghc" then "${mhsStage1}/libexec/ghc"
+          else if exe == "ghc-toolchain-bin" then "${mhsToolchainSettings}"
+          else "${mhsStage1}/bin/${exe}")
     else s1.${pkg}.components.exes.${exe}.exePath;
+  # The MicroHs Stage 1 has no ghc-toolchain-bin: build-stage1-mhs.sh wrote
+  # its settings (and the rest of its libdir) from the same probes.  This
+  # stands in for the `ghc-toolchain-bin ... -o <libdir>/settings` call in
+  # stage1Compiler (so that script is the same text either way): it installs
+  # that libdir, less the package db, at the -o file's directory, with the
+  # settings put in ghc-toolchain-bin's form for the edits that follow
+  # (fixRtsWays, addTargetDials, the x86_64 -mno-avx2 sed): `"key","value"`
+  # with no space, the toolchain's `RTS ways`, and no per-target dials.
+  mhsToolchainSettings = pkgs.writeShellScript "ghc-toolchain-bin-mhs" ''
+    out=
+    while [ $# -gt 0 ]; do
+      if [ "$1" = -o ]; then out=$2; shift; fi
+      shift
+    done
+    dir=$(dirname "$out")
+    for f in ${mhsStage1}/lib/*; do
+      [ "$(basename "$f")" = package.conf.d ] && continue
+      cp -R --no-preserve=mode "$f" "$dir"/
+    done
+    sed -i -e 's/", "/","/' \
+      -e '/"target is dynamic"/d' -e '/"target ships dynamic libraries"/d' \
+      -e '/"target is profiled"/d' -e '/"target ships profiling libraries"/d' \
+      -e 's/^\]$/,("RTS ways","${shRtsWays.fromToolchain}")\n]/' \
+      "$out"
+  '';
 
   # Programs rts's configure locates via AC_PATH_PROG (DERIVE_CONSTANTS,
   # GENAPPLY, PYTHON, NM, OBJDUMP) — put on the build PATH via the rts
@@ -1454,15 +1481,6 @@ ENDSCRIPT
     # ghc-toolchain-bin calls `sh config.sub <triple>` to normalise the target
     # triple; config.sub must be in the current directory (sh looks there for
     # non-absolute script arguments).  Copy it from the configured source tree.
-    ${if mhsBoot then ''
-    # The MicroHs Stage 1 has no ghc-toolchain-bin; build-stage1-mhs.sh wrote
-    # its settings (and the rest of its libdir) from the same probes.
-    # Its package db is left out: Stage 2 starts from the empty one above.
-    for f in ${mhsStage1}/lib/*; do
-      [ "$(basename $f)" = package.conf.d ] && continue
-      cp -R --no-preserve=mode $f $out/lib/ghc-${ghcVersion}/
-    done
-    '' else ''
     cp ${configuredSrc}/config.sub ./config.sub
     ${s1exe "ghc-toolchain-bin" "ghc-toolchain-bin"} \
       --disable-ld-override ${lib.optionalString hp.isDarwin
@@ -1484,7 +1502,6 @@ ENDSCRIPT
       --cxx $(type -P c++) \
       --output-settings \
       -o $out/lib/ghc-${ghcVersion}/settings
-    ''}
 
     ${fixRtsWays "$out/lib/ghc-${ghcVersion}/settings"}
     ${addTargetDials "$out/lib/ghc-${ghcVersion}/settings"}
