@@ -1027,9 +1027,12 @@ let
   # to generate the parser/lexer files for the GHC compiler package.
   # With `mhsBoot` every tool Stage 2 runs is the MicroHs-built one.
   mhsStage1 = pkgs.haskell-nix.mhs-boot.ghc914-sh-mhs-stage1;
-  mhsTool = name: pkgs.runCommand "${name}-mhs" { } ''
-    mkdir -p $out/bin
-    ln -s ${mhsStage1}/bin/${name} $out/bin/${name}
+  # A wrapper, not a symlink: the mhs tool wrappers find their `.bin` next
+  # to `$0`, and mhs programs need the C stack limit lifted (see
+  # overlays/stable-haskell-mhs.nix).
+  mhsTool = name: pkgs.writeShellScriptBin name ''
+    ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 2>/dev/null || true
+    exec ${mhsStage1.build}/bin/${name} "$@"
   '';
   alexTool  = if mhsBoot then mhsTool "alex" else pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
   happyTool = if mhsBoot then mhsTool "happy" else pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };

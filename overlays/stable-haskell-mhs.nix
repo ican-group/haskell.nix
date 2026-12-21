@@ -216,7 +216,7 @@ let
                    "stage-02" "stage-03" "stage-04" "stage-05" "stage-06"
                    "stage-07" "stage-08" "ghc" "test" ];
 
-  ghcMhsStage1 = stdenv.mkDerivation {
+  ghcMhsStage1Build = stdenv.mkDerivation {
     pname = "ghc914-sh-mhs-stage1";
     version = "9.14";
     src = ghcMhsSrc;
@@ -371,6 +371,40 @@ let
     passthru = { inherit microhsGhcBoot; };
     meta.platforms = [ "x86_64-linux" "aarch64-darwin" ];
   };
+
+  # The installed Stage 1 with ghc wrappers that also lift the C stack limit:
+  # mhs programs recurse on the C stack, and Linux gives the main thread
+  # RLIMIT_STACK whatever the link-time stack size (the #207 workflow runs
+  # Stage 2 under `ulimit -s 65536`).  Without it the Stage 1 ghc segfaults
+  # on the first large module (GHC.Internal.Types).  Kept out of the build
+  # derivation so a wrapper change does not rebuild Stage 1.
+  ghcMhsStage1 =
+    let ghcRts = if stdenv.hostPlatform.isDarwin
+                 then "+RTS -j -H250M -K16M -g140M -RTS"
+                 else "+RTS -j -H250M -K48M -g140M -RTS";
+        raw = ghcMhsStage1Build;
+    in pkgs.runCommand "ghc914-sh-mhs-stage1-${raw.version}" {
+      passthru = { inherit microhsGhcBoot; build = raw; };
+      meta.platforms = raw.meta.platforms;
+    } ''
+      mkdir -p $out/bin $out/libexec
+      ln -s ${raw}/lib ${raw}/share $out/
+      for f in ${raw}/bin/*; do
+        case "$(basename $f)" in ghc) ;; *) ln -s $f $out/bin/ ;; esac
+      done
+      wrap() {
+        { echo "#!${pkgs.runtimeShell}"
+          echo "ulimit -s unlimited 2>/dev/null || ulimit -s 1048576 2>/dev/null || true"
+          echo "exec ${raw}/bin/ghc.bin ${ghcRts} $2 \"\$@\""
+        } > $1
+        chmod +x $1
+      }
+      # libexec/ghc: no -B, for wrappers that pass their own (the ghc914-sh
+      # stage1Compiler); bin/ghc: -B<prefix>/lib.
+      wrap $out/libexec/ghc ""
+      wrap $out/bin/ghc "-B${raw}/lib"
+      $out/bin/ghc --numeric-version
+    '';
 
 in {
   haskell-nix = prev.haskell-nix // {
