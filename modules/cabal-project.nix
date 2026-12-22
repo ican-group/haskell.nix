@@ -110,6 +110,20 @@ in {
         is the latest at that index-state until the plans are updated.
       '';
     };
+    legacyPlanReader = mkOption {
+      type = bool;
+      default = false;
+      internal = true;
+      description = ''
+        Read the package information from the Cabal2Nix files plan-nix
+        writes beside plan.json (lib/load-cabal-plan-legacy.nix) rather than
+        from plan.json, so the plan is always solved (committed and shipped
+        plans are not used).  The components are built as they were before
+        plan.json carried that information (with the `.cabal` file of every
+        Hackage package as text).  Set for hadrian, to keep the compilers'
+        derivations as they are.
+      '';
+    };
     cabalProjectFileName = mkOption {
       type = str;
       default = "cabal.project";

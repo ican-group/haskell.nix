@@ -601,7 +601,8 @@ let
 
       SETUP_HS = setup + "/bin/${setup.exeName}";
 
-      inherit cabalFile;
+      # `.cabal` text goes in a file of its own; a file is copied below.
+      cabalFile = if haskellLib.isCabalFile cabalFile then null else cabalFile;
       passAsFile = [ "cabalFile" ];
 
       prePatch =
@@ -616,7 +617,9 @@ let
             cd ${lib.removePrefix "/" cleanSrc.subDir}
           ''
         ) +
-        (if cabalFile != null
+        (if cabalFile != null && haskellLib.isCabalFile cabalFile
+          then ''cp -v ${cabalFile} ${package.identifier.name}.cabal''
+        else if cabalFile != null
           then ''cp -v $cabalFilePath ${package.identifier.name}.cabal''
           else
             lib.optionalString (cabal-generator == "hpack") ''
