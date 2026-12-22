@@ -302,6 +302,14 @@
               program = exe + "/bin/${name}";
             })
             pkgs.haskell-nix.nix-tools-unchecked.exes
+          // {
+            # Regenerates the plans haskell.nix ships for hackage tools and
+            # hadrian (see scripts/update-internal-plans.nix).
+            update-internal-plans = {
+              type = "app";
+              program = "${pkgs.callPackage ./scripts/update-internal-plans.nix {}}/bin/update-internal-plans";
+            };
+          }
         );
 
         allJobs = forEachSystem (system:

@@ -530,7 +530,8 @@ let
     # The local files the project text pulls in with `import:`.
     imports = callProjectResults.importedFileHashes or null;
   };
-  staleCheck =
+  # Why the committed plan is stale ([] when it is not).
+  staleReasons =
     let
       stored = committedPlan.haskell-nix.fingerprint or {};
       current = fingerprintOf committedPlan.install-plan;
@@ -539,15 +540,14 @@ let
         if current.${field} == null || (stored.${field} or null) == null then []
         else builtins.filter (n: (stored.${field}.${n} or null) != (current.${field}.${n} or null))
           (pkgs.lib.unique (builtins.attrNames stored.${field} ++ builtins.attrNames current.${field}));
-      changed = changedIn "packages" ++ changedIn "imports";
     in
-      if projectStale || changed != []
-        then throw ("haskell.nix: the committed plan is stale ("
-          + pkgs.lib.concatStringsSep ", " (
-              pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
-              ++ map (n: "${n} changed") changed)
-          + ").  Update it with: ${updateHint}")
-        else true;
+      pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
+      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports");
+  staleCheck =
+    if staleReasons != []
+      then throw ("haskell.nix: the committed plan is stale ("
+        + pkgs.lib.concatStringsSep ", " staleReasons + ").  Update it with: ${updateHint}")
+      else true;
 
   # The plan with the `haskell-nix` object a committed plan carries.  Only
   # for a solved plan (no `committedPlan`): this is what `project.plans`
@@ -758,7 +758,7 @@ in {
               };
         }) partitioned.local);
   });
-  inherit extendedPlan;
+  inherit extendedPlan staleReasons;
   modules = [
     { inherit plan-json; }
     (import ../modules/install-plan/configure-args.nix)

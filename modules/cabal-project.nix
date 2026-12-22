@@ -84,6 +84,32 @@ in {
         and fails if the committed one differs (`project.plans.check`).
       '';
     };
+    plansStale = mkOption {
+      type = enum [ "throw" "solve" ];
+      default = "throw";
+      description = ''
+        What to do when the committed plan in `plans` is stale (the
+        project's planning inputs changed since it was written): `throw`
+        (fail evaluation, saying how to update it) or `solve` (warn and
+        solve the plan as if there were no committed plan).
+      '';
+    };
+    shippedPlans = mkOption {
+      type = nullOr path;
+      default = null;
+      internal = true;
+      description = ''
+        A directory of plans shipped with haskell.nix for this project (used
+        for `tool'`/`hackage-package` projects and hadrian).  Used when
+        `plans` is not set.  Files are under a subdirectory named by the
+        hash of the planning inputs, so a plan only applies to exactly the
+        inputs it was solved from; when there is none the plan is solved as
+        usual (with a warning if another variant is shipped, which means the
+        shipped plans need updating with `nix run .#update-internal-plans`).
+        A shipped plan's index-state is used, so a tool at version "latest"
+        is the latest at that index-state until the plans are updated.
+      '';
+    };
     cabalProjectFileName = mkOption {
       type = str;
       default = "cabal.project";
