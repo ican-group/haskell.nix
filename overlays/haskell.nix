@@ -979,8 +979,8 @@ final: prev: {
                 hint = plansUpdateHint;
               };
               # A project's own `plans` come first; otherwise the plans
-              # haskell.nix ships for it (`shippedPlans`: hackage tools and
-              # hadrian), in a subdirectory named by the planning inputs' hash,
+              # haskell.nix ships for it (`shippedPlans`: hackage tools,
+              # hadrian and hackage-overlay-repo-tool), in a subdirectory named by the planning inputs' hash,
               # so a shipped plan is only used for exactly the inputs it was
               # solved from (a test's tool with its own `cabalProjectLocal` is
               # another variant), and never makes evaluation fail.
@@ -994,7 +994,7 @@ final: prev: {
               # use shipped plans (see `hsPkgs` below); it solves them afresh.
               collectShippedPlans = usingShipped && builtins.getEnv "HASKELL_NIX_COLLECT_PLANS" == "1";
               shippedPlanTarget =
-                let m = builtins.match "(.*/)?(plans/(hackage|hadrian)/.*)" (toString config.shippedPlans);
+                let m = builtins.match "(.*/)?(plans/(hackage|hadrian|tools)/.*)" (toString config.shippedPlans);
                 in if m == null then null else "${builtins.elemAt m 1}/${shippedKey}/${planFileName}";
               committedPlanFile =
                 if plansDir == null then null

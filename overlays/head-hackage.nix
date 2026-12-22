@@ -203,6 +203,12 @@ in
           patches = [ ./patches/hackage-overlay-repo-tool/local-repo-no-signatures.patch ];
         };
         name = "hackage-overlay-repo-tool";
+        # Shipped plans (`nix run .#update-internal-plans`), keyed by the
+        # source and patch too: the source is not a local path, so the plan's
+        # fingerprint cannot cover its `.cabal` file.
+        shippedPlans = ../plans/tools/hackage-overlay-repo-tool + "/${builtins.substring 0 16 (builtins.hashString "sha256" (
+          sources.hackage-overlay-repo-tool.narHash or sources.hackage-overlay-repo-tool.rev
+          + builtins.hashFile "sha256" ./patches/hackage-overlay-repo-tool/local-repo-no-signatures.patch))}";
         compiler-nix-name = "ghc967";
         compilerSelection = p: p.haskell.compiler;
         # The tool's own plan is pinned to the same internal index-state the
