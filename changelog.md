@@ -46,7 +46,13 @@ that will impact users.
     the plan's `pkg-cabal-sha256`) rather than passed as text, and
     packages without a revision use the `.cabal` file in their tarball:
     with the new nix-tools every Hackage component is rebuilt once.
-    `package-description-override` also takes a file.  Plans from an
+    `package-description-override` also takes a file.  A unit's
+    `configure-args` now holds only what the project's configuration
+    chose (`--enable-X`/`--disable-X`, `--ghc-option=` and other
+    `--PROG-option=`, `--configure-option=`, `--extra-...-dirs=`, ...):
+    `--dependency=`, `--flags=`, `--cid=`, `--package-db=`, `--with-PROG=`
+    and the install directories follow from the plan and are left out,
+    which makes a `plan.json` about half the size.  Plans from an
     older nix-tools (and `materialized` plans) are read as before, and so
     are those of the projects that build compilers (hadrian, the
     stable-haskell stages and their tools, libffi-wasm) and of

@@ -2289,7 +2289,15 @@ ${lib.optionalString (metadataSourceFrags != []) ''
       cp "$actualPlan" $out/plan.json
     fi
 
-    ${lib.optionalString (planNixJsonFile != null) ''
+    ${
+      # nix-tools' planner records only the project-supplied part of
+      # `configure-args` (PlanPackageInfo.projectConfigureArgs); the rest
+      # (`--dependency=`, `--flags=`, the directories) follows from the
+      # plan.  The diff below runs both entries through `projectArgs`,
+      # the same filter, so a plan from an older planner, which has them
+      # all, diffs the same way.  The Setup configure calls the slice
+      # dumps on a unit-id mismatch still show every argument.
+      lib.optionalString (planNixJsonFile != null) ''
       cp ${planNixJsonFile} $out/plan-nix.json
       diffReport=$out/diff-report.txt
       : > "$diffReport"
@@ -2305,6 +2313,17 @@ ${lib.optionalString (metadataSourceFrags != []) ''
       # component-name + component-type) and emit a `jq -S | diff`
       # with full file context.  Pre-existing / cabal-shim entries
       # are skipped (no comparable plan-nix entry).
+      projectArgs='def projectArgs:
+        if has("configure-args") then
+          .["configure-args"] |= map(select(
+            . == "configure"
+            or test("^--(enable|disable)-")
+            or test("^--[a-z0-9-]+-options?=")
+            or test("^--extra-[a-z0-9-]+=")
+            or test("^--(profiling-detail|library-profiling-detail|debug-info|optimization)=")
+            or test("^--program-(prefix|suffix)=.")))
+        else . end;
+        projectArgs'
       jq -c '.["install-plan"] | .[] | select(.type == "configured")' \
         "$actualPlan" \
       | while IFS= read -r actualEntry; do
@@ -2334,8 +2353,8 @@ ${lib.optionalString (metadataSourceFrags != []) ''
               continue
             fi
             diff -U 1000000 \
-              <(echo "$expectedEntry" | jq -S .) \
-              <(echo "$actualEntry"   | jq -S .) || true
+              <(echo "$expectedEntry" | jq -S "$projectArgs") \
+              <(echo "$actualEntry"   | jq -S "$projectArgs") || true
             echo
           } >> "$diffReport"
         done
