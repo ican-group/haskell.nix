@@ -95,6 +95,14 @@ let
     settingsRel=''${ghcLib#${ghc}/}
     mkdir -p "$out/$libRel"
     lndir -silent "$ghcTop" "$out/$libRel"
+    # GHC runs `unlit` (and its external interpreter) from `$topdir/../bin`.
+    # Where that is not the compiler's own `bin` (ghc914-sh has
+    # `lib/ghc-9.14` and `lib/bin`), the shim needs it too, or every literate
+    # module fails with "Literate pre-processor: could not execute".
+    topBin=$(dirname "$out/$libRel")/bin
+    if [ -d "$ghcTop/../bin" ] && [ ! -e "$topBin" ]; then
+      ln -s "$(realpath "$ghcTop/../bin")" "$topBin"
+    fi
   '';
 in
 

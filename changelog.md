@@ -1,6 +1,14 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 23, 2026
+
+  * v2 builder: ghc914-sh for musl on Linux can compile literate Haskell
+    (`.lhs`) modules.  The slices' GHC wrapper lacked the `lib/bin`
+    directory GHC runs `unlit` from, so packages with such modules
+    (`happy-lib`, for one) failed with `Literate pre-processor: could not
+    execute`.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
