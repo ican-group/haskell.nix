@@ -57,16 +57,27 @@ let
     cp -r --no-preserve=mode ${src} $out
     ${edit}
   '';
-  planNixFor = s: (project' {
+  projectFor = s: project' {
     inherit compiler-nix-name evalSystem;
     src = s;
     supportHpack = true;
     hpack = chosenHpack;
-  }).plan-nix;
-  planNixCopy = planNixFor (copyOf "");
-  planNixEdited = planNixFor (copyOf ''
+  };
+  copy = copyOf "";
+  edited = copyOf ''
     echo '-- edited' >> $out/pkg/src/HpackChoice/Inner.hs
-  '');
+  '';
+  planNixCopy = (projectFor copy).plan-nix;
+  planNixEdited = (projectFor edited).plan-nix;
+  # What the builders get as hpack-choice's `.cabal` file: the same when a
+  # module is edited (it is the generated text, not a file in the hpack
+  # step's output, which changes with every file).
+  cabalFileFor = s:
+    let
+      p = projectFor s;
+      plan = builtins.fromJSON (builtins.readFile "${p.plan-nix}/plan.json");
+      u = lib.findFirst (u: u.pkg-name or "" == "hpack-choice") null plan.install-plan;
+    in p.pkg-set.config.packages.${u.id}.package-description-override;
 
   # A stable-haskell compiler only works with the v2 builder.
   onlyV2 = buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false;
@@ -121,6 +132,11 @@ in lib.recurseIntoAttrs {
         echo "FAIL: editing a source file changed plan-nix" >&2
         exit 1
       fi
+      # ... nor the `.cabal` file the builders get.
+      ${lib.optionalString (cabalFileFor copy != cabalFileFor edited) ''
+        echo "FAIL: editing a source file changed the generated .cabal file the builders get" >&2
+        exit 1
+      ''}
 
       touch $out
     '';

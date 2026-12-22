@@ -71,6 +71,28 @@ that will impact users.
     solved there too).  Give an explicit `index-state` (or `plans`) to
     choose otherwise.  When no shipped plan applies, derivations are
     unchanged.
+  * A committed plan's fingerprint identifies the compiler by its version
+    and its boot packages (the source's hash, or a stable-haskell
+    compiler's boot unit ids) and the planner by its nix-tools release, so
+    repinning either makes plans stale (regenerate the shipped plans after
+    a repin).  `inputMap` values are fingerprinted by their content (rev,
+    narHash, fixed-output hash, or store path), not by a masked path.  A
+    plan whose index-state is newer than haskell.nix's latest is stale
+    rather than an "Unknown index-state" error.
+  * hpack: whether a local package's `.cabal` file is generated, and which
+    file the fingerprint hashes, is decided from the source as the source
+    filter leaves it, as plan-nix sees it (a gitignored, generated `.cabal`
+    file beside `package.yaml` is ignored with `cleanGit`).  With the
+    project's own `hpack`, the builders get the generated `.cabal` file as
+    text, so editing another file of the project no longer rebuilds the
+    package.
+  * A revised `.cabal` file from a repository other than Hackage
+    (head.hackage, a hackage-repo-tool repository, ...) is taken from that
+    repository's index, by its hash, rather than fetched from a revision
+    URL such repositories may not serve.
+  * `update-internal-plans` keeps the plans of the platforms it did not
+    collect (a run with fewer `SYSTEMS`), and keeps the old plans when
+    `nix-eval-jobs` fails.
 
 ## December 18, 2026
 

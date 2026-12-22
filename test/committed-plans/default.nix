@@ -4,7 +4,8 @@
 # wrong plan with the right fingerprint must fail the build-time plan check.
 # Also a hackage tool's committed and shipped plans, `plansStale`, and what
 # the builders take from the plan (system libraries, a Hackage revision of a
-# `.cabal` file, hpack).
+# `.cabal` file, hpack, also with a filtered out `.cabal` file), and a plan
+# whose index-state is newer than haskell.nix's.
 { stdenv, lib, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
 , testCabalProjectLocal, testInputMap, runCommand, writeTextDir, haskell-nix }:
 
@@ -186,6 +187,50 @@ let
   };
   hpackUnit = lib.findFirst (u: u.pkg-name or "" == "cabal-hpack") null (planOf hpackProject).install-plan;
   cabalGenerator = p: (unitConfig p hpackUnit).cabal-generator;
+  # A `package.yaml` with a stale, generated `.cabal` file beside it, which
+  # the source filter drops (as `cleanGit` drops a gitignored one): plan-nix
+  # runs hpack on it, so the builders must too, and the fingerprint is the
+  # `package.yaml`'s.  With the project's own `hpack`, the builders get the
+  # `.cabal` file it generated as text (a file in `hpackOutputs` would
+  # change with every file of the project).
+  hpackStale = project' {
+    inherit compiler-nix-name evalSystem;
+    src = haskellLib.cleanSourceWith {
+      src = ./hpack-stale;
+      name = "hpack-stale";
+      filter = path: _type: !(lib.hasSuffix ".cabal" path);
+    };
+    supportHpack = true;
+  };
+  hpackStaleCommitted = hpackStale.appendModule {
+    plans = writeTextDir hpackStale.plans.fileName (builtins.readFile hpackStale.plans.json);
+  };
+  hpackStaleOwn = hpackStale.appendModule { hpack = evalPackages.haskell-nix.nix-tools-unchecked; };
+  hpackStaleUnit = lib.findFirst (u: u.pkg-name or "" == "hpack-stale") null (planOf hpackStale).install-plan;
+  hpackStaleExe = p: p.hsPkgs.hpack-stale.components.exes.hpack-stale;
+  hpackStaleOverride = p: (unitConfig p hpackStaleUnit).package-description-override;
+
+  # A plan from a newer haskell.nix, whose index-state this one has no index
+  # for: stale (solved with `plansStale = "solve"`, and when shipped).
+  futureState = "2999-01-01T00:00:00Z";
+  withFutureState = p: p // { haskell-nix = p.haskell-nix // { index-state = futureState; }; };
+  future = project.appendModule {
+    plans = writeTextDir project.plans.fileName (builtins.toJSON (withFutureState (planOf project)));
+  };
+  futureSolve = future.appendModule { plansStale = "solve"; };
+  helloShippedFuture = tool { shippedPlans = shippedDir (builtins.toFile "future-plan.json"
+    (builtins.toJSON (withFutureState (builtins.fromJSON (builtins.readFile helloTool.project.plans.json))))); };
+
+  # A revised `.cabal` file from a repository index (as one from a
+  # repository other than Hackage is): under the name of the one fetched
+  # from Hackage it is the same store path, and under another name (so that
+  # it is really extracted) the same file.
+  fromIndex = name: haskellLib.cabalFileFromIndex {
+    inherit name;
+    inherit (revisedUnit) pkg-name pkg-version;
+    sha256 = revisedUnit.pkg-cabal-sha256;
+    indexes = [ "${project.dotCabalDir}/packages/hackage.haskell.org" ];
+  };
 
   # Repository URIs in a committed plan, against this project text.
   fakePath = c: n: "${builtins.storeDir}/${lib.fixedWidthString 32 c ""}-${n}";
@@ -234,6 +279,20 @@ let
            "${revisedUnit.pkg-name}'s revised .cabal file is not fetched: ${builtins.toJSON (revisedCabal project)}"
          ++ lib.optional ((revisedCabal committed).drvPath or null != (revisedCabal project).drvPath)
            "${revisedUnit.pkg-name}'s revised .cabal file differs with the committed plan")
+    ++ lib.optional ((unitConfig hpackStale hpackStaleUnit).cabal-generator != "hpack")
+         "a package.yaml package with a filtered out .cabal file has no cabal-generator"
+    ++ lib.optional ((unitConfig hpackStaleCommitted hpackStaleUnit).cabal-generator != "hpack")
+         "a package.yaml package with a filtered out .cabal file has no cabal-generator with a committed plan"
+    ++ lib.optional ((planOf hpackStale).haskell-nix.fingerprint.packages != { "package.yaml" = builtins.hashFile "sha256" ./hpack-stale/package.yaml; })
+         "the fingerprint of a package.yaml package with a filtered out .cabal file: ${builtins.toJSON (planOf hpackStale).haskell-nix.fingerprint.packages}"
+    ++ same "a package.yaml package with a filtered out .cabal file" (hpackStaleExe hpackStale) (real (hpackStaleExe hpackStaleCommitted))
+    ++ lib.optional (!(builtins.isString (hpackStaleOverride hpackStaleOwn) && !lib.hasPrefix builtins.storeDir (hpackStaleOverride hpackStaleOwn)))
+         "the .cabal file the project's hpack generated is not text: ${builtins.toJSON (hpackStaleOverride hpackStaleOwn)}"
+    ++ refused "an index-state too new" future
+    ++ same "an index-state too new with plansStale = \"solve\"" (exe project) (exe futureSolve)
+    ++ same "a shipped tool plan with an index-state too new" helloTool helloShippedFuture
+    ++ lib.optional (revisedUnit != null && (fromIndex (revisedCabal project).name).outPath != (revisedCabal project).outPath)
+         "a revised .cabal file from the index is not the one fetched from Hackage"
     ++ lib.optional (cabalGenerator hpackProject != "hpack") "a package.yaml package has no cabal-generator"
     ++ lib.optional (cabalGenerator hpackCommitted != "hpack") "a package.yaml package has no cabal-generator with a committed plan"
     ++ same "an hpack package" hpackProject.hsPkgs.cabal-hpack.components.exes.cabal-hpack
@@ -277,6 +336,10 @@ in lib.recurseIntoAttrs {
       echo ${exe committed} ${exe committedV2} ${helloCommitted}
       # The pinned project's plan check passes after the Hackage update.
       echo ${pinnedBeforeUpdate.plans.check}
+      # hpack ran for the package whose .cabal file was filtered out.
+      echo ${hpackStaleExe hpackStale} ${hpackStaleExe hpackStaleOwn}
+    '' + lib.optionalString (revisedUnit != null) ''
+      cmp ${fromIndex "from-index.cabal"} ${revisedCabal project}
     '' + lib.optionalString (wrongPlan != null) ''
       # The plan check refuses the wrong plan, saying what differs.
       grep -q 'is not the plan cabal solves' ${wrongCheckFailure}/testBuildFailure.log

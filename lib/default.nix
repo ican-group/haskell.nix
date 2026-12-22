@@ -1270,6 +1270,40 @@ in {
 
   addPackageKeys = x: x // { package-keys = builtins.attrNames x.packages; };
 
+  # A package's `.cabal` file as a repository's index has it, found by its
+  # sha256 (the plan's `pkg-cabal-sha256`): a fixed-output derivation, so
+  # its store path depends only on `name` and the hash -- a Hackage
+  # revision fetched by URL (lib/load-cabal-plan.nix) with the same name is
+  # the same path.  The index lists every revision of a package's `.cabal`
+  # file, in order, under one name.  `indexes` are index tarballs
+  # (`01-index.tar`, compressed or not) or directories holding a
+  # `01-index.tar` (a repository as `cabal update` leaves it).
+  cabalFileFromIndex = { name, pkg-name, pkg-version, sha256, indexes }:
+    pkgs.buildPackages.runCommand name {
+      outputHashMode = "flat";
+      outputHashAlgo = "sha256";
+      outputHash = sha256;
+      inherit indexes;
+      preferLocalBuild = true;
+    } ''
+      entry=${pkg-name}/${pkg-version}/${pkg-name}.cabal
+      for index in $indexes; do
+        if [ -d "$index" ]; then index=$index/01-index.tar; fi
+        [ -f "$index" ] || continue
+        n=1
+        while tar -xOf "$index" --occurrence=$n "$entry" > candidate 2>/dev/null; do
+          if [ "$(sha256sum < candidate | cut -d" " -f1)" = "${sha256}" ]; then
+            mv candidate $out
+            exit 0
+          fi
+          n=$((n + 1))
+        done
+      done
+      echo "No $entry with sha256 ${sha256} in any of the project's repository indexes:" >&2
+      for index in $indexes; do echo "  $index" >&2; done
+      exit 1
+    '';
+
   # `builtins.toFile` refuses text that references a derivation output
   # (e.g. `configureOptions = [ "--with-foo=${pkgs.foo}" ]` or a darwin
   # framework's `extra-lib-dirs:`).  Keep `toFile` for the usual
@@ -1277,8 +1311,7 @@ in {
   # `writeText` when the text carries derivation context.
   # A `package-description-override` is `.cabal` text or a `.cabal` file:
   # a path, a derivation (a Hackage revision lib/load-cabal-plan.nix
-  # fetches), or a string naming a file in the store (the `.cabal` file a
-  # project's own hpack generated).
+  # fetches), or a string naming a file in the store.
   isCabalFile = x: builtins.isPath x || lib.isDerivation x
     || (builtins.isString x && lib.hasPrefix "${builtins.storeDir}/" x);
   # The `.cabal` file for either.

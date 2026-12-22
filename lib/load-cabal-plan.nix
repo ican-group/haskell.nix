@@ -16,6 +16,9 @@
 , # Maps the store paths in a committed plan's repository URIs to this
   # evaluation's (see overlays/haskell.nix).
   renameStorePaths ? (s: s)
+, # Why the committed plan is stale, found by the caller (see
+  # overlays/haskell.nix).
+  extraStaleReasons ? []
 }:
 let
   # Read the plan.json file `plan-nix` derivation, or the committed plan
@@ -409,21 +412,34 @@ let
       value = p;
     }) partitioned.local))));
   # A Hackage revision of the package's `.cabal` file (the planner writes
-  # its `x-revision` as `pkg-cabal-revision`), fetched when a component is
-  # built (no import from derivation), by the plan's hash of it.  Revision 0
-  # is the `.cabal` file in the package's tarball.  Hackage, and repositories
-  # made with foliage, serve each revision at this URL.  A
-  # `file+noindex` repository has none.
+  # its `x-revision` as `pkg-cabal-revision`), got when a component is built
+  # (no import from derivation), by the plan's hash of it.  Revision 0 is
+  # the `.cabal` file in the package's tarball.  Hackage serves each
+  # revision by URL.  Other repositories may not (head.hackage, a
+  # hackage-repo-tool or hackage-overlay-repo-tool repository, a `file:`
+  # one), and some change (head.hackage), so the file comes from the
+  # repository's index, which the project fetched already (a `file+noindex`
+  # repository has no revisions).  Both are fixed-output derivations with
+  # the same name and hash: the same store path either way.
   revisedCabalFile = p:
     if p ? pkg-cabal-revision && p ? pkg-cabal-sha256
       && p.pkg-src.type or "" == "repo-tar"
       && p.pkg-src.repo.type or "" != "local-repo-no-index"
-    then pkgs.fetchurl {
-      name = "${p.pkg-name}-${p.pkg-version}-r${p.pkg-cabal-revision}.cabal";
-      url = addContext p.pkg-src.repo.uri
-        + "${pkgs.lib.optionalString (!pkgs.lib.hasSuffix "/" p.pkg-src.repo.uri) "/"}package/${p.pkg-name}-${p.pkg-version}/revision/${p.pkg-cabal-revision}.cabal";
-      sha256 = p.pkg-cabal-sha256;
-    }
+    then
+      let name = "${p.pkg-name}-${p.pkg-version}-r${p.pkg-cabal-revision}.cabal";
+      in if builtins.match "https?://hackage.haskell.org/?" p.pkg-src.repo.uri != null
+        then pkgs.fetchurl {
+          inherit name;
+          url = addContext p.pkg-src.repo.uri
+            + "${pkgs.lib.optionalString (!pkgs.lib.hasSuffix "/" p.pkg-src.repo.uri) "/"}package/${p.pkg-name}-${p.pkg-version}/revision/${p.pkg-cabal-revision}.cabal";
+          sha256 = p.pkg-cabal-sha256;
+        }
+        else haskellLib.cabalFileFromIndex {
+          inherit name;
+          inherit (p) pkg-name pkg-version;
+          sha256 = p.pkg-cabal-sha256;
+          indexes = callProjectResults.repositoryIndexes or [];
+        }
     else null;
   # A plan from an older planner, without the fields above (a `materialized`
   # plan-nix, or a solve by an older nix-tools): the information is in the
@@ -506,26 +522,28 @@ let
 
   # ── hpack ──
   #
+  # A local package's directory as the source filter leaves it, which is
+  # what plan-nix reads (lib/call-cabal-project-to-nix.nix): `{}` for a
+  # package outside the source.
+  packageEntries = p:
+    if p.pkg-src.type or "" == "local" && !pkgs.lib.hasPrefix "/" p.pkg-src.path
+      then (callProjectResults.keptEntriesAt or (_: {})) (localRootDir p)
+      else {};
   # A local package with a `package.yaml` and no `.cabal` file, which the
-  # plan-nix step ran hpack on (lib/call-cabal-project-to-nix.nix).  Read
-  # from the source, like the committed plan's fingerprint below.
+  # plan-nix step ran hpack on.
   hpackGenerated = p:
     (callProjectResults.supportHpack or false)
-    && p.pkg-src.type or "" == "local" && !pkgs.lib.hasPrefix "/" p.pkg-src.path
-    && srcRoot != null
-    && (let
-          dir = localRootDir p;
-          base = if dir == "" then srcRoot else srcRoot + "/${dir}";
-          entries = builtins.readDir base;
+    && (let entries = packageEntries p;
         in entries."package.yaml" or null == "regular"
           && !builtins.any (n: pkgs.lib.hasSuffix ".cabal" n) (builtins.attrNames entries));
   # With the project's own `hpack` (`useProjectHpack`), the `.cabal` file it
-  # generated (named after the package), as a file in its output: the
-  # builders use it rather than running hpack.  Not read here.
+  # generated, as text (the builders use it rather than running hpack).  The
+  # text, not the file in `hpackOutputs`: that output changes with any file
+  # of the project, and the package's components (and everything built on
+  # them) would be rebuilt every time.
   hpackCabalFileFor = p:
     if (callProjectResults.useProjectHpack or false) && hpackGenerated p
-      then "${callProjectResults.hpackOutputs}/files/${
-        let d = localRootDir p; in if d == "" then "" else d + "/"}${p.pkg-name}.cabal"
+      then (callProjectResults.hpackCabalFiles.${localRootDir p} or {}).text or null
       else null;
 
   # What a committed plan was solved from: `planInputsHash` (the project
@@ -534,17 +552,17 @@ let
   # `.cabal` (or `package.yaml`) file.  The package files are read only when
   # the source is a Nix path, which can be read without building anything.
   srcRoot = callProjectResults.src.origSrc or null;
+  # As the source filter leaves the package's directory: a filtered out
+  # (e.g. gitignored, generated) `.cabal` file is not what was planned.
   localPackageFiles = install-plan: pkgs.lib.listToAttrs (pkgs.lib.concatMap (p:
       let
         dir = localRootDir p;
         base = if dir == "" then srcRoot else srcRoot + "/${dir}";
         prefix = if dir == "" then "" else dir + "/";
-        cabal = base + "/${p.pkg-name}.cabal";
-        yaml = base + "/package.yaml";
-      in if builtins.pathExists cabal
-           then [ { name = prefix + "${p.pkg-name}.cabal"; value = builtins.hashFile "sha256" cabal; } ]
-         else if builtins.pathExists yaml
-           then [ { name = prefix + "package.yaml"; value = builtins.hashFile "sha256" yaml; } ]
+        entries = packageEntries p;
+        hashOf = file: [ { name = prefix + file; value = builtins.hashFile "sha256" (base + "/${file}"); } ];
+      in if entries ? "${p.pkg-name}.cabal" then hashOf "${p.pkg-name}.cabal"
+         else if entries ? "package.yaml" then hashOf "package.yaml"
          else [])
     (builtins.filter (p: isLocalUnit p && p.pkg-src.type or "" == "local"
                          && !pkgs.lib.hasPrefix "/" p.pkg-src.path) install-plan));
@@ -555,7 +573,7 @@ let
     imports = callProjectResults.importedFileHashes or null;
   };
   # Why the committed plan is stale ([] when it is not).
-  staleReasons =
+  staleReasons = extraStaleReasons ++ (
     let
       stored = committedPlan.haskell-nix.fingerprint or {};
       current = fingerprintOf committedPlan.install-plan;
@@ -566,7 +584,7 @@ let
           (pkgs.lib.unique (builtins.attrNames stored.${field} ++ builtins.attrNames current.${field}));
     in
       pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
-      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports");
+      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports"));
   staleCheck =
     if staleReasons != []
       then throw ("haskell.nix: the committed plan is stale ("

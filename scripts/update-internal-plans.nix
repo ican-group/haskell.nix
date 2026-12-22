@@ -4,10 +4,10 @@
 # SYSTEMS (default x86_64-linux and aarch64-darwin).  Every plan is solved on
 # the machine running it (its `evalSystem`), so darwin plans need no darwin
 # evaluator.  Run it in a haskell.nix checkout and commit the result.
-{ writeShellApplication, nix-eval-jobs, coreutils, gnugrep, gawk, findutils }:
+{ writeShellApplication, nix-eval-jobs, coreutils, gnugrep, gawk, findutils, gnused }:
 writeShellApplication {
   name = "update-internal-plans";
-  runtimeInputs = [ nix-eval-jobs coreutils gnugrep gawk findutils ];
+  runtimeInputs = [ nix-eval-jobs coreutils gnugrep gawk findutils gnused ];
   text = ''
     root=$(realpath "''${1:-$PWD}")
     if [ ! -f "$root/ci.nix" ] || [ ! -d "$root/overlays" ]; then
@@ -19,11 +19,18 @@ writeShellApplication {
     : > "$tmp/plans"
     for system in ''${SYSTEMS:-x86_64-linux aarch64-darwin}; do
       echo "update-internal-plans: collecting plans for $system ..." >&2
+      status=0
       HASKELL_NIX_COLLECT_PLANS=1 nix-eval-jobs --workers "''${WORKERS:-4}" --max-memory-size 6144 \
         --arg haskellNix "$root" --argstr system "$system" --argstr evalSystem "''${EVAL_SYSTEM:-x86_64-linux}" \
         "$root/scripts/internal-plans-jobs.nix" \
-        > "$tmp/$system.jobs" 2> "$tmp/$system.log" || true
+        > "$tmp/$system.jobs" 2> "$tmp/$system.log" || status=$?
       grep -o 'HASKELL_NIX_PLAN [^ ]* [^ ]*' "$tmp/$system.log" >> "$tmp/plans" || true
+      # A run that was killed or crashed did not reach every job: keep the
+      # old plans, as for failed jobs.
+      if [ "$status" != 0 ]; then
+        echo "update-internal-plans: nix-eval-jobs exited with status $status for $system (old plans are kept; see $tmp/$system.log)" >&2
+        failed=1
+      fi
       errors=$(grep -c '"error"' "$tmp/$system.jobs" || true)
       if [ "$errors" != 0 ]; then
         echo "update-internal-plans: $errors jobs failed to evaluate for $system (their plans are not updated; see $tmp/$system.jobs)" >&2
@@ -48,8 +55,21 @@ writeShellApplication {
       fi
     done
     if [ "$conflicts" = 1 ]; then exit 1; fi
-    # Old plans go only when every job evaluated (a failed job's plans stay).
-    if [ "$failed" = 0 ]; then rm -rf "$root/plans/hackage" "$root/plans/hadrian" "$root/plans/tools"; fi
+    # Old plans go only when every job evaluated (a failed job's plans
+    # stay), and only those for the platforms just collected: a run for
+    # fewer SYSTEMS keeps the other platforms' plans.  A plan file is
+    # `plan-<compiler>-v<builder>-<platform>.json`.
+    if [ "$failed" = 0 ]; then
+      platformOf() { sed -E 's|^(.*/)?plan-.*-v[0-9]+-(.*)\.json$|\2|'; }
+      awk '{print $3}' "$tmp/plans" | platformOf | sort -u > "$tmp/platforms"
+      for dir in "$root/plans/hackage" "$root/plans/hadrian" "$root/plans/tools"; do
+        [ -d "$dir" ] || continue
+        find "$dir" -name 'plan-*.json' | while IFS= read -r file; do
+          if grep -qxF "$(echo "$file" | platformOf)" "$tmp/platforms"; then rm "$file"; fi
+        done
+        find "$dir" -mindepth 1 -type d -empty -delete
+      done
+    fi
     sort -u -k3,3 "$tmp/plans" | while read -r _ drv target; do
       mkdir -p "$root/$(dirname "$target")"
       cat "$(nix-store -q --outputs "$drv")" > "$root/$target"

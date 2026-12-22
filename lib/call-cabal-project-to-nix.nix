@@ -147,12 +147,29 @@ in let
   # script) every directory is kept (as before), because hpack checks that its
   # `source-dirs` exist.  Otherwise the `package.yaml` is just copied and its
   # subdirectories are treated like any others.
+  # The entries of `dir` that pass `parentFilter` (each tested once).
+  keptEntries = dir: dirStr: pkgs.lib.filterAttrs
+    (entryName: type: parentFilter "${dirStr}/${entryName}" type)
+    (builtins.readDir dir);
+  # The same for a directory given relative to the source root (`""` for the
+  # root), or `{}` when it, or a directory above it, is filtered out or does
+  # not exist.  lib/load-cabal-plan.nix reads a local package's directory
+  # through this, so that it sees what plan-nix sees: whether hpack runs on
+  # its `package.yaml` (a gitignored, generated `.cabal` file beside it is
+  # not there for `cleanGit`) and which file a committed plan's fingerprint
+  # hashes.
+  keptEntriesAt = rel:
+    let
+      parts = pkgs.lib.filter (x: x != "") (pkgs.lib.splitString "/" rel);
+      dirStrs = pkgs.lib.genList (i: pkgs.lib.concatStringsSep "/" ([ cabalFilesRootStr ] ++ pkgs.lib.take (i + 1) parts))
+        (builtins.length parts);
+      dir = if parts == [] then cabalFilesRoot else cabalFilesRoot + "/${pkgs.lib.concatStringsSep "/" parts}";
+      dirStr = pkgs.lib.concatStringsSep "/" ([ cabalFilesRootStr ] ++ parts);
+    in if builtins.all (d: parentFilter d "directory") dirStrs && builtins.pathExists dir
+      then keptEntries dir dirStr
+      else {};
   dirsWithCabalFiles =
     let
-      # The entries of `dir` that pass `parentFilter` (each tested once).
-      keptEntries = dir: dirStr: pkgs.lib.filterAttrs
-        (entryName: type: parentFilter "${dirStr}/${entryName}" type)
-        (builtins.readDir dir);
       subDirsOf = entries: pkgs.lib.attrNames
         (pkgs.lib.filterAttrs (_: type: type == "directory") entries);
       # Inside an hpack subtree every kept directory is wanted, so there is
@@ -994,11 +1011,15 @@ in {
       && pkgs.stdenv.hostPlatform == pkgs.stdenv.buildPlatform)
     "haskell-nix: the `hpack` argument has no effect without `supportHpack = true`."
     plan-json;
-  # For lib/load-cabal-plan.nix: the builders use the `.cabal` files in
-  # `hpackOutputs` as files (not read at eval).
-  inherit supportHpack useProjectHpack hpackOutputs;
-  # For lib/load-cabal-plan-legacy.nix.
-  inherit hpackCabalFiles;
+  # For lib/load-cabal-plan.nix (and lib/load-cabal-plan-legacy.nix): the
+  # `.cabal` files the project's `hpack` wrote, and the source as the filter
+  # leaves it.
+  inherit supportHpack useProjectHpack hpackOutputs hpackCabalFiles keptEntriesAt;
+  # The index tarballs of the project's own repositories (`repository`
+  # blocks and `extra-hackage-tarballs`; not Hackage), where
+  # lib/load-cabal-plan.nix finds a revised `.cabal` file from them.
+  repositoryIndexes = pkgs.lib.attrValues fixedProject.repos
+    ++ pkgs.lib.attrValues extra-hackage-tarballs;
   inherit index-state-max src;
   inherit (fixedProject) sourceRepos extra-hackages;
   # The directories of the `file+noindex` repositories, by repository name.

@@ -1,0 +1,11 @@
+name:                hpack-stale
+version:             0.2.0.0
+license:             BSD3
+
+dependencies:
+- base >= 4.7 && < 5
+
+executables:
+  hpack-stale:
+    main:                Main.hs
+    source-dirs:         app
