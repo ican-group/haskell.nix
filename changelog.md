@@ -48,7 +48,10 @@ that will impact users.
     with the new nix-tools every Hackage component is rebuilt once.
     `package-description-override` also takes a file.  Plans from an
     older nix-tools (and `materialized` plans) are read as before, and so
-    is hadrian's (`legacyPlanReader`), which keeps compilers unchanged.
+    are those of the projects that build compilers (hadrian, the
+    stable-haskell stages and their tools, libffi-wasm) and of
+    v2-cabal-install and iserv-proxy (`legacyPlanReader`), which keeps
+    their derivations unchanged.
   * haskell.nix ships plans (`plans/`) for the hackage tools and packages
     its CI uses (cabal-install, hoogle, haskell-language-server, hello
     and others, through `tool'`/`hackage-package`) and for

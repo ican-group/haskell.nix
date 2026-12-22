@@ -99,6 +99,16 @@ final: prev: {
         # overridden with NIX_PATH.
         fetchExternal = import ../lib/fetch-external.nix;
 
+        # The projects that build compilers (hadrian, the stable-haskell
+        # stages and their tools, libffi-wasm) and haskell.nix's own tools
+        # (v2-cabal-install, iserv-proxy) read their plans the old way
+        # (`legacyPlanReader`, from the Cabal2Nix files beside a solved
+        # plan), which keeps their derivations as they are.  Reading plan.json
+        # alone changes their Hackage dependencies' derivations (no `.cabal`
+        # text; revisions fetched), and so rebuilds every compiler: set this
+        # to false alongside another change that rebuilds the compilers.
+        legacyPlanReaderForCompilers = true;
+
         # Functions for cleaning Haskell source directories.
         inherit (import ../lib/clean-source-haskell.nix { inherit (final) lib; })
           haskellSourceFilter
@@ -1759,6 +1769,7 @@ final: prev: {
                  else picked;
             mkTool = evalSystem: final.pkgsBuildBuild.haskell-nix.tool compiler-nix-name "cabal" {
               version = "3.19.0.0";
+              legacyPlanReader = final.haskell-nix.legacyPlanReaderForCompilers;
               builderVersion = 1;
               # Run the tool project's plan-to-nix on the consumer's eval
               # platform.  Without this it defaults to the pkgsBuildBuild
@@ -1826,6 +1837,7 @@ final: prev: {
               proj = evalSystem: profiled: pkgs: pkgs.haskell-nix.cabalProject' ({config, pkgs, ...}: {
                 name = "iserv-proxy";
                 inherit compiler-nix-name evalSystem;
+                legacyPlanReader = final.haskell-nix.legacyPlanReaderForCompilers;
 
                 src = sources.iserv-proxy;
 

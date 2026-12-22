@@ -1018,14 +1018,15 @@ let
   # ── External tools (built with boot GHC) ──────────────────────────────────
   # alex and happy are needed by compiler/Setup.hs (via +build-tool-depends)
   # to generate the parser/lexer files for the GHC compiler package.
-  alexTool  = pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
-  happyTool = pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
+  alexTool  = pkgs.haskell-nix.tool bootGhcName "alex"  { version = "3.5.2.0"; inherit evalSystem; legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
+  happyTool = pkgs.haskell-nix.tool bootGhcName "happy" { version = "2.1.5";   inherit evalSystem; legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers; compilerSelection = bootCompilerSelection; modules = [ buildToolModule ]; };
 
   # genprimopcode is built from the GHC 9.14 in-tree source because the boot
   # GHC 9.10.3's copy doesn't understand attributes new in 9.14 (e.g.
   # defined_bits).  It only depends on base + array, with alex/happy for
   # Lexer.x / Parser.y (resolved from Hackage by haskell-nix.tool).
   genPrimopCodeTool = pkgs.haskell-nix.tool bootGhcName "genprimopcode" {
+    legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
     src = "${configuredSrc}/utils/genprimopcode";
     # Read the tool's `.cabal` from an eval-platform configured tree so its
     # plan-to-nix does not force a build-platform `configuredSrc` at eval time.
@@ -1049,6 +1050,7 @@ let
   # deriveConstants is used, so both .hs and .h files are generated with the
   # same N_9.14 constant count.
   deriveConstantsTool = pkgs.haskell-nix.tool bootGhcName "deriveConstants" {
+    legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
     src = "${configuredSrc}/utils/deriveConstants";
     evalSrc = "${configuredSrcEval}/utils/deriveConstants";
     inherit evalSystem;
@@ -1062,6 +1064,8 @@ let
   # avoids any dependency on ghc-internal.
 
   stage1Project = pkgs.haskell-nix.cabalProject' {
+    # The compiler's projects are held back (see `legacyPlanReaderForCompilers`).
+    legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
     name                 = "ghc914-sh-stage1";
     inputMap             = srpInputMap;
     # Boot-lib deps are pinned via direct hackage tarball URLs in the source's
@@ -1486,6 +1490,7 @@ ENDSCRIPT
   # Builds all GHC boot libraries and executables using the stage1 compiler.
 
   stage2Project = pkgs.haskell-nix.cabalProject' {
+    legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
     name                 = "ghc914-sh-stage2";
     # Build the boot libraries with the v2 builder (fork v2CabalInstall) so
     # per-file Cmm options (rts AutoApply_V32.cmm (-mavx2) etc.) are applied —
@@ -2492,6 +2497,7 @@ ENDSCRIPT
         # but bootGhcName is already required for every other ghc914-sh tool,
         # so reusing it avoids building an extra GHC just for this).
         (pkgs.buildPackages.haskell-nix.tool bootGhcName "libffi-wasm" {
+          legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
           src = pkgs.buildPackages.haskell-nix.sources.libffi-wasm;
           inherit evalSystem;
           # libffi-wasm.cabal has no `license:` field, so it reads as NONE,
@@ -2576,6 +2582,7 @@ ENDSCRIPT
   # in-tree 9.14 source, same rationale as the native deriveConstantsTool
   # above; genapply comes from the native stage1 build.
   crossDeriveConstantsTool = pkgs.buildPackages.haskell-nix.tool bootGhcName "deriveConstants" {
+    legacyPlanReader = pkgs.haskell-nix.legacyPlanReaderForCompilers;
     src = "${nativeConfiguredSrc}/utils/deriveConstants";
     evalSrc = "${nativeConfiguredSrcEval}/utils/deriveConstants";
     inherit evalSystem;
