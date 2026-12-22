@@ -870,14 +870,16 @@ final: prev: {
 
         # Takes a haskell src directory runs cabal new-configure and plan-to-nix.
         # Resulting nix files are added to nix-plan subdirectory.
-        callCabalProjectToNix = import ../lib/call-cabal-project-to-nix.nix {
-            index-state-hashes =
+        # The Hackage index-states haskell.nix knows the hash of.
+        knownIndexStateHashes =
               (
                 if builtins.pathExists (hackageSrc + "/index-state.nix")
                   then import (hackageSrc + "/index-state.nix")
                   else import (hackageSrc + "/index-state-hashes.nix")
               )
               // import (sources.hackage-internal + "/index-state.nix");
+        callCabalProjectToNix = import ../lib/call-cabal-project-to-nix.nix {
+            index-state-hashes = final.haskell-nix.knownIndexStateHashes;
             inherit (final.buildPackages.haskell-nix) haskellLib;
             pkgs = final.buildPackages.pkgs;
             inherit (final.buildPackages.pkgs) cacert;
@@ -958,24 +960,22 @@ final: prev: {
               # - An `index-state` left unset is not included: a committed plan
               #   pins its versions, so a newer haskell.nix index does not make
               #   it stale (the index-state is then the plan's, see below).
-              # - The planner: the stable-haskell cabal fork (v2 and
-              #   stable-haskell projects) hashes UnitIds differently.
-              # - `inputMap` by rev/narHash (or masked path), and
+              # - The compiler (`compilerIdentity`) and the planner
+              #   (`plannerIdentity`), below.
+              # - `inputMap` by what it holds (`inputIdentity`), and
               #   `extra-hackage-tarballs` by file hash (or path).  Only the
               #   names of `source-repo-override` and the number of
               #   `extra-hackages` are hashed: they are functions.
               planInputsHash = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (
                 builtins.toJSON {
                   inherit compiler-nix-name;
+                  compiler = compilerIdentity;
                   inherit (config) index-state configureArgs sha256map;
                   buildPlatform = final.stdenv.buildPlatform.config;
                   project = maskStorePaths solvedProjectResults.rewrittenCabalProject;
                   cabalProjectFreeze = maskStorePaths config.cabalProjectFreeze;
-                  planner = if config.nix-tools == null then "default" else config.nix-tools.name;
-                  inputMap = builtins.mapAttrs (_: v:
-                      if builtins.isPath v then builtins.path { path = v; name = "input"; }
-                      else if builtins.isAttrs v then v.rev or v.narHash or (maskStorePaths (toString v))
-                      else maskStorePaths (toString v))
+                  planner = plannerIdentity;
+                  inputMap = builtins.mapAttrs (_: inputIdentity)
                     (if config.inputMap == null then {} else config.inputMap);
                   extra-hackage-tarballs = builtins.mapAttrs (_: v:
                       if builtins.isPath v then builtins.hashFile "sha256" v else toString v)
@@ -983,6 +983,45 @@ final: prev: {
                   source-repo-override = builtins.attrNames config.source-repo-override;
                   extra-hackages = builtins.length config.extra-hackages;
                 }));
+              # What the plan depends on of the compiler: its version and the
+              # boot packages it comes with (their versions are in the plan,
+              # as pre-existing units).  Not its derivation, which changes
+              # with every nixpkgs bump and every patch, none of which the
+              # plan sees, and differs between eval systems.
+              # - A GHC built from a source tarball (or git tree): the
+              #   source's content hash, which fixes the boot packages.
+              # - A stable-haskell compiler: its boot libraries' unit ids
+              #   (`bootUnitIds`, also what the plan-time `ghc-pkg dump`
+              #   reports), which hash each boot library's source and
+              #   configuration, so a repin that changes one changes these.
+              #   A `-target` cross compiler has the native compiler's.
+              compilerIdentity = {
+                inherit (selectedCompiler) version;
+                src = selectedCompiler.src.narHash or selectedCompiler.src.outputHash or null;
+                bootUnitIds = map (u: "${u.bare} ${u.id}")
+                  (selectedCompiler.bootUnitIds or selectedCompiler.buildGHC.bootUnitIds or []);
+              };
+              # The planner: a release of nix-tools by its pins (the same on
+              # every eval system, see `plannerId` in overlays/default.nix),
+              # anything else by its name.
+              plannerIdentity =
+                let nix-tools = if config.nix-tools == null
+                  then evalPackages.haskell-nix.nix-tools-unchecked
+                  else config.nix-tools;
+                in nix-tools.plannerId or nix-tools.name or "unknown";
+              # An `inputMap` value by its content, never a masked path:
+              # a fetched input by its rev or narHash, a fixed-output
+              # derivation by its hash, `applyPatches` by its source and
+              # patches, a Nix path as it is copied to the store (by its
+              # content), and anything else by its store path.
+              inputIdentity = v:
+                if builtins.isPath v then builtins.path { path = v; name = "input"; }
+                else if builtins.isAttrs v then
+                  v.rev or v.narHash or v.outputHash or (
+                    if v ? src && v ? patches
+                      then { src = inputIdentity v.src; patches = map inputIdentity v.patches; }
+                      else toString v)
+                else toString v;
               inherit (committedPlanLib) maskStorePaths;
               renameStorePaths = committedPlanLib.mkRenameStorePaths {
                 texts = [ solvedProjectResults.rewrittenCabalProject config.cabalProjectFreeze ];
@@ -1046,16 +1085,26 @@ final: prev: {
               # It goes in as `committedIndexState`, not `index-state`, so that
               # a project text's own `index-state:` still wins (see
               # lib/call-cabal-project-to-nix.nix).
-              committedProjectResults =
+              committedIndexState =
                 if rawCommittedPlan != null && config.index-state == null
-                    && (rawCommittedPlan.haskell-nix.index-state or null) != null
-                  then callCabalProjectToNix (config // { committedIndexState = rawCommittedPlan.haskell-nix.index-state; })
+                  then rawCommittedPlan.haskell-nix.index-state or null
+                  else null;
+              # A plan from a newer haskell.nix may have an index-state this
+              # one has no index for: then the plan is stale (with
+              # `plansStale = "solve"`, and for shipped plans, it is solved).
+              latestIndexState = final.lib.last (builtins.attrNames final.haskell-nix.knownIndexStateHashes);
+              committedIndexStateUnknown = committedIndexState != null && committedIndexState > latestIndexState;
+              committedProjectResults =
+                if committedIndexState != null && !committedIndexStateUnknown
+                  then callCabalProjectToNix (config // { inherit committedIndexState; })
                   else solvedProjectResults;
               committedLoad = loadCabalPlan {
                 inherit selectedCompiler planInputsHash renameStorePaths;
                 callProjectResults = committedProjectResults;
                 committedPlan = rawCommittedPlan;
                 updateHint = plansUpdateHint;
+                extraStaleReasons = final.lib.optional committedIndexStateUnknown
+                  "its index-state ${committedIndexState} is newer than this haskell.nix's latest, ${latestIndexState}";
               };
               # A stale committed plan: with `plansStale = "solve"` (and for
               # shipped plans) warn and solve; otherwise the loader throws.

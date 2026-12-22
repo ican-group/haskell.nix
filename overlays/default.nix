@@ -43,7 +43,11 @@ let
             nix-tools-provided-exes = builtins.attrNames nix-tools-pkgs.nix-tools.exes;
           in
             # add the missing exes attributes to the tarball derivation
-            tarball // { exes = final.lib.genAttrs nix-tools-provided-exes (_: tarball); };
+            tarball // { exes = final.lib.genAttrs nix-tools-provided-exes (_: tarball);
+              # Names the release for a committed plan's fingerprint
+              # (`planInputsHash` in overlays/haskell.nix): the pins
+              # file, which is the same whatever system reads it.
+              plannerId = builtins.hashFile "sha256" pins; };
 
         static-nix-tools = static-nix-tools' ../nix-tools-static.nix;
         # Any change to default-setup requires rebuilding everthing.
