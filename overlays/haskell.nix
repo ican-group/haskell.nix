@@ -995,8 +995,11 @@ final: prev: {
               # solved from (a test's tool with its own `cabalProjectLocal` is
               # another variant), and never makes evaluation fail.
               # Not with `legacyPlanReader` (hadrian, for now), which always
-              # solves: then `update-internal-plans` writes no plans for it.
-              usingShipped = config.plans == null && config.shippedPlans != null && !config.legacyPlanReader;
+              # solves, nor for a `materialized` project (the boot alex and
+              # happy), whose plan is read the old way too: then
+              # `update-internal-plans` writes no plans for them.
+              usingShipped = config.plans == null && config.shippedPlans != null
+                && !config.legacyPlanReader && config.materialized or null == null;
               shippedKey = builtins.substring 0 16 planInputsHash;
               plansDir =
                 if config.plans != null then config.plans
