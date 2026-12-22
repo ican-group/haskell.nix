@@ -31,21 +31,31 @@ writeShellApplication {
       fi
     done
     sort -u -o "$tmp/plans" "$tmp/plans"
-    dups=$(awk '{print $3}' "$tmp/plans" | sort | uniq -d)
-    if [ -n "$dups" ]; then
-      echo "update-internal-plans: different plans for the same file:" >&2
-      echo "$dups" >&2
-      exit 1
-    fi
     # shellcheck disable=SC2046
-    nix-store -r $(awk '{print $2}' "$tmp/plans") > /dev/null
+    nix-store -r --quiet $(awk '{print $2}' "$tmp/plans") > /dev/null
+    # The same plan can come from several jobs (e.g. each nixpkgs version's
+    # hello), as different derivations: their store paths (haskell.nix's
+    # own repositories) differ, which the loader allows for.  Anything
+    # else differing is an error.
+    conflicts=0
+    for target in $(awk '{print $3}' "$tmp/plans" | sort | uniq -d); do
+      n=$(grep " $target\$" "$tmp/plans" | while read -r _ drv _; do
+          sed -E 's|/nix/store/[a-z0-9]{32}-|/nix/store/HASH-|g' "$(nix-store -q --outputs "$drv")" | sha256sum
+        done | sort -u | wc -l)
+      if [ "$n" != 1 ]; then
+        echo "update-internal-plans: different plans for $target" >&2
+        conflicts=1
+      fi
+    done
+    if [ "$conflicts" = 1 ]; then exit 1; fi
     # Old plans go only when every job evaluated (a failed job's plans stay).
     if [ "$failed" = 0 ]; then rm -rf "$root/plans/hackage" "$root/plans/hadrian"; fi
-    while read -r _ drv target; do
+    sort -u -k3,3 "$tmp/plans" | while read -r _ drv target; do
       mkdir -p "$root/$(dirname "$target")"
       cat "$(nix-store -q --outputs "$drv")" > "$root/$target"
-    done < "$tmp/plans"
-    echo "update-internal-plans: wrote $(wc -l < "$tmp/plans") plans, $(du -sh --apparent-size "$root/plans" | cut -f1)" >&2
+    done
+    count=$(awk '{print $3}' "$tmp/plans" | sort -u | wc -l)
+    echo "update-internal-plans: wrote $count plans, $(du -sh --apparent-size "$root/plans" | cut -f1)" >&2
     if [ "$failed" = 0 ]; then rm -rf "$tmp"; fi
   '';
 }
