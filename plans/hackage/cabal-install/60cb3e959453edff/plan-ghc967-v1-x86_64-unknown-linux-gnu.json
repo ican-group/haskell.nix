@@ -1,0 +1,4509 @@
+{
+  "arch": "x86_64",
+  "cabal-lib-version": "3.16.1.0",
+  "cabal-version": "3.16.1.0",
+  "compiler-id": "ghc-9.6.7",
+  "haskell-nix": {
+    "compiler-nix-name": "ghc967",
+    "fingerprint": {
+      "imports": null,
+      "packages": null,
+      "project": "60cb3e959453edff14ca3569e8d405278c9634766adeaf830b51ff284110c202"
+    },
+    "format": 2,
+    "index-state": "2026-12-20T23:53:22Z",
+    "platform": "x86_64-unknown-linux-gnu"
+  },
+  "install-plan": [
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.8",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "deepseq-1.4.8.1",
+        "directory-1.3.8.5",
+        "filepath-1.4.301.0",
+        "mtl-2.3.1",
+        "parsec-3.1.16.1",
+        "pretty-1.1.3.6",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d",
+        "time-1.12.2",
+        "transformers-0.6.1.0",
+        "unix-2.8.6.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "git-rev": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "Cabal-3.18.2.0-f3319fb957a076eca29152969e71893b1a78c502f2f6bf61655fd9bc820ca330",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "12ff223739a4d3223744925112d147354916261c478bde639fb497820f3268d3",
+      "pkg-name": "Cabal",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "0da948608f6bd6b37a1cd35990068ac390e3b192841677413757244cc3ff79ff",
+      "pkg-version": "3.18.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.6",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "binary-0.8.9.1",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "deepseq-1.4.8.1",
+        "directory-1.3.8.5",
+        "filepath-1.4.301.0",
+        "mtl-2.3.1",
+        "parsec-3.1.16.1",
+        "pretty-1.1.3.6",
+        "text-2.0.2",
+        "time-1.12.2",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [
+        "alex-3.5.4.2-e-alex-cb8fe7b41bb04c635caf17046dc1382ca5ccb6f63df8963a499c2078d137e963"
+      ],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "8f7430a41796b2d69b597348999a382442f15d113e48a604ed5369a10bc42a45",
+      "pkg-name": "Cabal-syntax",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "c91ad90715e024b3aa456012bf53a52900a4472566843bcdd3496aefb23618d2",
+      "pkg-version": "3.18.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "mtl-2.3.1",
+        "network-3.2.17.0-b65293fd46e5b22839453daec9111c040432312a1e4bf1b12bae108eb6bfbe8c",
+        "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788",
+        "parsec-3.1.16.1",
+        "time-1.12.2",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "conduit10": false,
+        "warn-as-error": false,
+        "warp-tests": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "HTTP-4000.5.0-0cd3387e2003002b32183be9a5b9d527df3d433777bcaee4fea95ee514951e86",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "4cf03628597ffc2f3760e3da25dee116a64cfea26013d75dc386c98aecea5f6e",
+      "pkg-name": "HTTP",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d2a33bc281327d8f20afee18287c2e3f923f0cd86bac40dcba120ca3d2014f9b",
+      "pkg-version": "4000.5.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "bin-file": "/store/ghc-9.6.7/alex-3.5.4.2-e-alex-cb8fe7b41bb04c635caf17046dc1382ca5ccb6f63df8963a499c2078d137e963/bin/alex",
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.18",
+      "component-name": "exe:alex",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "containers-0.6.7",
+        "directory-1.3.8.5"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "alex-3.5.4.2-e-alex-cb8fe7b41bb04c635caf17046dc1382ca5ccb6f63df8963a499c2078d137e963",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "8db1ce2ae03edd217c408206980e8b3fce7f00b9d4b99f3e3e83b35525d94074",
+      "pkg-name": "alex",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "df481dc960e2c59a30395f7335031fd4ef8773b8a42894a4f2320e00ff474418",
+      "pkg-version": "3.5.4.2",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0"
+      ],
+      "id": "array-0.5.8.0",
+      "pkg-name": "array",
+      "pkg-version": "0.5.8.0",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "hashable-1.5.1.0-061fa40cdb09caf8a652ca71cc2ef1505286758c49d8c3775594e6c29756c4ec",
+        "stm-2.5.1.0",
+        "unordered-containers-0.2.21.1-1b550fd6befa098c441645960388f95121ced4460b47f3e82345e73f9636f768"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "bench": false,
+        "debug-auto-label": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "async-2.2.6-aaa323805d28c9c8aa7dc8f3ea9eaab163ed55013a33431937fb4637973f3d86",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "45d5587d8a348a7e2b3f04de963fe633db49b49cde10ca1e6f834bef3baecee9",
+      "pkg-name": "async",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "148571bc188003101241da6c49131d07324e63a88ed283a84def2e9694599619",
+      "pkg-version": "2.2.6",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "dev": false,
+        "no-cmm": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "atomic-counter-0.1.2.4-e0f21dc45504cc43eb8f8ca27d8ae5f35aad6f33ca95b47e961d6633a04e6adb",
+      "instantiated-with": {},
+      "license": "Apache-2.0",
+      "pkg-cabal-sha256": "51c0178c727ef4ccd694514c0a44369eb8593ae83dde42bc5fb5c89d5b4c60b5",
+      "pkg-name": "atomic-counter",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "b101e8dedc66da051a16022287d9b05c2dcb2f54f973fb09298b3486cd63ec2f",
+      "pkg-version": "0.1.2.4",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "rts-1.0.2",
+        "ghc-prim-0.10.0",
+        "ghc-bignum-1.3"
+      ],
+      "id": "base-4.18.3.0",
+      "pkg-name": "base",
+      "pkg-version": "4.18.3.0",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.12",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "base16-bytestring-1.0.2.0-6a652a7819a1063900e1b417866eef373d6d69acfe7657b545ed502770b11167",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "a694e88f9ec9fc79f0b03f233d3fea592b68f70a34aac2ddb5bcaecb6562e2fd",
+      "pkg-name": "base16-bytestring",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "1d5a91143ef0e22157536093ec8e59d226a68220ec89378d5dcaeea86472c784",
+      "pkg-version": "1.0.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.12",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "base64-bytestring-1.2.1.0-f02d79781b41561ad61730373c184501d6ed957b8ac42bfc6a5b154fcfb583a6",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "45305ccf8914c66d385b518721472c7b8c858f1986945377f74f85c1e0d49803",
+      "pkg-name": "base64-bytestring",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "fbf8ed30edde271eb605352021431d8f1b055f95a56af31fe2eacf6bdfdc49c9",
+      "pkg-version": "1.2.1.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "array-0.5.8.0"
+      ],
+      "id": "binary-0.8.9.1",
+      "pkg-name": "binary",
+      "pkg-version": "0.8.9.1",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "ghc-prim-0.10.0",
+        "deepseq-1.4.8.1",
+        "template-haskell-2.20.0.0"
+      ],
+      "id": "bytestring-0.11.5.4",
+      "pkg-name": "bytestring",
+      "pkg-version": "0.11.5.4",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.8",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "Cabal-3.18.2.0-f3319fb957a076eca29152969e71893b1a78c502f2f6bf61655fd9bc820ca330",
+        "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+        "HTTP-4000.5.0-0cd3387e2003002b32183be9a5b9d527df3d433777bcaee4fea95ee514951e86",
+        "array-0.5.8.0",
+        "async-2.2.6-aaa323805d28c9c8aa7dc8f3ea9eaab163ed55013a33431937fb4637973f3d86",
+        "base-4.18.3.0",
+        "base16-bytestring-1.0.2.0-6a652a7819a1063900e1b417866eef373d6d69acfe7657b545ed502770b11167",
+        "binary-0.8.9.1",
+        "bytestring-0.11.5.4",
+        "cabal-install-solver-3.18.1.0-649d877ec69d50b79caabf1ac00259a4e737953fa1e524b3fc030a7a4ececd38",
+        "containers-0.6.7",
+        "cryptohash-sha256-0.11.102.1-3501d8108d9c4f9be1b89723a51fa9964ed76ddb092cef082aa2324668668314",
+        "directory-1.3.8.5",
+        "echo-0.1.4-2d77f5cba47019a796d25d2c911e0aa7f2871fdce67a06a7b282b637c28261fd",
+        "edit-distance-0.2.2.1-b2a2b3ee1b106a123b9b9d41e2fe59608f2679da96a91053a93cb78f184094b7",
+        "exceptions-0.10.7",
+        "filepath-1.4.301.0",
+        "hackage-security-0.6.4.0-90a49c7a637fbb7c44c2717d9774fd186a274295252aadb0d17839d2d95d886a",
+        "hooks-exe-3.18-6685cb72981fab298d5495354c501095fa97401d36bd6dcd0fe0c26e889c08d8",
+        "mtl-2.3.1",
+        "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788",
+        "open-browser-0.5.1.0-b717fd93a48fc5ee10394b29f56fbad6976a0d177de9ff34383c794da599c038",
+        "parsec-3.1.16.1",
+        "pretty-1.1.3.6",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d",
+        "random-1.3.1-96049d861c5cae5a2e0709c1f05c99719e37b57efc5219aa2082985cbcd1b545",
+        "regex-base-0.94.0.3-133bfac09c78d0db716674d7584c7e7bb62e6d48c5c0a5e755756e2039f3a4bb",
+        "regex-posix-0.96.0.2-fe81dd79a92e2fd1d7a28cd36a49603c30fd883e2c5606b82ac2edb1543bd89c",
+        "resolv-0.2.0.3-89c5e7e0ba921c2eb4864c433897a229c83c2adbc71425a34bc798b4693cba1d",
+        "safe-exceptions-0.1.7.4-164ee84f0554062c2eda8a991f90d45effee28b6f134014975211d9b6a213dff",
+        "semaphore-compat-2.0.1-9db6498560a89b344fe01b46a239e800813826d518e5fca2fecc911cbe039b9f",
+        "stm-2.5.1.0",
+        "tar-0.7.2.0-fbaed6f27fcba5bf64c3dd40f4f0ccd21c0c74f80cfc130b0c380ec3d26605ca",
+        "text-2.0.2",
+        "time-1.12.2",
+        "unix-2.8.6.0",
+        "zlib-0.7.1.1-b0f1b3ceded0f5abcb369b61408ee530fa52347fdc9f80da35ca25bbc2f28f82"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "git-rev": false,
+        "legacy-comparison": false,
+        "native-dns": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "cabal-install-3.18.2.0-0df2186e21502655861a0ec9af240ebfb34186653b80c3520c921b1eaa1d735c",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "895d5ff82600e81484de2b106d2a2d697d536817781a2519e3c790e83b2ec42a",
+      "pkg-name": "cabal-install",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "1d55fea99bf82b2f4a2ae51bd47313167048ba05aac6290a30752d91cd5f7cb8",
+      "pkg-version": "3.18.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "bin-file": "/store/ghc-9.6.7/cabal-install-3.18.2.0-e-cabal-150da38a75fc96361e000b84f7f37ca3f8815934dbf4a6bb8d8e866733b0083c/bin/cabal",
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.8",
+      "component-name": "exe:cabal",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "cabal-install-3.18.2.0-0df2186e21502655861a0ec9af240ebfb34186653b80c3520c921b1eaa1d735c"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "git-rev": false,
+        "legacy-comparison": false,
+        "native-dns": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "cabal-install-3.18.2.0-e-cabal-150da38a75fc96361e000b84f7f37ca3f8815934dbf4a6bb8d8e866733b0083c",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "895d5ff82600e81484de2b106d2a2d697d536817781a2519e3c790e83b2ec42a",
+      "pkg-name": "cabal-install",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "1d55fea99bf82b2f4a2ae51bd47313167048ba05aac6290a30752d91cd5f7cb8",
+      "pkg-version": "3.18.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.6",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "Cabal-3.18.2.0-f3319fb957a076eca29152969e71893b1a78c502f2f6bf61655fd9bc820ca330",
+        "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "directory-1.3.8.5",
+        "edit-distance-0.2.2.1-b2a2b3ee1b106a123b9b9d41e2fe59608f2679da96a91053a93cb78f184094b7",
+        "filepath-1.4.301.0",
+        "mtl-2.3.1",
+        "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788",
+        "pretty-1.1.3.6",
+        "text-2.0.2",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "debug-expensive-assertions": false,
+        "debug-tracetree": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "cabal-install-solver-3.18.1.0-649d877ec69d50b79caabf1ac00259a4e737953fa1e524b3fc030a7a4ececd38",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "1f9c0731d5acefaacc8a7280d2a847f3277ea0911fcd07d43a7ddd4e5372894e",
+      "pkg-name": "cabal-install-solver",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "c6cb1247a8a5ddd65fb340a39a85751ad9caad0811bd3c1add734dfcd0592cc6",
+      "pkg-version": "3.18.1.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "array-0.5.8.0",
+        "deepseq-1.4.8.1",
+        "template-haskell-2.20.0.0"
+      ],
+      "id": "containers-0.6.7",
+      "pkg-name": "containers",
+      "pkg-version": "0.6.7",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "exe": false,
+        "use-cbits": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "cryptohash-sha256-0.11.102.1-3501d8108d9c4f9be1b89723a51fa9964ed76ddb092cef082aa2324668668314",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "6",
+      "pkg-cabal-sha256": "0e9de2ccce261e7a5b027e842f6f47f50eb0e6059a0de98a5479f75aa8164107",
+      "pkg-name": "cryptohash-sha256",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "73a7dc7163871a80837495039a099967b11f5c4fe70a118277842f7a713c6bf6",
+      "pkg-version": "0.11.102.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "array-0.5.8.0",
+        "ghc-prim-0.10.0"
+      ],
+      "id": "deepseq-1.4.8.1",
+      "pkg-name": "deepseq",
+      "pkg-version": "1.4.8.1",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "time-1.12.2",
+        "unix-2.8.6.0",
+        "filepath-1.4.301.0"
+      ],
+      "id": "directory-1.3.8.5",
+      "pkg-name": "directory",
+      "pkg-version": "1.3.8.5",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "atomic-counter-0.1.2.4-e0f21dc45504cc43eb8f8ca27d8ae5f35aad6f33ca95b47e961d6633a04e6adb",
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "filepath-1.4.301.0",
+        "unix-2.8.6.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "os-string": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "directory-ospath-streaming-0.3-037faa1f2be083ab4c55ce9f8ce4aaa5fa9e28d8b9bf84191d52fe9972f59432",
+      "instantiated-with": {},
+      "license": "Apache-2.0",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "6dbfaeade84d388e9b75cdaa6ffe452a44b7f89321bd691350f41b223e2b1898",
+      "pkg-name": "directory-ospath-streaming",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "7e86ee4f4d17c98f4943ea3e224448563870123e19a5d0d2ab4b874ef5f10f42",
+      "pkg-version": "0.3",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "example": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "echo-0.1.4-2d77f5cba47019a796d25d2c911e0aa7f2871fdce67a06a7b282b637c28261fd",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "ccce771562c49a2b29a52046ca68c62179e97e8fbeacdae32ca84a85445e8f42",
+      "pkg-name": "echo",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "c9fe1bf2904825a65b667251ec644f197b71dc5c209d2d254be5de3d496b0e43",
+      "pkg-version": "0.1.4",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "ghc-prim-0.10.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "no-donna": true,
+        "test-doctests": true,
+        "test-hlint": true,
+        "test-properties": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "ed25519-0.0.5.0-1defe1486ae67a3e3433dee4af3e1cad6fe2160edef7e91d5d1f30574e4d11ac",
+      "instantiated-with": {},
+      "license": "MIT",
+      "pkg-cabal-revision": "9",
+      "pkg-cabal-sha256": "f1550ddbe3b53f1087a035667364011460896cc2b1ff328b521c05ed5973bb78",
+      "pkg-name": "ed25519",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d8a5958ebfa9309790efade64275dc5c441b568645c45ceed1b0c6ff36d6156d",
+      "pkg-version": "0.0.5.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "containers-0.6.7",
+        "random-1.3.1-96049d861c5cae5a2e0709c1f05c99719e37b57efc5219aa2082985cbcd1b545"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "edit-distance-0.2.2.1-b2a2b3ee1b106a123b9b9d41e2fe59608f2679da96a91053a93cb78f184094b7",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "4d33a49cd383d50af090f1b888642d10116e43809f9da6023d9fc6f67d2656ee",
+      "pkg-name": "edit-distance",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "3e8885ee2f56ad4da940f043ae8f981ee2fe336b5e8e4ba3f7436cff4f526c4a",
+      "pkg-version": "0.2.2.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "stm-2.5.1.0",
+        "template-haskell-2.20.0.0",
+        "mtl-2.3.1",
+        "transformers-0.6.1.0"
+      ],
+      "id": "exceptions-0.10.7",
+      "pkg-name": "exceptions",
+      "pkg-version": "0.10.7",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.4",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "filepath-1.4.301.0",
+        "unix-2.8.6.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "long-paths": true,
+        "os-string": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "file-io-0.2.1-03472bd6932fe6f3103500a9809d643b2c8b930517465a533b30f49c6a48e4f2",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "22de8ac0bffdc0c0472e7a6ed0bc338b0325c8d0d8403867f0eb9c9fc71f7591",
+      "pkg-name": "file-io",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d15633facd04c14580870d2ae0c4cb0f0aa69f129f7e507ff009c06e160db1bb",
+      "pkg-version": "0.2.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "exceptions-0.10.7",
+        "template-haskell-2.20.0.0"
+      ],
+      "id": "filepath-1.4.301.0",
+      "pkg-name": "filepath",
+      "pkg-version": "1.4.301.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "ghc-prim-0.10.0"
+      ],
+      "id": "ghc-bignum-1.3",
+      "pkg-name": "ghc-bignum",
+      "pkg-version": "1.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0"
+      ],
+      "id": "ghc-boot-th-9.6.7",
+      "pkg-name": "ghc-boot-th",
+      "pkg-version": "9.6.7",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-1.0.2"
+      ],
+      "id": "ghc-prim-0.10.0",
+      "pkg-name": "ghc-prim",
+      "pkg-version": "0.10.0",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.18",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+        "base-4.18.3.0",
+        "base16-bytestring-1.0.2.0-6a652a7819a1063900e1b417866eef373d6d69acfe7657b545ed502770b11167",
+        "base64-bytestring-1.2.1.0-f02d79781b41561ad61730373c184501d6ed957b8ac42bfc6a5b154fcfb583a6",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "cryptohash-sha256-0.11.102.1-3501d8108d9c4f9be1b89723a51fa9964ed76ddb092cef082aa2324668668314",
+        "directory-1.3.8.5",
+        "ed25519-0.0.5.0-1defe1486ae67a3e3433dee4af3e1cad6fe2160edef7e91d5d1f30574e4d11ac",
+        "filepath-1.4.301.0",
+        "ghc-prim-0.10.0",
+        "mtl-2.3.1",
+        "network-3.2.17.0-b65293fd46e5b22839453daec9111c040432312a1e4bf1b12bae108eb6bfbe8c",
+        "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788",
+        "parsec-3.1.16.1",
+        "pretty-1.1.3.6",
+        "tar-0.7.2.0-fbaed6f27fcba5bf64c3dd40f4f0ccd21c0c74f80cfc130b0c380ec3d26605ca",
+        "template-haskell-2.20.0.0",
+        "time-1.12.2",
+        "transformers-0.6.1.0",
+        "zlib-0.7.1.1-b0f1b3ceded0f5abcb369b61408ee530fa52347fdc9f80da35ca25bbc2f28f82"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "cabal-syntax": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "hackage-security-0.6.4.0-90a49c7a637fbb7c44c2717d9774fd186a274295252aadb0d17839d2d95d886a",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "3e65c97a175b8bf004213d9c098039752c46cc616ed7ee49c987ad011ab01042",
+      "pkg-name": "hackage-security",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "05e182e1a0968138dede99e4e96ed3c47ca0056efab0118ce34288e1531293d1",
+      "pkg-version": "0.6.4.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.2",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "deepseq-1.4.8.1",
+        "filepath-1.4.301.0",
+        "ghc-prim-0.10.0",
+        "os-string-2.0.11-9a0cc99e3d4c034d179131fbdc305681dbc4de3e620d9bbe0b3d61333da12d67",
+        "text-2.0.2"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "arch-native": false,
+        "random-initial-seed": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "hashable-1.5.1.0-061fa40cdb09caf8a652ca71cc2ef1505286758c49d8c3775594e6c29756c4ec",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "140fc5adad166f7b527567cbd26ff481e8da4a66bdfc84be3ddf28dbeb66f275",
+      "pkg-name": "hashable",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "ed0b7c10ce92c9ffe45420dadc38c6d39db486ff3633ff13567cc9f75f79b112",
+      "pkg-version": "1.5.1.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "Cabal-3.18.2.0-f3319fb957a076eca29152969e71893b1a78c502f2f6bf61655fd9bc820ca330",
+        "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "filepath-1.4.301.0",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "hooks-exe-3.18-6685cb72981fab298d5495354c501095fa97401d36bd6dcd0fe0c26e889c08d8",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "72c3ade001fa1734c646fdc724b6428c868d2dbaa6a46f239339803b9bd0c276",
+      "pkg-name": "hooks-exe",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "2c48bba920f57d59850ab3f9e723c3efc9e98010954a880726e499d4d5d7784c",
+      "pkg-version": "3.18",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "bin-file": "/store/ghc-9.6.7/hsc2hs-0.68.10.1-e-hsc2hs-d6431ef63ef8aeb96385a7ed7a619c8dfec7a62ddbfa86ee58855656623e0667/bin/hsc2hs",
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "exe:hsc2hs",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "containers-0.6.7",
+        "directory-1.3.8.5",
+        "filepath-1.4.301.0",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "in-ghc-tree": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "hsc2hs-0.68.10.1-e-hsc2hs-d6431ef63ef8aeb96385a7ed7a619c8dfec7a62ddbfa86ee58855656623e0667",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "4bef67abb8f8887f0bb33bfe071596bd4521fced7e403baba275f22676e2f28e",
+      "pkg-name": "hsc2hs",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "file:/nix/store/s9zy12sx9ykxsjxg2j36a0j8lir14y6b-haskell-nix-hsc2hs-repo"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "ae242b7483c682e280210c165e15e91d82761a3f6dc4e4cf6cb7c62b324762d5",
+      "pkg-version": "0.68.10.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "transformers-0.6.1.0"
+      ],
+      "id": "mtl-2.3.1",
+      "pkg-name": "mtl",
+      "pkg-version": "2.3.1",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Configure",
+      "cabal-version": "1.18",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "directory-1.3.8.5",
+        "stm-2.5.1.0"
+      ],
+      "exe-depends": [
+        "hsc2hs-0.68.10.1-e-hsc2hs-d6431ef63ef8aeb96385a7ed7a619c8dfec7a62ddbfa86ee58855656623e0667"
+      ],
+      "flags": {
+        "devel": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "network-3.2.17.0-b65293fd46e5b22839453daec9111c040432312a1e4bf1b12bae108eb6bfbe8c",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "4c80d4742e4072f62da76d24287f7bbf87b5736132cb68665ef2addb032f27ee",
+      "pkg-name": "network",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "b2f5bdffe7ee75095077c463434affcc5f126a47efa2d79eeb537254a6cc0c07",
+      "pkg-version": "3.2.17.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "parsec-3.1.16.1",
+        "template-haskell-2.20.0.0",
+        "th-compat-0.1.7-7f1b1d79d8c62ec3e895ddf9b40eb05d000fa5f3f21d9c8e4c5fcc240207b078"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "6fffb57373962b5651a2db8b0af732098b3bf029a7ced76a9855615de2026588",
+      "pkg-name": "network-uri",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "9c188973126e893250b881f20e8811dca06c223c23402b06f7a1f2e995797228",
+      "pkg-version": "2.6.4.2",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.12",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "example": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "open-browser-0.5.1.0-b717fd93a48fc5ee10394b29f56fbad6976a0d177de9ff34383c794da599c038",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "0dc8dc33b9bba0e025e444355f6c2d806f62a4656446961c3647165f80f0d278",
+      "pkg-name": "open-browser",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "1066e286615e39ef43f7e7437a4644775246e264c33b4d259b4858cff0985f0b",
+      "pkg-version": "0.5.1.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.2",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "exceptions-0.10.7",
+        "template-haskell-2.20.0.0"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "os-string-2.0.11-9a0cc99e3d4c034d179131fbdc305681dbc4de3e620d9bbe0b3d61333da12d67",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "145faf9d57c4e3dc799708ffc5880f3592010e024209dc7aca78466c56487656",
+      "pkg-name": "os-string",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "54807410e65e0e97c71ee37eaa89ade9a656b5e27f435c214f1dd6eaad18d714",
+      "pkg-version": "2.0.11",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "mtl-2.3.1",
+        "bytestring-0.11.5.4",
+        "text-2.0.2"
+      ],
+      "id": "parsec-3.1.16.1",
+      "pkg-name": "parsec",
+      "pkg-version": "3.1.16.1",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "ghc-prim-0.10.0"
+      ],
+      "id": "pretty-1.1.3.6",
+      "pkg-name": "pretty",
+      "pkg-version": "1.1.3.6",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Configure",
+      "cabal-version": "2.4",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "directory-1.3.8.5",
+        "filepath-1.4.301.0",
+        "unix-2.8.6.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "os-string": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "b74eed77eb3237c4ab6a39f08bcce4712b4486b091712ee20e92c8864f1e80a0",
+      "pkg-name": "process",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "accf821b45b016c284ee2634ef8243ce4c6a6db1a8610092af32d1b4e71b0be2",
+      "pkg-version": "1.6.30.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "mtl-2.3.1",
+        "splitmix-0.1.3.2-630cd9b66896126d57fa9cd0f56fac445d45e07bff08a64ad678dd1f99896650",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "random-1.3.1-96049d861c5cae5a2e0709c1f05c99719e37b57efc5219aa2082985cbcd1b545",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "f64d1dbe08731d1b34fa604d6581f82d3b950b96be407b94fb542b166200ab28",
+      "pkg-name": "random",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d840ac83f265b0cfa2a678f8ec78627eb50cf9be2f067c52c8a4239c29b71a35",
+      "pkg-version": "1.3.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.24",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "text-2.0.2"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "regex-base-0.94.0.3-133bfac09c78d0db716674d7584c7e7bb62e6d48c5c0a5e755756e2039f3a4bb",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "d6c0c6d1136f5046207a331114ff4130e70640452096de7719bf03e3fceb7c7b",
+      "pkg-name": "regex-base",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "e8ca2dee598c790dd1c1c4359bdd1e495d9b881f5aa1f539c22f0dd5563747bf",
+      "pkg-version": "0.94.0.3",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.24",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "regex-base-0.94.0.3-133bfac09c78d0db716674d7584c7e7bb62e6d48c5c0a5e755756e2039f3a4bb"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "_regex-posix-clib": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "regex-posix-0.96.0.2-fe81dd79a92e2fd1d7a28cd36a49603c30fd883e2c5606b82ac2edb1543bd89c",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "faf170ca5073e8d538a7a18f727a02a96f2a36c5fd53a1696263a70ab81bc6fe",
+      "pkg-name": "regex-posix",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "7e570460c35c5deec54d1ba46305ddb4679c7d4aae84f631dd0c61daaeaa8150",
+      "pkg-version": "0.96.0.2",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Configure",
+      "cabal-version": "2.2",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "base16-bytestring-1.0.2.0-6a652a7819a1063900e1b417866eef373d6d69acfe7657b545ed502770b11167",
+        "binary-0.8.9.1",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "resolv-0.2.0.3-89c5e7e0ba921c2eb4864c433897a229c83c2adbc71425a34bc798b4693cba1d",
+      "instantiated-with": {},
+      "license": "GPL-2.0-or-later",
+      "pkg-cabal-sha256": "36de637c17bb3a37c8b9c1a66d5c37caa11ed8e7cb42284f0372f3d7d6cf684b",
+      "pkg-name": "resolv",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "7702a48ab88b2ccbb78d4c4748f70a0bca2347b603daa2eb8ab014439d577103",
+      "pkg-version": "0.2.0.3",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [],
+      "id": "rts-1.0.2",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.2",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "exceptions-0.10.7",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "safe-exceptions-0.1.7.4-164ee84f0554062c2eda8a991f90d45effee28b6f134014975211d9b6a213dff",
+      "instantiated-with": {},
+      "license": "MIT",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "8bb7261bd54bd58acfcb154be6a161fb6d0d31a1852aadc8e927d2ad2d7651d1",
+      "pkg-name": "safe-exceptions",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "3c51d8d50c9b60ff8bf94f942fd92e3bea9e62c5afa778dfc9f707b79da41ef6",
+      "pkg-version": "0.1.7.4",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "3.0",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "containers-0.6.7",
+        "directory-1.3.8.5",
+        "filepath-1.4.301.0",
+        "stm-2.5.1.0",
+        "unix-2.8.6.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "build-testing": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "semaphore-compat-2.0.1-9db6498560a89b344fe01b46a239e800813826d518e5fca2fecc911cbe039b9f",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "4f18e702a467ab65a808fdcdd7b88d92cc6c5e277bfd9759d3c361e8b8b0ac30",
+      "pkg-name": "semaphore-compat",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "ec8764d146db62e8a5dc56fa78fffd2487931235df0e16519c6f993c81420919",
+      "pkg-version": "2.0.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.4",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "optimised-mixer": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "splitmix-0.1.3.2-630cd9b66896126d57fa9cd0f56fac445d45e07bff08a64ad678dd1f99896650",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "a557cff65eed1f70f3a3b468423cd58e7a9a9564c5cc00c76a13de64dec9bcbd",
+      "pkg-name": "splitmix",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "a61d4e8b30f5a16526d7d31171b674ae7924d2207f378060d13363bd8794de8c",
+      "pkg-version": "0.1.3.2",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "array-0.5.8.0"
+      ],
+      "id": "stm-2.5.1.0",
+      "pkg-name": "stm",
+      "pkg-version": "2.5.1.0",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.2",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "tar-0.7.2.0-l-tar-internal-f15556d6ce4f6804a3bae5e5c3fc4fbf834030bb0c0d25113a649f07adecb6ba"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "tar-0.7.2.0-fbaed6f27fcba5bf64c3dd40f4f0ccd21c0c74f80cfc130b0c380ec3d26605ca",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "389f7bfe97982486db9950d0f570795c975ecf3ee478fe732b79231b1f2fe731",
+      "pkg-name": "tar",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d84e77b028024eacf4324e805aa2eff4478a6249c7d9f2588c97273f41b88d5e",
+      "pkg-version": "0.7.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "2.2",
+      "component-name": "lib:tar-internal",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "containers-0.6.7",
+        "deepseq-1.4.8.1",
+        "directory-1.3.8.5",
+        "directory-ospath-streaming-0.3-037faa1f2be083ab4c55ce9f8ce4aaa5fa9e28d8b9bf84191d52fe9972f59432",
+        "file-io-0.2.1-03472bd6932fe6f3103500a9809d643b2c8b930517465a533b30f49c6a48e4f2",
+        "filepath-1.4.301.0",
+        "os-string-2.0.11-9a0cc99e3d4c034d179131fbdc305681dbc4de3e620d9bbe0b3d61333da12d67",
+        "time-1.12.2",
+        "transformers-0.6.1.0"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "tar-0.7.2.0-l-tar-internal-f15556d6ce4f6804a3bae5e5c3fc4fbf834030bb0c0d25113a649f07adecb6ba",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "389f7bfe97982486db9950d0f570795c975ecf3ee478fe732b79231b1f2fe731",
+      "pkg-name": "tar",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "d84e77b028024eacf4324e805aa2eff4478a6249c7d9f2588c97273f41b88d5e",
+      "pkg-version": "0.7.2.0",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "ghc-boot-th-9.6.7",
+        "ghc-prim-0.10.0",
+        "pretty-1.1.3.6"
+      ],
+      "id": "template-haskell-2.20.0.0",
+      "pkg-name": "template-haskell",
+      "pkg-version": "2.20.0.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "array-0.5.8.0",
+        "base-4.18.3.0",
+        "binary-0.8.9.1",
+        "bytestring-0.11.5.4",
+        "deepseq-1.4.8.1",
+        "ghc-prim-0.10.0",
+        "template-haskell-2.20.0.0"
+      ],
+      "id": "text-2.0.2",
+      "pkg-name": "text",
+      "pkg-version": "2.0.2",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "template-haskell-2.20.0.0"
+      ],
+      "exe-depends": [],
+      "flags": {},
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "th-compat-0.1.7-7f1b1d79d8c62ec3e895ddf9b40eb05d000fa5f3f21d9c8e4c5fcc240207b078",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "449be09a4e3f46ea4645700c026624c4b6f066f508187326c284dbdea8884bc9",
+      "pkg-name": "th-compat",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "9e26f12230d38ae56dcf94f8c139799dc3b7376f3434d35ce74847a0a24fd5ff",
+      "pkg-version": "0.1.7",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1"
+      ],
+      "id": "time-1.12.2",
+      "pkg-name": "time",
+      "pkg-version": "1.12.2",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0"
+      ],
+      "id": "transformers-0.6.1.0",
+      "pkg-name": "transformers",
+      "pkg-version": "0.6.1.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4",
+        "time-1.12.2",
+        "filepath-1.4.301.0"
+      ],
+      "id": "unix-2.8.6.0",
+      "pkg-name": "unix",
+      "pkg-version": "2.8.6.0",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "deepseq-1.4.8.1",
+        "hashable-1.5.1.0-061fa40cdb09caf8a652ca71cc2ef1505286758c49d8c3775594e6c29756c4ec",
+        "template-haskell-2.20.0.0"
+      ],
+      "exe-depends": [],
+      "flags": {
+        "debug": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "unordered-containers-0.2.21.1-1b550fd6befa098c441645960388f95121ced4460b47f3e82345e73f9636f768",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-sha256": "56ff0565dfa28c7ea51db427d1aa5bf7d171f5a596ae8d357b93891a9b1cdc0c",
+      "pkg-name": "unordered-containers",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "e8ac23020ac14c7f87e8f6f104fe3969c22d4c18e41f5f6270c850b9c03a279a",
+      "pkg-version": "0.2.21.1",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.10",
+      "component-name": "lib",
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--enable-shared",
+        "--disable-static",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-coverage",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "depends": [
+        "base-4.18.3.0",
+        "bytestring-0.11.5.4"
+      ],
+      "exe-depends": [
+        "hsc2hs-0.68.10.1-e-hsc2hs-d6431ef63ef8aeb96385a7ed7a619c8dfec7a62ddbfa86ee58855656623e0667"
+      ],
+      "flags": {
+        "bundled-c-zlib": false,
+        "non-blocking-ffi": true,
+        "pkg-config": true
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "zlib-0.7.1.1-b0f1b3ceded0f5abcb369b61408ee530fa52347fdc9f80da35ca25bbc2f28f82",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "pkg-cabal-revision": "1",
+      "pkg-cabal-sha256": "56d8bb3f9656059ff24b705d59cc65f6f37e3ea92b6b5f5bb202bd607738bb6f",
+      "pkg-name": "zlib",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "bf95ab01ed924be800addea195fba5ca97ec69f378368f6ff466bdc29666c1c1",
+      "pkg-version": "0.7.1.1",
+      "pkgconfig-depends": [
+        "zlib"
+      ],
+      "pkgconfig-names": [
+        "zlib"
+      ],
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    }
+  ],
+  "os": "linux",
+  "targets": [
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "Cabal-3.18.2.0-f3319fb957a076eca29152969e71893b1a78c502f2f6bf61655fd9bc820ca330"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "Cabal",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "Cabal-syntax-3.18.2.0-46f7d85cb7ae7d560a1cad95f809c93a5ac59ac74958cacd8cbc89d1b5103faa"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "Cabal-syntax",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "HTTP-4000.5.0-0cd3387e2003002b32183be9a5b9d527df3d433777bcaee4fea95ee514951e86"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "HTTP",
+      "pkg-version": "4000.5.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test",
+      "pkg-name": "HTTP",
+      "pkg-version": "4000.5.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "exe:alex",
+          "id": "alex-3.5.4.2-e-alex-cb8fe7b41bb04c635caf17046dc1382ca5ccb6f63df8963a499c2078d137e963"
+        }
+      ],
+      "component-name": "exe:alex",
+      "pkg-name": "alex",
+      "pkg-version": "3.5.4.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:tests",
+      "pkg-name": "alex",
+      "pkg-version": "3.5.4.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:tests-debug",
+      "pkg-name": "alex",
+      "pkg-version": "3.5.4.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "array-0.5.8.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "array",
+      "pkg-version": "0.5.8.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "async-2.2.6-aaa323805d28c9c8aa7dc8f3ea9eaab163ed55013a33431937fb4637973f3d86"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "async",
+      "pkg-version": "2.2.6"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:concasync",
+      "pkg-name": "async",
+      "pkg-version": "2.2.6"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:conccancel",
+      "pkg-name": "async",
+      "pkg-version": "2.2.6"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:race",
+      "pkg-name": "async",
+      "pkg-version": "2.2.6"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test-async",
+      "pkg-name": "async",
+      "pkg-version": "2.2.6"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "atomic-counter-0.1.2.4-e0f21dc45504cc43eb8f8ca27d8ae5f35aad6f33ca95b47e961d6633a04e6adb"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "atomic-counter",
+      "pkg-version": "0.1.2.4"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test",
+      "pkg-name": "atomic-counter",
+      "pkg-version": "0.1.2.4"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "atomic-counter",
+      "pkg-version": "0.1.2.4"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "base-4.18.3.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "base",
+      "pkg-version": "4.18.3.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "base16-bytestring-1.0.2.0-6a652a7819a1063900e1b417866eef373d6d69acfe7657b545ed502770b11167"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "base16-bytestring",
+      "pkg-version": "1.0.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test",
+      "pkg-name": "base16-bytestring",
+      "pkg-version": "1.0.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "base16-bytestring",
+      "pkg-version": "1.0.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "base64-bytestring-1.2.1.0-f02d79781b41561ad61730373c184501d6ed957b8ac42bfc6a5b154fcfb583a6"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "base64-bytestring",
+      "pkg-version": "1.2.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test",
+      "pkg-name": "base64-bytestring",
+      "pkg-version": "1.2.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:benchmarks",
+      "pkg-name": "base64-bytestring",
+      "pkg-version": "1.2.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "binary-0.8.9.1"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "binary",
+      "pkg-version": "0.8.9.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "bytestring-0.11.5.4"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "bytestring",
+      "pkg-version": "0.11.5.4"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "cabal-install-3.18.2.0-0df2186e21502655861a0ec9af240ebfb34186653b80c3520c921b1eaa1d735c"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "exe:cabal",
+          "id": "cabal-install-3.18.2.0-e-cabal-150da38a75fc96361e000b84f7f37ca3f8815934dbf4a6bb8d8e866733b0083c"
+        }
+      ],
+      "component-name": "exe:cabal",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:integration-tests2",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:long-tests",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:mem-use-tests",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:parser-tests",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:unit-tests",
+      "pkg-name": "cabal-install",
+      "pkg-version": "3.18.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "cabal-install-solver-3.18.1.0-649d877ec69d50b79caabf1ac00259a4e737953fa1e524b3fc030a7a4ececd38"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "cabal-install-solver",
+      "pkg-version": "3.18.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:unit-tests",
+      "pkg-name": "cabal-install-solver",
+      "pkg-version": "3.18.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "containers-0.6.7"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "containers",
+      "pkg-version": "0.6.7"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "cryptohash-sha256-0.11.102.1-3501d8108d9c4f9be1b89723a51fa9964ed76ddb092cef082aa2324668668314"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "cryptohash-sha256",
+      "pkg-version": "0.11.102.1"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:sha256sum",
+      "pkg-name": "cryptohash-sha256",
+      "pkg-version": "0.11.102.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test-sha256",
+      "pkg-name": "cryptohash-sha256",
+      "pkg-version": "0.11.102.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench-sha256",
+      "pkg-name": "cryptohash-sha256",
+      "pkg-version": "0.11.102.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "deepseq-1.4.8.1"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "deepseq",
+      "pkg-version": "1.4.8.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "directory-1.3.8.5"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "directory",
+      "pkg-version": "1.3.8.5"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "directory-ospath-streaming-0.3-037faa1f2be083ab4c55ce9f8ce4aaa5fa9e28d8b9bf84191d52fe9972f59432"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "directory-ospath-streaming",
+      "pkg-version": "0.3"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:test",
+      "pkg-name": "directory-ospath-streaming",
+      "pkg-version": "0.3"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "echo-0.1.4-2d77f5cba47019a796d25d2c911e0aa7f2871fdce67a06a7b282b637c28261fd"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "echo",
+      "pkg-version": "0.1.4"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:password",
+      "pkg-name": "echo",
+      "pkg-version": "0.1.4"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ed25519-0.0.5.0-1defe1486ae67a3e3433dee4af3e1cad6fe2160edef7e91d5d1f30574e4d11ac"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ed25519",
+      "pkg-version": "0.0.5.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:doctests",
+      "pkg-name": "ed25519",
+      "pkg-version": "0.0.5.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:hlint",
+      "pkg-name": "ed25519",
+      "pkg-version": "0.0.5.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:properties",
+      "pkg-name": "ed25519",
+      "pkg-version": "0.0.5.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "ed25519",
+      "pkg-version": "0.0.5.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "edit-distance-0.2.2.1-b2a2b3ee1b106a123b9b9d41e2fe59608f2679da96a91053a93cb78f184094b7"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "edit-distance",
+      "pkg-version": "0.2.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:edit-distance-tests",
+      "pkg-name": "edit-distance",
+      "pkg-version": "0.2.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:edit-distance-benchmark",
+      "pkg-name": "edit-distance",
+      "pkg-version": "0.2.2.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "exceptions-0.10.7"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "exceptions",
+      "pkg-version": "0.10.7"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "file-io-0.2.1-03472bd6932fe6f3103500a9809d643b2c8b930517465a533b30f49c6a48e4f2"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:CLC237",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:Properties",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:T14",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:T15",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:T15Win",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:T8",
+      "pkg-name": "file-io",
+      "pkg-version": "0.2.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "filepath-1.4.301.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "filepath",
+      "pkg-version": "1.4.301.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ghc-bignum-1.3"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ghc-bignum",
+      "pkg-version": "1.3"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ghc-boot-th-9.6.7"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ghc-boot-th",
+      "pkg-version": "9.6.7"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ghc-prim-0.10.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ghc-prim",
+      "pkg-version": "0.10.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "hackage-security-0.6.4.0-90a49c7a637fbb7c44c2717d9774fd186a274295252aadb0d17839d2d95d886a"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "hackage-security",
+      "pkg-version": "0.6.4.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:TestSuite",
+      "pkg-name": "hackage-security",
+      "pkg-version": "0.6.4.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "hashable-1.5.1.0-061fa40cdb09caf8a652ca71cc2ef1505286758c49d8c3775594e6c29756c4ec"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "hashable",
+      "pkg-version": "1.5.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:hashable-examples",
+      "pkg-name": "hashable",
+      "pkg-version": "1.5.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:hashable-tests",
+      "pkg-name": "hashable",
+      "pkg-version": "1.5.1.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:xxhash-tests",
+      "pkg-name": "hashable",
+      "pkg-version": "1.5.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "hooks-exe-3.18-6685cb72981fab298d5495354c501095fa97401d36bd6dcd0fe0c26e889c08d8"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "hooks-exe",
+      "pkg-version": "3.18"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "exe:hsc2hs",
+          "id": "hsc2hs-0.68.10.1-e-hsc2hs-d6431ef63ef8aeb96385a7ed7a619c8dfec7a62ddbfa86ee58855656623e0667"
+        }
+      ],
+      "component-name": "exe:hsc2hs",
+      "pkg-name": "hsc2hs",
+      "pkg-version": "0.68.10.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:spec",
+      "pkg-name": "hsc2hs",
+      "pkg-version": "0.68.10.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "mtl-2.3.1"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "mtl",
+      "pkg-version": "2.3.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "network-3.2.17.0-b65293fd46e5b22839453daec9111c040432312a1e4bf1b12bae108eb6bfbe8c"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "network",
+      "pkg-version": "3.2.17.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:spec",
+      "pkg-name": "network",
+      "pkg-version": "3.2.17.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "network-uri-2.6.4.2-c2b11e7d821b2b83e2307b27082356e135fecb557563ad37b0f9c6ec11974788"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "network-uri",
+      "pkg-version": "2.6.4.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:uri",
+      "pkg-name": "network-uri",
+      "pkg-version": "2.6.4.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:uri-bench",
+      "pkg-name": "network-uri",
+      "pkg-version": "2.6.4.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "open-browser-0.5.1.0-b717fd93a48fc5ee10394b29f56fbad6976a0d177de9ff34383c794da599c038"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "open-browser",
+      "pkg-version": "0.5.1.0"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:open-browser-example",
+      "pkg-name": "open-browser",
+      "pkg-version": "0.5.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "os-string-2.0.11-9a0cc99e3d4c034d179131fbdc305681dbc4de3e620d9bbe0b3d61333da12d67"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "os-string",
+      "pkg-version": "2.0.11"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:bytestring-tests",
+      "pkg-name": "os-string",
+      "pkg-version": "2.0.11"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:encoding-tests",
+      "pkg-name": "os-string",
+      "pkg-version": "2.0.11"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "os-string",
+      "pkg-version": "2.0.11"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "parsec-3.1.16.1"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "parsec",
+      "pkg-version": "3.1.16.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "pretty-1.1.3.6"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "pretty",
+      "pkg-version": "1.1.3.6"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "process-1.6.30.0-1efb92e0158152a6fbdd233845aa9904b3a40f25e207bfbf6a8a2e39c78e5d1d"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "process",
+      "pkg-version": "1.6.30.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "random-1.3.1-96049d861c5cae5a2e0709c1f05c99719e37b57efc5219aa2082985cbcd1b545"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:legacy-test",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:spec",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:spec-inspection",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:legacy-bench",
+      "pkg-name": "random",
+      "pkg-version": "1.3.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "regex-base-0.94.0.3-133bfac09c78d0db716674d7584c7e7bb62e6d48c5c0a5e755756e2039f3a4bb"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "regex-base",
+      "pkg-version": "0.94.0.3"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "regex-posix-0.96.0.2-fe81dd79a92e2fd1d7a28cd36a49603c30fd883e2c5606b82ac2edb1543bd89c"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "regex-posix",
+      "pkg-version": "0.96.0.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "resolv-0.2.0.3-89c5e7e0ba921c2eb4864c433897a229c83c2adbc71425a34bc798b4693cba1d"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "resolv",
+      "pkg-version": "0.2.0.3"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:resolv.",
+      "pkg-name": "resolv",
+      "pkg-version": "0.2.0.3"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.2"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "safe-exceptions-0.1.7.4-164ee84f0554062c2eda8a991f90d45effee28b6f134014975211d9b6a213dff"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "safe-exceptions",
+      "pkg-version": "0.1.7.4"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:safe-exceptions-test",
+      "pkg-name": "safe-exceptions",
+      "pkg-version": "0.1.7.4"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "semaphore-compat-2.0.1-9db6498560a89b344fe01b46a239e800813826d518e5fca2fecc911cbe039b9f"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "semaphore-compat",
+      "pkg-version": "2.0.1"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "lib:semaphore-test-common",
+      "pkg-name": "semaphore-compat",
+      "pkg-version": "2.0.1"
+    },
+    {
+      "available": [
+        "TargetNotBuildable"
+      ],
+      "component-name": "exe:semaphore-helper",
+      "pkg-name": "semaphore-compat",
+      "pkg-version": "2.0.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:semaphore-compat-test",
+      "pkg-name": "semaphore-compat",
+      "pkg-version": "2.0.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "splitmix-0.1.3.2-630cd9b66896126d57fa9cd0f56fac445d45e07bff08a64ad678dd1f99896650"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "splitmix",
+      "pkg-version": "0.1.3.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:splitmix-examples",
+      "pkg-name": "splitmix",
+      "pkg-version": "0.1.3.2"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:splitmix-th-test",
+      "pkg-name": "splitmix",
+      "pkg-version": "0.1.3.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "stm-2.5.1.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "stm",
+      "pkg-version": "2.5.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "tar-0.7.2.0-fbaed6f27fcba5bf64c3dd40f4f0ccd21c0c74f80cfc130b0c380ec3d26605ca"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "tar",
+      "pkg-version": "0.7.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib:tar-internal",
+          "id": "tar-0.7.2.0-l-tar-internal-f15556d6ce4f6804a3bae5e5c3fc4fbf834030bb0c0d25113a649f07adecb6ba"
+        }
+      ],
+      "component-name": "lib:tar-internal",
+      "pkg-name": "tar",
+      "pkg-version": "0.7.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:properties",
+      "pkg-name": "tar",
+      "pkg-version": "0.7.2.0"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:bench",
+      "pkg-name": "tar",
+      "pkg-version": "0.7.2.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "template-haskell-2.20.0.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "template-haskell",
+      "pkg-version": "2.20.0.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "text-2.0.2"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "text",
+      "pkg-version": "2.0.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "th-compat-0.1.7-7f1b1d79d8c62ec3e895ddf9b40eb05d000fa5f3f21d9c8e4c5fcc240207b078"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "th-compat",
+      "pkg-version": "0.1.7"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:spec",
+      "pkg-name": "th-compat",
+      "pkg-version": "0.1.7"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "time-1.12.2"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "time",
+      "pkg-version": "1.12.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "transformers-0.6.1.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "transformers",
+      "pkg-version": "0.6.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "unix-2.8.6.0"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "unix",
+      "pkg-version": "2.8.6.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "unordered-containers-0.2.21.1-1b550fd6befa098c441645960388f95121ced4460b47f3e82345e73f9636f768"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "unordered-containers",
+      "pkg-version": "0.2.21.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:unordered-containers-tests",
+      "pkg-name": "unordered-containers",
+      "pkg-version": "0.2.21.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:fine-grained",
+      "pkg-name": "unordered-containers",
+      "pkg-version": "0.2.21.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "bench:package-comparisons",
+      "pkg-name": "unordered-containers",
+      "pkg-version": "0.2.21.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "zlib-0.7.1.1-b0f1b3ceded0f5abcb369b61408ee530fa52347fdc9f80da35ca25bbc2f28f82"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "zlib",
+      "pkg-version": "0.7.1.1"
+    },
+    {
+      "available": [
+        "TargetNotLocal"
+      ],
+      "component-name": "test:tests",
+      "pkg-name": "zlib",
+      "pkg-version": "0.7.1.1"
+    }
+  ]
+}
