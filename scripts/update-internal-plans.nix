@@ -1,6 +1,6 @@
 # `nix run .#update-internal-plans [CHECKOUT]`: regenerates the plans
 # haskell.nix ships (plans/hackage for hackage tools and packages,
-# plans/hadrian for hadrian), for the compilers CI uses, natively on each of
+# plans/hadrian for hadrian, plans/tools for other tools), for the compilers CI uses, natively on each of
 # SYSTEMS (default x86_64-linux and aarch64-darwin).  Every plan is solved on
 # the machine running it (its `evalSystem`), so darwin plans need no darwin
 # evaluator.  Run it in a haskell.nix checkout and commit the result.
@@ -49,7 +49,7 @@ writeShellApplication {
     done
     if [ "$conflicts" = 1 ]; then exit 1; fi
     # Old plans go only when every job evaluated (a failed job's plans stay).
-    if [ "$failed" = 0 ]; then rm -rf "$root/plans/hackage" "$root/plans/hadrian"; fi
+    if [ "$failed" = 0 ]; then rm -rf "$root/plans/hackage" "$root/plans/hadrian" "$root/plans/tools"; fi
     sort -u -k3,3 "$tmp/plans" | while read -r _ drv target; do
       mkdir -p "$root/$(dirname "$target")"
       cat "$(nix-store -q --outputs "$drv")" > "$root/$target"

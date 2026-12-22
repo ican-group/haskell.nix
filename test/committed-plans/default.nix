@@ -100,7 +100,8 @@ let
     cabalProjectLocal = testCabalProjectLocal;
     inputMap = testInputMap;
   } // extra);
-  helloTool = tool {};
+  # Solved: not the plan haskell.nix may ship for this tool.
+  helloTool = tool { shippedPlans = null; };
   toolPlans = writeTextDir helloTool.project.plans.fileName (builtins.readFile helloTool.project.plans.json);
   helloCommitted = tool { plans = toolPlans; };
   shippedDir = plan: runCommand "shipped-plans" {} ''

@@ -35,8 +35,8 @@ that will impact users.
     solve), so `haskell-nix.roots` links it.
   * haskell.nix ships plans (`plans/`) for the hackage tools and packages
     its CI uses (cabal-install, hoogle, haskell-language-server, hello
-    and others, through `tool'`/`hackage-package`) and for hadrian, by GHC
-    version.  A shipped plan is under a directory named by its planning
+    and others, through `tool'`/`hackage-package`), for hadrian, by GHC
+    version, and for hackage-overlay-repo-tool.  A shipped plan is under a directory named by its planning
     inputs' hash, so it is only used for exactly those inputs; anything
     else is solved as before, and a stale shipped plan warns and solves.
     Shipped plans are solved at the index-state recorded in them, so a
