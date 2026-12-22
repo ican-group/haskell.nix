@@ -438,7 +438,7 @@ let
   '';
   cabalFileOverride = lib.optionalString (cabalFile != null) ''
     chmod -R u+w $target
-    cp ${haskellLib.textFile "${pkgName}.cabal" cabalFile} $target/${pkgName}.cabal
+    cp ${haskellLib.cabalFileOf "${pkgName}.cabal" cabalFile} $target/${pkgName}.cabal
   '';
   # Local packages with `cabal-generator: hpack` ship `package.yaml`
   # without a generated `.cabal`.  Mirror v1's comp-builder.nix:
@@ -2194,7 +2194,7 @@ let
   # .cabal in every slicing index instead of restoring the old override.
   thisCabalFile =
     if cabalFile != null && resolvedPatches == [] && !pkgHasHook
-    then haskellLib.textFile "${pkgName}.cabal" cabalFile
+    then haskellLib.cabalFileOf "${pkgName}.cabal" cabalFile
     else null;
 
   # Two-stage (stable-haskell `-target` cross) plans.  The compiler is a

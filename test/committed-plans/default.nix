@@ -2,7 +2,9 @@
 # built from its committed plan must have the same derivations, with both
 # builders, as when the plan is solved; a stale plan must be refused; and a
 # wrong plan with the right fingerprint must fail the build-time plan check.
-# Also a hackage tool's committed and shipped plans, and `plansStale`.
+# Also a hackage tool's committed and shipped plans, `plansStale`, and what
+# the builders take from the plan (system libraries, a Hackage revision of a
+# `.cabal` file, hpack).
 { stdenv, lib, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
 , testCabalProjectLocal, testInputMap, runCommand, writeTextDir, haskell-nix }:
 
@@ -63,26 +65,18 @@ let
   };
 
   # A wrong plan with the right fingerprint: one Hackage package's first
-  # flag flipped (its Cabal2Nix entry moved to the matching key, so the plan
-  # loads).  Evaluation cannot tell; the plan check that building an exposed
-  # component runs must fail.
+  # flag flipped.  Evaluation cannot tell; the plan check that building an
+  # exposed component runs must fail.
   wrongPlan =
     let
       p = builtins.fromJSON (builtins.readFile project.plans.json);
       target = lib.findFirst (u: u.type == "configured" && u.style or "" != "local" && (u.flags or {}) != {})
         null p.install-plan;
       flip = fl: let n = builtins.head (builtins.attrNames fl); in fl // { ${n} = !fl.${n}; };
-      h = fl: builtins.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON fl));
-      suffix = "${target.pkg-name}-${target.pkg-version}-${h target.flags}";
-      moved = lib.listToAttrs (lib.concatMap (k: lib.optional (lib.hasSuffix suffix k) {
-          name = lib.removeSuffix (h target.flags) k + h (flip target.flags);
-          value = p.haskell-nix.packages.${k};
-        }) (builtins.attrNames p.haskell-nix.packages));
     in if target == null then null else p // {
       install-plan = map (u:
         if u.pkg-name or "" == target.pkg-name && (u.flags or {}) == target.flags
           then u // { flags = flip u.flags; } else u) p.install-plan;
-      haskell-nix = p.haskell-nix // { packages = p.haskell-nix.packages // moved; };
     };
   wrong = project.appendModule {
     plans = writeTextDir project.plans.fileName (builtins.toJSON wrongPlan);
@@ -160,29 +154,38 @@ let
     sha256map = { "https://example.com/repo.git" = { "0000000000000000000000000000000000000000" = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="; }; };
   };
 
-  # Cabal2Nix data, serialized and rehydrated, is what the file gives.
-  shapesArgs = {
-    system = { isWindows = false; };
-    compiler = { isGhc = true; };
-    flags = {};
-    config = {};
-    hsPkgs = {
-      base = "hs-base";
-      other.components.sublibs.sub = "hs-other-sub";
-      pkgsBuildBuild = {
-        base = "bb-base";
-        cabal-doctest.components.sublibs.inner = "bb-cabal-doctest-inner";
-        alex.components.exes.alex = "bb-alex";
-      };
-    };
-    pkgs = { z = "sys-z"; pkgsBuildBuild = { happy = "nix-happy"; happy-lib = "not-the-exe"; }; };
-    pkgconfPkgs = { "glib-2.0" = "pc-glib"; };
-    errorHandler = lib.genAttrs (builtins.attrNames committedPlanLib.markerHandler) (k: n: "${k} ${n}");
+  # What the builders get from the plan alone.  A system library added to
+  # one library's plan entry (a plan only the plan check would refuse) shows
+  # up in that component's `libs`.
+  planOf = p: builtins.fromJSON (builtins.readFile p.plans.json);
+  libUnit = lib.findFirst (u: u.type == "configured" && u.style or "" != "local" && u.component-name or "" == "lib")
+    null (planOf project).install-plan;
+  withLibPlan = let p = planOf project; in p // {
+    install-plan = map (u: if u.id or "" == libUnit.id
+      then u // { extra-libraries = (u.extra-libraries or []) ++ [ "z" ]; } else u) p.install-plan;
   };
-  shapesDirect = let c = import ./cabal2nix-shapes.nix shapesArgs; in { inherit (c) package components; };
-  shapesRehydrated = committedPlanLib.rehydrate shapesArgs
-    (committedPlanLib.serializeCabal2nixFn (import ./cabal2nix-shapes.nix)
-      { inherit (shapesArgs) system compiler flags config; });
+  withLib = project.appendModule {
+    plans = writeTextDir project.plans.fileName (builtins.toJSON withLibPlan);
+  };
+  # The package options of a plan unit.
+  unitConfig = p: u: p.pkg-set.config.packages.${u.id};
+  libsOf = p: (unitConfig p libUnit).components.library.libs;
+  # A revised Hackage `.cabal` file is a file the builders fetch, by the
+  # plan's hash of it.
+  revisedUnit = lib.findFirst (u: u ? pkg-cabal-revision) null (planOf project).install-plan;
+  revisedCabal = p: (unitConfig p revisedUnit).package-description-override;
+  # A local package with only a `package.yaml`: the builders run hpack.
+  hpackProject = project' {
+    inherit compiler-nix-name evalSystem;
+    src = testSrc "cabal-hpack";
+    supportHpack = true;
+    modules = [ { packages.cabal-hpack.doHaddock = false; } ];
+  };
+  hpackCommitted = hpackProject.appendModule {
+    plans = writeTextDir hpackProject.plans.fileName (builtins.readFile hpackProject.plans.json);
+  };
+  hpackUnit = lib.findFirst (u: u.pkg-name or "" == "cabal-hpack") null (planOf hpackProject).install-plan;
+  cabalGenerator = p: (unitConfig p hpackUnit).cabal-generator;
 
   # Repository URIs in a committed plan, against this project text.
   fakePath = c: n: "${builtins.storeDir}/${lib.fixedWidthString 32 c ""}-${n}";
@@ -223,8 +226,18 @@ let
     ++ refused "a changed imported file's" importsChanged
     ++ refused "a changed cabalProjectRewrite's" rewritten
     ++ refused "a changed sha256map's" withSha256map
-    ++ lib.optional (builtins.toJSON shapesDirect != builtins.toJSON shapesRehydrated)
-         "rehydrated Cabal2Nix data differs: ${builtins.toJSON shapesDirect} != ${builtins.toJSON shapesRehydrated}"
+    ++ lib.optional (libUnit != null && builtins.length (libsOf withLib) != builtins.length (libsOf project) + 1)
+         "a system library in the plan is not in ${libUnit.pkg-name}'s libs"
+    ++ lib.optionals (revisedUnit != null) (
+         lib.optional (!(lib.isDerivation (revisedCabal project)
+             && lib.hasSuffix "-r${revisedUnit.pkg-cabal-revision}.cabal" (revisedCabal project).name))
+           "${revisedUnit.pkg-name}'s revised .cabal file is not fetched: ${builtins.toJSON (revisedCabal project)}"
+         ++ lib.optional ((revisedCabal committed).drvPath or null != (revisedCabal project).drvPath)
+           "${revisedUnit.pkg-name}'s revised .cabal file differs with the committed plan")
+    ++ lib.optional (cabalGenerator hpackProject != "hpack") "a package.yaml package has no cabal-generator"
+    ++ lib.optional (cabalGenerator hpackCommitted != "hpack") "a package.yaml package has no cabal-generator with a committed plan"
+    ++ same "an hpack package" hpackProject.hsPkgs.cabal-hpack.components.exes.cabal-hpack
+         (real hpackCommitted.hsPkgs.cabal-hpack.components.exes.cabal-hpack)
     ++ lib.optional (renameRepos "file:${fakePath "b" "source"}" != "file:${fakePath "b" "source"}")
          "a repository path in the project text was renamed"
     ++ lib.optional (renameRepos "file:${fakePath "d" "repo"}" != "file:${fakePath "c" "repo"}")

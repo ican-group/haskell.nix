@@ -984,7 +984,9 @@ final: prev: {
               # so a shipped plan is only used for exactly the inputs it was
               # solved from (a test's tool with its own `cabalProjectLocal` is
               # another variant), and never makes evaluation fail.
-              usingShipped = config.plans == null && config.shippedPlans != null;
+              # Not with `legacyPlanReader` (hadrian, for now), which always
+              # solves: then `update-internal-plans` writes no plans for it.
+              usingShipped = config.plans == null && config.shippedPlans != null && !config.legacyPlanReader;
               shippedKey = builtins.substring 0 16 planInputsHash;
               plansDir =
                 if config.plans != null then config.plans
@@ -1045,7 +1047,15 @@ final: prev: {
               # A stale committed plan: with `plansStale = "solve"` (and for
               # shipped plans) warn and solve; otherwise the loader throws.
               committedPlan =
-                if rawCommittedPlan == null then null
+                if rawCommittedPlan == null || config.legacyPlanReader then null
+                # A plan in the format before plan.json carried everything
+                # (format 1, with Cabal2Nix data): solve, whatever
+                # `plansStale` says.
+                else if (rawCommittedPlan.haskell-nix.format or 1) < 2
+                  then final.lib.warn
+                    ("haskell.nix: the committed plan ${planFileName} for ${plansName} is in an old format; solving it."
+                      + "  Update it with: ${plansUpdateHint}")
+                    null
                 else if committedLoad.staleReasons == [] || !(usingShipped || config.plansStale == "solve")
                   then rawCommittedPlan
                 else final.lib.warn
@@ -1065,6 +1075,7 @@ final: prev: {
                 else
                   loadCabalPlan {
                     inherit selectedCompiler callProjectResults;
+                    inherit (config) legacyPlanReader;
                   };
               buildProject = if final.stdenv.hostPlatform != final.stdenv.buildPlatform
                 then final.pkgsBuildBuild.haskell-nix.cabalProject' projectModule
@@ -1143,7 +1154,6 @@ final: prev: {
                       inherit planInputsHash;
                     };
                     plan = solved.extendedPlan {
-                      inherit (pkg-set.config.cabal) system compiler;
                       header = {
                         inherit compiler-nix-name;
                         platform = final.stdenv.hostPlatform.config;
@@ -1178,9 +1188,8 @@ final: prev: {
                     # A build, not an import from derivation: the components
                     # `project.hsPkgs` exposes depend on it through a wrapper
                     # (`withPlanCheck` in `addProjectAndPackageAttrs`), the
-                    # real component derivations do not.  The Cabal2Nix data
-                    # is not compared (that would need the solve at eval);
-                    # it follows from the plan and the fingerprinted files.
+                    # real component derivations do not.  Everything the
+                    # loader reads is in the compared part.
                     # Not for shipped plans: they are keyed by their inputs,
                     # and the tools and hadrian they are for must stay the
                     # real derivations.

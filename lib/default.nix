@@ -1275,6 +1275,15 @@ in {
   # framework's `extra-lib-dirs:`).  Keep `toFile` for the usual
   # context-free text (no extra drv, unchanged hashes) and fall back to
   # `writeText` when the text carries derivation context.
+  # A `package-description-override` is `.cabal` text or a `.cabal` file:
+  # a path, a derivation (a Hackage revision lib/load-cabal-plan.nix
+  # fetches), or a string naming a file in the store (the `.cabal` file a
+  # project's own hpack generated).
+  isCabalFile = x: builtins.isPath x || lib.isDerivation x
+    || (builtins.isString x && lib.hasPrefix "${builtins.storeDir}/" x);
+  # The `.cabal` file for either.
+  cabalFileOf = name: x: if isCabalFile x then x else textFile name x;
+
   textFile = name: text:
     if lib.any (c: c ? outputs || (c.allOutputs or false))
          (lib.attrValues (builtins.getContext text))

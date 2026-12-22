@@ -32,11 +32,27 @@ that will impact users.
     A stale plan fails evaluation; `plansStale = "solve"` warns and solves
     instead.  `plans` can also be given to `tool'`/`tools'` and shell
     `tools`.  With a committed plan, `project.plan-nix` is that plan (no
-    solve), so `haskell-nix.roots` links it.
+    solve), so `haskell-nix.roots` links it.  A committed plan is the
+    planner's `plan.json` with a small `haskell-nix` header (fingerprint,
+    index-state, platforms): no generated Nix and no `.cabal` text.
+  * nix-tools `make-install-plan` writes into `plan.json`, for each unit,
+    what haskell.nix used to read from the generated Cabal2Nix files: the
+    `build-type`, `cabal-version`, `license`, pkg-config names, Hackage
+    revision (`pkg-cabal-revision`) and, per component,
+    `extra-libraries`, `frameworks` and `pkgconfig-depends` (local and
+    `source-repository-package` packages also get their source fields).
+    haskell.nix reads only `plan.json`, for solved plans too.  A revised
+    Hackage `.cabal` file is now fetched when the component is built (by
+    the plan's `pkg-cabal-sha256`) rather than passed as text, and
+    packages without a revision use the `.cabal` file in their tarball:
+    with the new nix-tools every Hackage component is rebuilt once.
+    `package-description-override` also takes a file.  Plans from an
+    older nix-tools (and `materialized` plans) are read as before, and so
+    is hadrian's (`legacyPlanReader`), which keeps compilers unchanged.
   * haskell.nix ships plans (`plans/`) for the hackage tools and packages
     its CI uses (cabal-install, hoogle, haskell-language-server, hello
-    and others, through `tool'`/`hackage-package`), for hadrian, by GHC
-    version, and for hackage-overlay-repo-tool.  A shipped plan is under a directory named by its planning
+    and others, through `tool'`/`hackage-package`) and for
+    hackage-overlay-repo-tool (not yet for hadrian).  A shipped plan is under a directory named by its planning
     inputs' hash, so it is only used for exactly those inputs; anything
     else is solved as before, and a stale shipped plan warns and solves.
     Shipped plans are solved at the index-state recorded in them, so a

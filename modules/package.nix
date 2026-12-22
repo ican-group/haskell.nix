@@ -104,6 +104,7 @@ in
           The package's `copyright`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       maintainer = lib.mkOption {
@@ -111,6 +112,7 @@ in
           The package's `maintainer`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       author = lib.mkOption {
@@ -118,6 +120,7 @@ in
           The package's `author`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       homepage = lib.mkOption {
@@ -125,6 +128,7 @@ in
           The package's `homepage`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       url = lib.mkOption {
@@ -132,6 +136,7 @@ in
           The package's `package-url`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       synopsis = lib.mkOption {
@@ -147,6 +152,7 @@ in
           The package's `description`.  From the `.cabal` file (set by the generated package expression).
         '';
         type = types.str;
+        default = "";
       };
 
       buildType = lib.mkOption {
@@ -462,9 +468,14 @@ in
     };
 
     package-description-override = lib.mkOption {
-      type = types.nullOr types.str;
+      type = types.nullOr (types.either types.str types.path);
       default = null;
-      description = "Cabal file to use instead of the one shipped inside the package source distribution.";
+      description = ''
+        Cabal file to use instead of the one shipped inside the package
+        source distribution: its text, or the file (a path or a derivation,
+        such as the Hackage revision haskell.nix fetches for a package in a
+        plan).
+      '';
     };
 
     cabal-generator = lib.mkOption {

@@ -188,7 +188,8 @@ in let
   # relative to the source root, `""` for the root), handed to the plan-nix
   # step as content-only files, which plan-to-nix then reads like any other
   # `.cabal` file, and given to the builders by lib/load-cabal-plan.nix as
-  # `package-description-override` (they do not run hpack again).  So the
+  # `package-description-override`, a file in `hpackOutputs` (they do not
+  # run hpack again).  So the
   # plan and the build agree, and editing a source file re-runs only the
   # hpack step: plan-nix changes only when a generated `.cabal` file does.
   useProjectHpack = supportHpack && hpack != null;
@@ -993,6 +994,10 @@ in {
       && pkgs.stdenv.hostPlatform == pkgs.stdenv.buildPlatform)
     "haskell-nix: the `hpack` argument has no effect without `supportHpack = true`."
     plan-json;
+  # For lib/load-cabal-plan.nix: the builders use the `.cabal` files in
+  # `hpackOutputs` as files (not read at eval).
+  inherit supportHpack useProjectHpack hpackOutputs;
+  # For lib/load-cabal-plan-legacy.nix.
   inherit hpackCabalFiles;
   inherit index-state-max src;
   inherit (fixedProject) sourceRepos extra-hackages;
