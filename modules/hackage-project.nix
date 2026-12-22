@@ -15,6 +15,9 @@ in {
     # The package is an `extra-packages` here, but `shellFor` should not
     # build it for the shell as it would for a project's `extra-packages`.
     shell.includeExtraPackages = lib.mkDefault false;
+    # The plans haskell.nix ships for the hackage tools and packages its CI
+    # uses (`nix run .#update-internal-plans`); see `shippedPlans`.
+    shippedPlans = lib.mkDefault (../plans/hackage + "/${name}");
     src = lib.mkDefault {
       outPath =
         config.evalPackages.runCommand "from-hackage-${fullName}" {} ''

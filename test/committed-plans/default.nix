@@ -2,8 +2,9 @@
 # built from its committed plan must have the same derivations, with both
 # builders, as when the plan is solved; a stale plan must be refused; and a
 # wrong plan with the right fingerprint must fail the build-time plan check.
+# Also a hackage tool's committed and shipped plans, and `plansStale`.
 { stdenv, lib, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
-, testCabalProjectLocal, testInputMap, runCommand, writeTextDir }:
+, testCabalProjectLocal, testInputMap, runCommand, writeTextDir, haskell-nix }:
 
 let
   project = project' {
@@ -88,6 +89,32 @@ let
   };
   wrongCheckFailure = evalPackages.testers.testBuildFailure wrong.plans.check;
 
+  # A stale plan with `plansStale = "solve"`: warns and solves.
+  staleSolve = stale.appendModule { plansStale = "solve"; };
+
+  # A hackage tool (`tool'`), with its own `plans` and with plans shipped
+  # the way haskell.nix ships them (`shippedPlans`, keyed by the planning
+  # inputs' hash), fresh and stale.
+  tool = extra: haskell-nix.tool' evalSystem compiler-nix-name "hello" ({
+    version = "1.0.0.2";
+    cabalProjectLocal = testCabalProjectLocal;
+    inputMap = testInputMap;
+  } // extra);
+  helloTool = tool {};
+  toolPlans = writeTextDir helloTool.project.plans.fileName (builtins.readFile helloTool.project.plans.json);
+  helloCommitted = tool { plans = toolPlans; };
+  shippedDir = plan: runCommand "shipped-plans" {} ''
+    mkdir -p $out/$(dirname ${helloTool.project.plans.shippedFile})
+    cat ${plan} > $out/${helloTool.project.plans.shippedFile}
+  '';
+  helloShipped = tool { shippedPlans = shippedDir helloTool.project.plans.json; };
+  staleToolPlan =
+    let p = builtins.fromJSON (builtins.readFile helloTool.project.plans.json);
+    in p // { haskell-nix = p.haskell-nix // {
+         fingerprint = p.haskell-nix.fingerprint // { project = "stale"; }; }; };
+  helloShippedStale = tool { shippedPlans = shippedDir (builtins.toFile "stale-plan.json" (builtins.toJSON staleToolPlan)); };
+  isCommittedPlanNix = p: lib.hasSuffix "-committed-plan" p.plan-nix.name;
+
   committedPlanLib = import ../../lib/committed-plan.nix { inherit lib; };
 
   # A project that pins its own `index-state:` (a month back), with its
@@ -169,7 +196,7 @@ let
     lib.optional (builtins.tryEval (builtins.head (builtins.attrValues
       (haskellLib.selectProjectPackages p.hsPkgs))).components.exes).success "${name} committed plan was accepted";
   # The real derivation under an exposed component's plan-check wrapper.
-  real = c: c.withoutPlanCheck;
+  real = c: c.withoutPlanCheck or c;
   failures =
        same "v1" (exe project) (real (exe committed))
     ++ same "v2" (exe projectV2) (real (exe committedV2))
@@ -206,6 +233,15 @@ let
     ++ lib.optionals (wrongPlan != null) (
          lib.optional (!(builtins.tryEval (exe wrong).drvPath).success) "a wrong plan with the right fingerprint did not evaluate")
     ++ refused "a stale" stale
+    ++ same "a stale plan with plansStale = \"solve\"" (exe project) (exe staleSolve)
+    ++ lib.optional (staleSolve.plan-nix.drvPath != project.plan-nix.drvPath) "a stale plan with plansStale = \"solve\" did not solve"
+    # `plan-nix` with a committed plan is that plan, not a solve.
+    ++ lib.optional (!isCommittedPlanNix committed) "plan-nix with a committed plan is a solve"
+    ++ same "a tool's" helloTool (real helloCommitted)
+    ++ same "a shipped tool plan" helloTool helloShipped
+    ++ lib.optional (!isCommittedPlanNix helloShipped.project) "a shipped tool plan was not used"
+    ++ same "a stale shipped tool plan" helloTool helloShippedStale
+    ++ lib.optional (helloShippedStale.project.plan-nix.drvPath != helloTool.project.plan-nix.drvPath) "a stale shipped tool plan was not solved"
     # (A stable-haskell project is v2 already.)
     ++ lib.optionals (project.args.builderVersion != 2) (refused "the v1 builder's" wrongBuilder);
 
@@ -224,7 +260,7 @@ in lib.recurseIntoAttrs {
   } (if failures == [] then ''
       # Built from the committed plan, by both builders (and so with the
       # plan check passing).
-      echo ${exe committed} ${exe committedV2}
+      echo ${exe committed} ${exe committedV2} ${helloCommitted}
       # The pinned project's plan check passes after the Hackage update.
       echo ${pinnedBeforeUpdate.plans.check}
     '' + lib.optionalString (wrongPlan != null) ''

@@ -978,18 +978,49 @@ final: prev: {
                 texts = [ solvedProjectResults.rewrittenCabalProject config.cabalProjectFreeze ];
                 hint = plansUpdateHint;
               };
+              # A project's own `plans` come first; otherwise the plans
+              # haskell.nix ships for it (`shippedPlans`: hackage tools and
+              # hadrian), in a subdirectory named by the planning inputs' hash,
+              # so a shipped plan is only used for exactly the inputs it was
+              # solved from (a test's tool with its own `cabalProjectLocal` is
+              # another variant), and never makes evaluation fail.
+              usingShipped = config.plans == null && config.shippedPlans != null;
+              shippedKey = builtins.substring 0 16 planInputsHash;
+              plansDir =
+                if config.plans != null then config.plans
+                else if usingShipped then config.shippedPlans + "/${shippedKey}"
+                else null;
+              # `update-internal-plans` sets this to collect the projects that
+              # use shipped plans (see `hsPkgs` below); it solves them afresh.
+              collectShippedPlans = usingShipped && builtins.getEnv "HASKELL_NIX_COLLECT_PLANS" == "1";
+              shippedPlanTarget =
+                let m = builtins.match "(.*/)?(plans/(hackage|hadrian)/.*)" (toString config.shippedPlans);
+                in if m == null then null else "${builtins.elemAt m 1}/${shippedKey}/${planFileName}";
               committedPlanFile =
-                if config.plans == null then null
-                else config.plans + "/${planFileName}";
-              committedPlan =
-                if committedPlanFile == null then null
+                if plansDir == null then null
+                else plansDir + "/${planFileName}";
+              plansName = if config.name or null != null then config.name else "the project";
+              # The committed plan as it is in the file (stale or not).
+              rawCommittedPlan =
+                if committedPlanFile == null || collectShippedPlans then null
                 else if builtins.pathExists committedPlanFile
                   then builtins.fromJSON (builtins.readFile committedPlanFile)
+                else if usingShipped then
+                  # Nothing shipped for this compiler and platform is normal
+                  # (haskell.nix only ships what its CI uses); another
+                  # variant shipped means the shipped plans are out of date.
+                  final.lib.warnIf (builtins.pathExists config.shippedPlans
+                      && builtins.any (k: builtins.pathExists (config.shippedPlans + "/${k}/${planFileName}"))
+                        (builtins.attrNames (builtins.readDir config.shippedPlans)))
+                    "haskell.nix: no shipped plan matches ${plansName}'s inputs (${planFileName}); solving it."
+                    null
                 else final.lib.warn
                   ("haskell.nix: no committed plan ${planFileName} in ${toString config.plans}, so the plan is solved."
                     + "  Write it with: ${plansUpdateHint}")
                   null;
-              plansUpdateHint = "nix run <project>.plans.update (or `nix-build -A <project>.plans.update` and run the result) [DIR]";
+              plansUpdateHint =
+                if usingShipped then "nix run haskell.nix#update-internal-plans (in a haskell.nix checkout)"
+                else "nix run <project>.plans.update (or `nix-build -A <project>.plans.update` and run the result) [DIR]";
               # The project as the user wrote it (the solve `plans.update` writes).
               solvedProjectResults = callCabalProjectToNix config;
               # With a committed plan, the offline index (`dotCabalDir`, which
@@ -1000,11 +1031,28 @@ final: prev: {
               # It goes in as `committedIndexState`, not `index-state`, so that
               # a project text's own `index-state:` still wins (see
               # lib/call-cabal-project-to-nix.nix).
-              callProjectResults =
-                if committedPlan != null && config.index-state == null
-                    && (committedPlan.haskell-nix.index-state or null) != null
-                  then callCabalProjectToNix (config // { committedIndexState = committedPlan.haskell-nix.index-state; })
+              committedProjectResults =
+                if rawCommittedPlan != null && config.index-state == null
+                    && (rawCommittedPlan.haskell-nix.index-state or null) != null
+                  then callCabalProjectToNix (config // { committedIndexState = rawCommittedPlan.haskell-nix.index-state; })
                   else solvedProjectResults;
+              committedLoad = loadCabalPlan {
+                inherit selectedCompiler planInputsHash renameStorePaths;
+                callProjectResults = committedProjectResults;
+                committedPlan = rawCommittedPlan;
+                updateHint = plansUpdateHint;
+              };
+              # A stale committed plan: with `plansStale = "solve"` (and for
+              # shipped plans) warn and solve; otherwise the loader throws.
+              committedPlan =
+                if rawCommittedPlan == null then null
+                else if committedLoad.staleReasons == [] || !(usingShipped || config.plansStale == "solve")
+                  then rawCommittedPlan
+                else final.lib.warn
+                  ("haskell.nix: the committed plan ${planFileName} for ${plansName} is stale ("
+                    + final.lib.concatStringsSep ", " committedLoad.staleReasons + "); solving it.")
+                  null;
+              callProjectResults = if committedPlan != null then committedProjectResults else solvedProjectResults;
               plan-pkgs = if committedPlan == null && !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
                 then
                   # If there is no `plan.json` file assume this is a materialized
@@ -1013,13 +1061,11 @@ final: prev: {
                   importAndFilterProject {
                     inherit (callProjectResults) projectNix sourceRepos src;
                   }
+                else if committedPlan != null then committedLoad
                 else
-                  loadCabalPlan ({
+                  loadCabalPlan {
                     inherit selectedCompiler callProjectResults;
-                  } // final.lib.optionalAttrs (committedPlan != null) {
-                    inherit committedPlan planInputsHash renameStorePaths;
-                    updateHint = plansUpdateHint;
-                  });
+                  };
               buildProject = if final.stdenv.hostPlatform != final.stdenv.buildPlatform
                 then final.pkgsBuildBuild.haskell-nix.cabalProject' projectModule
                 else project;
@@ -1063,11 +1109,28 @@ final: prev: {
                 };
 
               project = addProjectAndPackageAttrs rec {
-                  inherit (pkg-set.config) hsPkgs;
+                  hsPkgs = if collectShippedPlans && shippedPlanTarget != null
+                    then builtins.trace "HASKELL_NIX_PLAN ${plans.json.drvPath} ${shippedPlanTarget}" pkg-set.config.hsPkgs
+                    else pkg-set.config.hsPkgs;
                   inherit pkg-set;
                   inherit options;
                   args = config;
-                  plan-nix = callProjectResults.projectNix;
+                  # With a committed plan, `plan-nix` is that plan (as
+                  # `plan.json`), so reading it, or linking it from `roots`,
+                  # solves nothing.
+                  plan-nix =
+                    if committedPlan == null then callProjectResults.projectNix
+                    # `builtins.path` copies only the file (not, when
+                    # haskell.nix is itself in the store, all of haskell.nix).
+                    # The `haskell-nix` object stays: plan.json readers ignore it.
+                    else evalPackages.runCommand "${if config.name or null != null then config.name else "haskell-project"}-committed-plan" {
+                      preferLocalBuild = true;
+                      allowSubstitutes = false;
+                      committed = builtins.path { path = committedPlanFile; name = "plan.json"; };
+                    } ''
+                      mkdir $out
+                      cp "$committed" $out/plan.json
+                    '';
                   # Committed plans: `plans.json` is this project's plan as
                   # `plans` reads it, solved afresh (`fileName` in the
                   # `plans` directory); `plans.update [DIR]` writes it there.
@@ -1091,6 +1154,8 @@ final: prev: {
                     };
                   in rec {
                     fileName = planFileName;
+                    # Where this plan goes under a `shippedPlans` directory.
+                    shippedFile = "${shippedKey}/${planFileName}";
                     # Where `update` writes by default: the `plans` directory.
                     # In a flake it is a store path, `<source>/ci/plans`, so
                     # the path in the source (`ci/plans`, relative to the
@@ -1116,7 +1181,10 @@ final: prev: {
                     # real component derivations do not.  The Cabal2Nix data
                     # is not compared (that would need the solve at eval);
                     # it follows from the plan and the fingerprinted files.
-                    check = if committedPlan == null then null else
+                    # Not for shipped plans: they are keyed by their inputs,
+                    # and the tools and hadrian they are for must stay the
+                    # real derivations.
+                    check = if committedPlan == null || usingShipped then null else
                       evalPackages.runCommand "check-${planFileName}" {
                         nativeBuildInputs = [ evalPackages.jq evalPackages.diffutils ];
                         committed = committedPlanFile;

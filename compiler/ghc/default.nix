@@ -478,6 +478,10 @@ let
     pkgsBuildBuild.haskell-nix.cabalProject' ({
       inherit compiler-nix-name;
       name = "hadrian";
+      # Shipped plans (`nix run .#update-internal-plans`), by GHC version:
+      # hadrian's source is GHC's, while the boot compiler (in the file
+      # name) is shared by several GHC versions.
+      shippedPlans = ../../plans/hadrian + "/${ghc-version}";
       compilerSelection = p: p.haskell.compiler;
       inherit evalSystem;
       # TODO remove: keeps GHC rebuilds from being triggered every

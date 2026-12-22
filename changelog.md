@@ -23,6 +23,30 @@ that will impact users.
     other repositories.  haskell.nix uses the pinned nix-tools releases,
     so nothing changes until they are released and repinned.
 
+## December 22, 2026
+
+  * Committed plans: a project's `plans` option names a directory of
+    `plan.json` files (written by `project.plans.update`, one per
+    compiler, builder and platform) that are used instead of solving the
+    plan, with no import from derivation for it.  See the `plans` option.
+    A stale plan fails evaluation; `plansStale = "solve"` warns and solves
+    instead.  `plans` can also be given to `tool'`/`tools'` and shell
+    `tools`.  With a committed plan, `project.plan-nix` is that plan (no
+    solve), so `haskell-nix.roots` links it.
+  * haskell.nix ships plans (`plans/`) for the hackage tools and packages
+    its CI uses (cabal-install, hoogle, haskell-language-server, hello
+    and others, through `tool'`/`hackage-package`) and for hadrian, by GHC
+    version.  A shipped plan is under a directory named by its planning
+    inputs' hash, so it is only used for exactly those inputs; anything
+    else is solved as before, and a stale shipped plan warns and solves.
+    Shipped plans are solved at the index-state recorded in them, so a
+    tool at version "latest" stays at the version that was latest when
+    the plans were written, until they are regenerated with
+    `nix run .#update-internal-plans` (on x86_64-linux; darwin plans are
+    solved there too).  Give an explicit `index-state` (or `plans`) to
+    choose otherwise.  When no shipped plan applies, derivations are
+    unchanged.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
