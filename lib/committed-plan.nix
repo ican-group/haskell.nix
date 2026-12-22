@@ -16,11 +16,18 @@ in rec {
   # A Cabal2Nix function (the imported file) as plain data.  Its `os(..)`,
   # `arch(..)`, `impl(..)` and `flag(..)` conditions are answered by `args`
   # (`system`, `compiler`, `flags`), which is all a plan fixes.
+  # The flags are the plan's on top of the file's defaults (its `flags`):
+  # plan-to-nix writes one `cabal-files/<name>.nix` per package name, so with
+  # two versions of a package in a plan, one version's entry can lack a flag
+  # the file tests.  The solved plan errors only if that is forced (it never
+  # is for a unit that builds); serializing forces everything.
   serializeCabal2nixFn = f: args:
-    let c = f (args // {
+    let call = flags: f (args // {
+          inherit flags;
           hsPkgs = {}; pkgconfPkgs = {}; pkgs = { inherit lib; };
           errorHandler = markerHandler;
         });
+        c = call ((call args.flags).flags or {} // args.flags);
     in { inherit (c) package components; }
       // lib.optionalAttrs (c ? package-description-override) { inherit (c) package-description-override; }
       // lib.optionalAttrs (c ? cabal-generator) { inherit (c) cabal-generator; };
