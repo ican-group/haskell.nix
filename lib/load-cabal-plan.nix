@@ -530,12 +530,22 @@ let
       then (callProjectResults.keptEntriesAt or (_: {})) (localRootDir p)
       else {};
   # A local package with a `package.yaml` and no `.cabal` file, which the
-  # plan-nix step ran hpack on.
+  # plan-nix step ran hpack on.  A committed plan records these (its
+  # `hpack-generated` package directories), because reading the source
+  # would fetch it at eval time when it is not a Nix path (fetchFromGitHub,
+  # say): no import from derivation for a committed plan.  The planner
+  # could not record it: it reads the `.cabal` file hpack wrote like any
+  # other.  A solved plan's source was fetched for plan-nix already.
   hpackGenerated = p:
     (callProjectResults.supportHpack or false)
-    && (let entries = packageEntries p;
-        in entries."package.yaml" or null == "regular"
-          && !builtins.any (n: pkgs.lib.hasSuffix ".cabal" n) (builtins.attrNames entries));
+    && (if committedPlan != null && committedPlan.haskell-nix ? hpack-generated
+      then p.pkg-src.type or "" == "local" && !pkgs.lib.hasPrefix "/" p.pkg-src.path
+        && builtins.elem (localRootDir p) committedPlan.haskell-nix.hpack-generated
+      else hpackGeneratedFromSource p);
+  hpackGeneratedFromSource = p:
+    let entries = packageEntries p;
+    in entries."package.yaml" or null == "regular"
+      && !builtins.any (n: pkgs.lib.hasSuffix ".cabal" n) (builtins.attrNames entries);
   # With the project's own `hpack` (`useProjectHpack`), the `.cabal` file it
   # generated, as text (the builders use it rather than running hpack).  The
   # text, not the file in `hpackOutputs`: that output changes with any file
@@ -601,6 +611,10 @@ let
       haskell-nix = header // {
         format = 2;
         fingerprint = fingerprintOf plan-json-raw.install-plan;
+      } // pkgs.lib.optionalAttrs (callProjectResults.supportHpack or false) {
+        # The package directories hpack ran on (see `hpackGenerated`).
+        hpack-generated = pkgs.lib.sort (a: b: a < b) (pkgs.lib.unique (map localRootDir
+          (builtins.filter (p: isLocalUnit p && hpackGeneratedFromSource p) plan-json-raw.install-plan)));
       };
     };
   planWithoutPackageInfo = "haskell.nix: the plan.json from plan-nix has no `build-type` for its packages:"

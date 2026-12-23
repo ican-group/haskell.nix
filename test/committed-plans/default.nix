@@ -4,8 +4,10 @@
 # wrong plan with the right fingerprint must fail the build-time plan check.
 # Also a hackage tool's committed and shipped plans, `plansStale`, and what
 # the builders take from the plan (system libraries, a Hackage revision of a
-# `.cabal` file, hpack, also with a filtered out `.cabal` file), and a plan
-# whose index-state is newer than haskell.nix's.
+# `.cabal` file, hpack, also with a filtered out `.cabal` file or a source
+# that must be built to be read), a plan whose index-state is newer than
+# haskell.nix's, and the plan's index-state with a project's `index-state:`
+# for another repository.
 { stdenv, lib, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
 , testCabalProjectLocal, testInputMap, runCommand, writeTextDir, haskell-nix }:
 
@@ -132,6 +134,35 @@ let
       }));
     };
 
+  # A project that sets an `index-state` only for another repository (the
+  # patched hsc2hs one, whose entries suit any time): the committed plan's
+  # Hackage index-state must still apply, so the plan check solves the plan
+  # solved with Hackage pinned to it.  (As a line of the project text it was
+  # replaced by the project's own `index-state:`.)  A year back, so that the
+  # plan differs from today's (with ghc9124 at least).
+  yearBackState = builtins.elemAt indexStates (builtins.length indexStates - 366);
+  otherRepo = project.appendModule {
+    cabalProjectLocal = lib.mkForce (project.args.cabalProjectLocal
+      + "\nindex-state: haskell-nix-hsc2hs 2050-01-01T00:00:00Z\n");
+  };
+  # Both repositories' states in one field (as a later field replaces an
+  # earlier one).
+  otherRepoPinned = project.appendModule {
+    cabalProjectLocal = lib.mkForce (project.args.cabalProjectLocal
+      + "\nindex-state: hackage.haskell.org ${yearBackState}, haskell-nix-hsc2hs 2050-01-01T00:00:00Z\n");
+  };
+  otherRepoCommitted =
+    let p = builtins.fromJSON (builtins.readFile otherRepoPinned.plans.json);
+        o = builtins.fromJSON (builtins.readFile otherRepo.plans.json);
+    in otherRepo.appendModule {
+      plans = writeTextDir otherRepo.plans.fileName (builtins.toJSON (p // {
+        haskell-nix = p.haskell-nix // {
+          index-state = yearBackState;
+          fingerprint = p.haskell-nix.fingerprint // { inherit (o.haskell-nix.fingerprint) project; };
+        };
+      }));
+    };
+
   # `update`'s default directory: a `plans` directory inside a source (as a
   # flake's `./ci/plans` is) is written at that path in the source.
   nestedSource = runCommand "source" {} ''
@@ -210,6 +241,27 @@ let
   hpackStaleExe = p: p.hsPkgs.hpack-stale.components.exes.hpack-stale;
   hpackStaleOverride = p: (unitConfig p hpackStaleUnit).package-description-override;
 
+  # The same package from a source that must be built to be read (as
+  # fetchFromGitHub's is), with a committed plan and the project text given:
+  # nothing reads the source at eval time.  With a source that cannot be
+  # built, evaluation would fail.  The plan check (a build) solves it from
+  # the unfiltered source.
+  hpackFetched = src: project' {
+    inherit compiler-nix-name evalSystem src;
+    supportHpack = true;
+    projectFileName = "cabal.project";
+    cabalProject = "packages: .\n";
+  };
+  fetchedSrc = runCommand "hpack-fetched-src" {} ''
+    cp -r ${./hpack-stale} $out
+    chmod -R +w $out
+    rm $out/*.cabal
+  '';
+  hpackFetchedSolved = hpackFetched fetchedSrc;
+  hpackFetchedPlans = writeTextDir hpackFetchedSolved.plans.fileName (builtins.readFile hpackFetchedSolved.plans.json);
+  hpackFetchedCommitted = hpackFetchedSolved.appendModule { plans = hpackFetchedPlans; };
+  hpackUnbuildable = (hpackFetched (runCommand "unbuildable-src" {} "exit 1")).appendModule { plans = hpackFetchedPlans; };
+
   # A plan from a newer haskell.nix, whose index-state this one has no index
   # for: stale (solved with `plansStale = "solve"`, and when shipped).
   futureState = "2999-01-01T00:00:00Z";
@@ -264,6 +316,10 @@ let
     # A cabal.project `index-state:` wins over the committed plan's.
     ++ same "pinned index-state" pinned.hsPkgs.cabal-simple.components.exes.cabal-simple
          (real pinnedBeforeUpdate.hsPkgs.cabal-simple.components.exes.cabal-simple)
+    # The committed Hackage index-state with an `index-state:` for another
+    # repository only.
+    ++ same "another repository's index-state" otherRepoPinned.hsPkgs.cabal-simple.components.exes.cabal-simple
+         (real otherRepoCommitted.hsPkgs.cabal-simple.components.exes.cabal-simple)
     ++ lib.optional (project.plans.defaultDir != "nix/plans") "default plans directory: ${toString project.plans.defaultDir}"
     ++ lib.optional (committed.plans.defaultDir != null) "a store path plans directory gave a default: ${toString committed.plans.defaultDir}"
     ++ lib.optional (nested.plans.defaultDir != "ci/plans") "plans directory in a source: ${toString nested.plans.defaultDir}"
@@ -288,6 +344,11 @@ let
     ++ same "a package.yaml package with a filtered out .cabal file" (hpackStaleExe hpackStale) (real (hpackStaleExe hpackStaleCommitted))
     ++ lib.optional (!(builtins.isString (hpackStaleOverride hpackStaleOwn) && !lib.hasPrefix builtins.storeDir (hpackStaleOverride hpackStaleOwn)))
          "the .cabal file the project's hpack generated is not text: ${builtins.toJSON (hpackStaleOverride hpackStaleOwn)}"
+    ++ same "a package.yaml package from a fetched source" (hpackStaleExe hpackFetchedSolved) (real (hpackStaleExe hpackFetchedCommitted))
+    ++ lib.optional ((unitConfig hpackUnbuildable hpackStaleUnit).cabal-generator != "hpack")
+         "a package.yaml package from an unread source has no cabal-generator with a committed plan"
+    ++ lib.optional (!lib.hasPrefix builtins.storeDir (hpackStaleExe hpackUnbuildable).drvPath)
+         "a package.yaml package from an unread source did not evaluate"
     ++ refused "an index-state too new" future
     ++ same "an index-state too new with plansStale = \"solve\"" (exe project) (exe futureSolve)
     ++ same "a shipped tool plan with an index-state too new" helloTool helloShippedFuture
@@ -324,7 +385,7 @@ in lib.recurseIntoAttrs {
   };
 
   run = runCommand "committed-plans-test" {
-    passthru = { inherit project committed committedV2 wrong pinnedBeforeUpdate; };
+    passthru = { inherit project committed committedV2 wrong pinnedBeforeUpdate otherRepoCommitted otherRepoPinned otherRepo; };
     meta = rec {
       platforms = lib.platforms.all;
       broken = stdenv.hostPlatform.isGhcjs;
@@ -336,8 +397,12 @@ in lib.recurseIntoAttrs {
       echo ${exe committed} ${exe committedV2} ${helloCommitted}
       # The pinned project's plan check passes after the Hackage update.
       echo ${pinnedBeforeUpdate.plans.check}
+      # And the plan check with another repository's index-state.
+      echo ${otherRepoCommitted.plans.check}
       # hpack ran for the package whose .cabal file was filtered out.
       echo ${hpackStaleExe hpackStale} ${hpackStaleExe hpackStaleOwn}
+      # The plan check of the fetched source's committed plan passes.
+      echo ${hpackStaleExe hpackFetchedCommitted}
     '' + lib.optionalString (revisedUnit != null) ''
       cmp ${fromIndex "from-index.cabal"} ${revisedCabal project}
     '' + lib.optionalString (wrongPlan != null) ''

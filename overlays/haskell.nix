@@ -1094,9 +1094,17 @@ final: prev: {
               # `plansStale = "solve"`, and for shipped plans, it is solved).
               latestIndexState = final.lib.last (builtins.attrNames final.haskell-nix.knownIndexStateHashes);
               committedIndexStateUnknown = committedIndexState != null && committedIndexState > latestIndexState;
+              # `committedPlanCheck`: a source that must be built to be read
+              # is not filtered at eval time for the plan check (see
+              # lib/call-cabal-project-to-nix.nix); other plan-nix
+              # derivations are unchanged by it.
+              committedSrc = config.evalSrc.origSrc or config.evalSrc;
+              committedSrcNeedsBuild = !builtins.isPath committedSrc && builtins.hasContext (toString committedSrc);
               committedProjectResults =
                 if committedIndexState != null && !committedIndexStateUnknown
-                  then callCabalProjectToNix (config // { inherit committedIndexState; })
+                  then callCabalProjectToNix (config // { inherit committedIndexState; committedPlanCheck = true; })
+                else if committedSrcNeedsBuild
+                  then callCabalProjectToNix (config // { committedPlanCheck = true; })
                   else solvedProjectResults;
               committedLoad = loadCabalPlan {
                 inherit selectedCompiler planInputsHash renameStorePaths;
