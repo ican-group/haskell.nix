@@ -10,6 +10,7 @@ import qualified Data.Text.Encoding as T
 import Distribution.Client.DistDirLayout (DistDirLayout (..), ProjectFileKey (..))
 import Distribution.Client.GlobalFlags
 import Distribution.Client.HashValue (HashValue, showHashValue)
+import Distribution.Client.IndexUtils.IndexState (RepoIndexState (..), headTotalIndexState, insertIndexState, lookupIndexState)
 import qualified Distribution.Client.InstallPlan as InstallPlan
 import Distribution.Client.NixStyleOptions (NixStyleFlags (..), defaultNixStyleFlags, nixStyleOptions)
 import Distribution.Client.ProjectConfig
@@ -17,10 +18,12 @@ import Distribution.Client.ProjectOrchestration
 import Distribution.Client.ProjectPlanning (ElaboratedConfiguredPackage (..), availableTargets, rebuildInstallPlan)
 import Distribution.Client.Setup
 import Distribution.Client.Types.PackageLocation (PackageLocation (..))
+import Distribution.Client.Types.RepoName (RepoName (..))
 import Distribution.Client.Types.Repo (LocalRepo (..), RemoteRepo (..), Repo (..))
 import Distribution.Client.Types.SourceRepo (SourceRepositoryPackage (..))
 import Distribution.Package (pkgName)
 import Distribution.PackageDescription.Parsec (parseGenericPackageDescription, runParseResult)
+import Distribution.Parsec (eitherParsec)
 import Distribution.Parsec.Error (showPErrorWithSource)
 import Distribution.Pretty (prettyShow)
 import Distribution.Simple.Command
@@ -35,7 +38,7 @@ import Nix.Pretty (prettyNix)
 import Prettyprinter (Doc)
 import Prettyprinter.Render.Text (hPutDoc)
 import ProjectPlanOutput (writePlanExternalRepresentation)
-import System.Environment (getArgs)
+import System.Environment (getArgs, lookupEnv)
 import System.FilePath
 import System.IO (IOMode (WriteMode), hClose, openFile)
 import Distribution.Simple.Utils (topHandler)
@@ -75,8 +78,9 @@ cmdUI =
 -- The following is adapted from cabal-install's Distribution.Client.CmdFreeze
 installPlanAction :: Verbosity -> ProjectConfig -> IO ()
 installPlanAction verbosity cliConfig = do
-  ProjectBaseContext{distDirLayout, cabalDirLayout, projectConfig, localPackages} <-
+  ProjectBaseContext{distDirLayout, cabalDirLayout, projectConfig = projectConfig0, localPackages} <-
     establishProjectBaseContext verbosity cliConfig OtherCommand
+  projectConfig <- withHackageIndexState projectConfig0 <$> lookupEnv "HASKELL_NIX_HACKAGE_INDEX_STATE"
 
   -- The elaborated plan (source packages), not the store-improved one: plan-nix
   -- must describe every unit, whatever the planner's own store holds.
@@ -124,6 +128,29 @@ installPlanAction verbosity cliConfig = do
           let extra = mkNonRecSet ["package-description-override" $= mkStr (T.decodeUtf8 gpdText)]
           let nix = gpd2nix elabLocalToProject Cabal2Nix.MinimalDetails (Just src) (Just extra) gpd
           writeDoc nixFile $ prettyNix nix
+
+-- | The Hackage index-state haskell.nix plans a committed plan with (the one
+-- recorded in it, from @HASKELL_NIX_HACKAGE_INDEX_STATE@), merged into the
+-- project's own @index-state@: it applies only when the project leaves
+-- Hackage at @HEAD@.  The project's states for other repositories (an
+-- @index-state: head.hackage ...@ line, say) are kept.  It cannot be a line
+-- of the project text: cabal keeps one @index-state@ value, so a later
+-- @index-state:@ field for another repository replaces it whole.
+withHackageIndexState :: ProjectConfig -> Maybe String -> ProjectConfig
+withHackageIndexState projectConfig Nothing = projectConfig
+withHackageIndexState projectConfig (Just str) =
+  case lookupIndexState hackage total of
+    IndexStateHead ->
+      projectConfig
+        { projectConfigShared =
+            shared{projectConfigIndexState = Flag (insertIndexState hackage state total)}
+        }
+    _ -> projectConfig
+ where
+  shared = projectConfigShared projectConfig
+  total = fromFlagOrDefault headTotalIndexState (projectConfigIndexState shared)
+  hackage = RepoName "hackage.haskell.org"
+  state = either (error . (("HASKELL_NIX_HACKAGE_INDEX_STATE: " ++ str ++ ": ") ++)) id (eitherParsec str)
 
 packageLocation2Src :: PackageLocation local -> Maybe HashValue -> Cabal2Nix.Src
 packageLocation2Src pkgSrcLoc pkgSrcHash = case pkgSrcLoc of

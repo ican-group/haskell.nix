@@ -61,6 +61,8 @@ import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
+import PlanPackageInfo (componentInfoJ, packageInfoJ, projectConfigureArgs)
+
 -----------------------------------------------------------------------------
 -- Writing plan.json files
 --
@@ -200,6 +202,8 @@ encodePlanAsJson distDirLayout elaboratedInstallPlan elaboratedSharedConfig targ
         , "pkg-src" J..= packageLocationToJ (elabPkgSourceLocation elab)
         , "instantiated-with" J..= instantiationsToJ instantiatedWith
         ]
+      -- haskell.nix: what it would otherwise read from the `.cabal` file.
+      ++ packageInfoJ (elabPkgSourceLocation elab) (elabPkgDescription elab)
       ++ [ "pkg-cabal-sha256" J..= J.String (showHashValue hash)
          | Just hash <- [fmap hashValue (elabPkgDescriptionOverride elab)]
          ]
@@ -225,7 +229,8 @@ encodePlanAsJson distDirLayout elaboratedInstallPlan elaboratedSharedConfig targ
                                   -- WithMachine ConfiguredId; drop the machine so the emitted
                                   -- id matches the bare component "id".
                                   , "exe-depends" J..= map (jdisplay . confInstId . dropMachine) edeps
-                                  ] ++ bin_file c)
+                                  ] ++ bin_file c
+                                    ++ componentInfoJ (elabPkgSourceLocation elab) (elabPkgDescription elab) c)
                     | (c, (ldeps, edeps)) <-
                         ComponentDeps.toList
                           $ ComponentDeps.zip
@@ -241,8 +246,9 @@ encodePlanAsJson distDirLayout elaboratedInstallPlan elaboratedSharedConfig targ
           , "component-name" J..= J.String (comp2str (compSolverName comp))
           ]
             ++ bin_file (compSolverName comp)
+            ++ componentInfoJ (elabPkgSourceLocation elab) (elabPkgDescription elab) (compSolverName comp)
       ++ [
-        "configure-args" J..= j_string_list (renderFlags (Cabal.configureCommand defaultProgramDb) configFlags configArgs),
+        "configure-args" J..= j_string_list (projectConfigureArgs (renderFlags (Cabal.configureCommand defaultProgramDb) configFlags configArgs)),
         "build-args" J..= j_string_list (renderFlags (Cabal.buildCommand defaultProgramDb) buildFlags buildArgs),
         "copy-args" J..= j_string_list (renderFlags Cabal.copyCommand copyFlags copyArgs),
         "haddock-args" J..= j_string_list (renderFlags Cabal.haddockCommand haddockFlags haddockArgs),
