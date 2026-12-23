@@ -82,6 +82,9 @@ in {
         `extra-hackages`, and a new package matched by a `packages:` glob.
         Building a component `project.hsPkgs` exposes also solves the plan
         and fails if the committed one differs (`project.plans.check`).
+        A `src` that must be built to be read (`fetchFromGitHub`, a
+        derivation) is not read at eval time either if the project text is
+        given as `cabalProject` (and, for `project'`, `projectFileName`).
       '';
     };
     plansStale = mkOption {

@@ -35,29 +35,26 @@ that will impact users.
     solve), so `haskell-nix.roots` links it.  A committed plan is the
     planner's `plan.json` with a small `haskell-nix` header (fingerprint,
     index-state, platforms): no generated Nix and no `.cabal` text.
-  * nix-tools `make-install-plan` writes into `plan.json`, for each unit,
-    what haskell.nix used to read from the generated Cabal2Nix files: the
-    `build-type`, `cabal-version`, `license`, pkg-config names, Hackage
-    revision (`pkg-cabal-revision`) and, per component,
-    `extra-libraries`, `frameworks` and `pkgconfig-depends` (local and
-    `source-repository-package` packages also get their source fields).
-    haskell.nix reads only `plan.json`, for solved plans too.  A revised
-    Hackage `.cabal` file is now fetched when the component is built (by
-    the plan's `pkg-cabal-sha256`) rather than passed as text, and
-    packages without a revision use the `.cabal` file in their tarball:
-    with the new nix-tools every Hackage component is rebuilt once.
-    `package-description-override` also takes a file.  A unit's
-    `configure-args` now holds only what the project's configuration
-    chose (`--enable-X`/`--disable-X`, `--ghc-option=` and other
-    `--PROG-option=`, `--configure-option=`, `--extra-...-dirs=`, ...):
-    `--dependency=`, `--flags=`, `--cid=`, `--package-db=`, `--with-PROG=`
-    and the install directories follow from the plan and are left out,
-    which makes a `plan.json` about half the size.  Plans from an
+  * haskell.nix reads only `plan.json`, for solved plans too, using the
+    package information the new nix-tools writes into it (see the
+    nix-tools entry above).  A revised Hackage `.cabal` file is now
+    fetched when the component is built (by the plan's
+    `pkg-cabal-sha256`) rather than passed as text, and packages without
+    a revision use the `.cabal` file in their tarball: with the new
+    nix-tools every Hackage component is rebuilt once.
+    `package-description-override` also takes a file.  Plans from an
     older nix-tools (and `materialized` plans) are read as before, and so
     are those of the projects that build compilers (hadrian, the
     stable-haskell stages and their tools, libffi-wasm) and of
     v2-cabal-install and iserv-proxy (`legacyPlanReader`), which keeps
     their derivations unchanged.
+  * This needs the nix-tools release with the new `plan.json` fields:
+    until it is released and repinned, `project.plans.json`, `plans.update`
+    and `update-internal-plans` fail (the pinned planner writes no
+    `build-type`), and the shipped plans in `plans/` were solved with
+    nix-tools built from this source.  After the repin they are
+    regenerated (`nix run .#update-internal-plans`), since the planner is
+    part of their key.
   * haskell.nix ships plans (`plans/`) for the hackage tools and packages
     its CI uses (cabal-install, hoogle, haskell-language-server, hello
     and others, through `tool'`/`hackage-package`) and for
@@ -90,6 +87,17 @@ that will impact users.
     (head.hackage, a hackage-repo-tool repository, ...) is taken from that
     repository's index, by its hash, rather than fetched from a revision
     URL such repositories may not serve.
+  * A committed plan's Hackage index-state is given to `make-install-plan`
+    (`HASKELL_NIX_HACKAGE_INDEX_STATE`) rather than written into the
+    project text, so a project's `index-state:` for another repository
+    only (head.hackage, say) no longer drops it.
+  * A committed plan records which local packages' `.cabal` files hpack
+    generates (`hpack-generated` in its `haskell-nix` header), and the
+    plan check of a source that must be built to be read
+    (`fetchFromGitHub`, a derivation) takes it unfiltered: a project with
+    such a source and a committed plan evaluates without import from
+    derivation (its project text must then be given as `cabalProject`,
+    and `projectFileName` to `project'`, which otherwise read the source).
   * `update-internal-plans` keeps the plans of the platforms it did not
     collect (a run with fewer `SYSTEMS`), and keeps the old plans when
     `nix-eval-jobs` fails.

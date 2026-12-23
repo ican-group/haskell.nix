@@ -353,7 +353,15 @@ in let
             (noRepos key (builtins.readFile (realPath key))));
     });
 
-  cleanedSource = haskellLib.cleanSourceWith {
+  # The plan check of a committed plan (`committedPlanCheck`, see
+  # overlays/haskell.nix) whose source must be built to be read
+  # (fetchFromGitHub, a derivation) gets the source as it is: filtering it
+  # here would fetch it at eval time, and a committed plan needs no import
+  # from derivation.  The plan check is a build, so the source is fetched
+  # then.  A Nix path source (and any solved plan) is filtered as before.
+  sourceNeedsBuild = !builtins.isPath cabalFilesOrigSrc && builtins.hasContext (toString cabalFilesOrigSrc);
+  cleanedSource = if (args.committedPlanCheck or false) && sourceNeedsBuild then cabalFilesOrigSrc
+    else haskellLib.cleanSourceWith {
     name = if name != null then "${name}-root-cabal-files" else "source-root-cabal-files";
     src = cabalFilesOrigSrc;
     # Directories in `dirsWithCabalFiles` have already passed `parentFilter`,
@@ -390,16 +398,17 @@ in let
   #      https://github.com/ican-group/haskell.nix/pull/1639
   #
   # With a committed plan (`plans`, see overlays/haskell.nix) whose project
-  # sets no `index-state`, the plan's index-state goes first in the text: the
-  # project's own `index-state:` (if any) comes later and so wins, as it did
-  # when the plan was solved.  (Passing it as `index-state` would become
-  # `--index-state`, which overrides the project's.)  Only for Hackage, which
-  # is the index it selects: another repository (head.hackage, say) may be
-  # older, and cabal refuses an index-state past a repository's last entry.
+  # sets no `index-state`, the plan's (Hackage) index-state is given to
+  # make-install-plan in `HASKELL_NIX_HACKAGE_INDEX_STATE`, which merges it
+  # into the project's own `index-state`: it applies only when the project
+  # leaves Hackage at HEAD, and the project's states for other repositories
+  # (head.hackage, say, which may be older: cabal refuses an index-state
+  # past a repository's last entry) are kept.  Not a line of the project
+  # text: cabal keeps one `index-state` value, and a later `index-state:`
+  # line for another repository would replace it whole.  Nor
+  # `--index-state`, which overrides the project's.
   committedIndexState = if index-state == null then args.committedIndexState or null else null;
-  rawCabalProject = pkgs.lib.optionalString (committedIndexState != null) ''
-    index-state: hackage.haskell.org ${committedIndexState}
-  '' + ''
+  rawCabalProject = ''
     ${
       if cabalProject == null
         then ''
@@ -887,7 +896,11 @@ let
     export SSL_CERT_FILE=${evalPackages.cacert}/etc/ssl/certs/ca-bundle.crt
     export GIT_SSL_CAINFO=${evalPackages.cacert}/etc/ssl/certs/ca-bundle.crt
 
-    export CABAL_DIR=${dotCabalDir}
+    export CABAL_DIR=${dotCabalDir}${
+      # On the line above (not a line of its own, which would change every
+      # other project's plan-nix) and only with a committed index-state.
+      pkgs.lib.optionalString (committedIndexState != null)
+        "\n    export HASKELL_NIX_HACKAGE_INDEX_STATE=${committedIndexState}"}
 
     { make-install-plan ${
           # Setting the desired `index-state` here in case it is not
