@@ -247,6 +247,7 @@ executable make-install-plan
                      , text
   main-is:             MakeInstallPlan.hs
   other-modules:       Freeze
+                       PlanPackageInfo
                        ProjectPlanOutput
   hs-source-dirs:      make-install-plan
   default-language:    Haskell2010
