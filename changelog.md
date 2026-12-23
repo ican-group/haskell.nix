@@ -25,7 +25,10 @@ that will impact users.
     `androidSdkVersion`), and defines `__ANDROID_API__` the same way clang
     does for that target, so the two definitions don't clash.
     Older NDKs (before 24, whose clang defines it differently) are left
-    as they were.
+    as they were.  At API 29 and above that target would make clang use
+    native ELF TLS, which GHC's RTS linker can't load for Template
+    Haskell, so the wrapper passes `-femulated-tls` to keep emulated TLS
+    as before.
   * Android with GHC 9.12 (armv7a, which uses the LLVM backend): NDK 30's
     clang is version 21, above the newest LLVM GHC 9.12's configure
     accepts, so GHC fell back to a bare `clang` for assembling LLVM

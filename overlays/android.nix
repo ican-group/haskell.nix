@@ -73,6 +73,13 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
         # unversioned target, so leave them as they were.
         clangDefinesMinSdk =
           builtins.compareVersions (ndkPkg.binaries.version or "0") "24" >= 0;
+        # Clang uses native ELF TLS for an Android target at API 29 or above
+        # and emulated TLS below it, and an unversioned target counts as
+        # below.  GHC's RTS linker cannot load native TLS (aarch64 TLSDESC
+        # relocations), so Template Haskell code that loads such an object
+        # fails: th-dlls' libsodium ("Symbol stream has null address").
+        # Keep emulated TLS, as before the target had an API level.
+        emulatedTls = api != null && prev.lib.toInt api >= 29;
       in
         # NDK 30's <sys/cdefs.h> rejects a target without an API level
         # ("Unversioned target triples are not supported!"), and nixpkgs'
@@ -97,6 +104,8 @@ builtins.mapAttrs (name: ndkPkg: ndkPkg // {
             cmds + ''
               sed -i 's/ *-D__ANDROID_API__=[0-9]*//g' $out/nix-support/cc-cflags
               echo " -D__ANDROID_MIN_SDK_VERSION__=${api} -D__ANDROID_API__=__ANDROID_MIN_SDK_VERSION__" >> $out/nix-support/cc-cflags
+            '' + prev.lib.optionalString emulatedTls ''
+              echo " -femulated-tls" >> $out/nix-support/cc-cflags
             '';
   });
 }) {
