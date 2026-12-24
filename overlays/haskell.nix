@@ -1492,9 +1492,6 @@ final: prev: {
                 allow-newer: hackage-security:Cabal, hackage-security:Cabal-syntax
               '';
               modules = [{
-                # Keeps the v2 slices' derivations as they were before these
-                # ids (#2731).
-                uniqueUnitIds = false;
                 # (No sublib-pruning patch: a slice's solve needs the deps of
                 # every sublib in a package, even unused ones like vector's
                 # `benchmarks-O2` -> tasty, and it gets them -- plan-nix comes

@@ -428,6 +428,8 @@ let
     exec "$REAL_AR" --format=gnu "''${args[@]}"
   '';
 
+  ghcPathShim = makeGhcShim { inherit ghc; rtsFlagsOnly = true; };
+
   ghcShim = makeGhcShim {
     inherit ghc ghcjsArWrapper;
     # iserv-dyn dlopens our haskell `.so` deps at TH eval time; on
@@ -752,7 +754,17 @@ stdenv.mkDerivation ({
   # `$out/store` as a symlink tree — see comments there.
   # `pkgConfigWrapper` is always present: without a pkg-config cabal rejects
   # every `pkgconfig-depends:` of a source goal (see `pkgConfigWithFlag`).
-  nativeBuildInputs = [ ghc cabal-install
+  #
+  # An unprefixed compiler is found on PATH (cross ones get the shim through
+  # `--with-compiler=`), so put an RTS-flags-only ghc shim ahead of it: its
+  # `ghc` adds the parallel-build RTS flags
+  # (`haskellLib.ghcParallelRtsWrapperArgs`), and it mirrors the rest of the
+  # compiler's bin/, so cabal's near-compiler `ghc-pkg` lookup and the
+  # solver-tools farm below see the same tools.  Not `ghcShim`: its
+  # native-musl `-B` and `LD_LIBRARY_PATH` are for a compiler cabal gets
+  # through `--with-compiler=` (see `rtsFlagsOnly` in ghc-shim.nix).
+  nativeBuildInputs = lib.optional (targetPrefix == "") ghcPathShim
+    ++ [ ghc cabal-install
                         (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir) ]
     # (a build-machine slice's wrapper is in `buildMachineInputs`)
     ++ lib.optional (!buildPlatformCompiler) pkgConfigWrapper
@@ -924,6 +936,17 @@ stdenv.mkDerivation ({
     # derivation hash, is unchanged.
     export NIX_CFLAGS_LINK_${staticHostSalt}="''${NIX_CFLAGS_LINK_${staticHostSalt}:-}''${NIX_CFLAGS_LINK:-}"
     export NIX_CFLAGS_LINK=""
+    ''}${lib.optionalString (needsBuildStageCc && stdenv.hostPlatform.isGhcjs) ''
+
+    # On ghcjs the build C compiler sits in `nativeBuildInputs` (see
+    # `buildCcInDepsBuildBuild`), i.e. in the host role, and stdenv exports
+    # `NIX_DONT_SET_RPATH=1` for a host that is neither ELF nor Mach-O.  So
+    # build-stage executables linked against a shared C library got no
+    # RUNPATH: test/build-twin-pkgconfig's `pctool` died with "libz.so.1:
+    # cannot open shared object file" once nixpkgs' zlib.pc stopped listing
+    # the static libdir first.  ghcjs links with emcc, not a bintools
+    # wrapper, so this reaches only the build-platform links.
+    unset NIX_DONT_SET_RPATH
     ''}${lib.optionalString setupNeedsCxxRpath ''
 
     # See `setupNeedsCxxRpath` above: the build compiler links the build-stage

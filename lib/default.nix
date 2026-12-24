@@ -521,6 +521,36 @@ in {
   # `LD_LIBRARY_PATH` when ghc loads it on musl.
   muslGccLibraryPath = "${pkgs.buildPackages.gcc-unwrapped.lib}/${stdenv.hostPlatform.config}/lib";
 
+  # `makeWrapper` arguments (shell wrapper, for `--run`) that give ghc a 64 MB
+  # allocation area (`+RTS -A64m -RTS`) whenever it compiles modules in
+  # parallel: `-j`, `-jN` with N > 1, or cabal's `-jsem`.  With `-jN` every
+  # minor GC stops all N capabilities, and the small default nursery makes
+  # those GCs very frequent; a large one cut JuicyPixels' `-O1 -j4` build by
+  # 22% (aarch64-darwin) and 30% (x86_64-linux).  The cost is 64 MB of
+  # resident memory per capability.
+  #
+  # It goes in the wrapper rather than in `ghc-options` because those reach
+  # cabal's configure flags and so the UnitId hash; RTS flags change neither
+  # the UnitId nor ghc's output.  ghc is linked with `-rtsopts=all`, so it
+  # accepts them on the command line.  They come before the caller's
+  # arguments, so an explicit `+RTS -A… -RTS` from the caller still wins.
+  # Invocations without `-j` (`--info`, `--numeric-version`, one-shot `-c`,
+  # `-j1`) are passed through unchanged.
+  #
+  # Cabal (`runGHCWithResponseFile`, for GHC >= 9.4) hands ghc its arguments,
+  # `-jN` included, as `@<file>`, one argument per line, so `@` arguments are
+  # read as well.  The snippet is one line with no single quote, as it is
+  # passed to makeWrapper in single quotes.
+  ghcParallelRtsWrapperArgs =
+    let snippet = lib.concatStrings [
+      "hsnixGhcRts=; "
+      ''hsnixGhcJ() { case "$1" in -j|-j[2-9]|-j[1-9][0-9]*|-jsem) hsnixGhcRts="+RTS -A64m -RTS";; esac; }; ''
+      ''for a in "$@"; do hsnixGhcJ "$a"; ''
+      ''case "$a" in @*) [ -r "''${a#@}" ] && while IFS= read -r l; do hsnixGhcJ "$l"; done < "''${a#@}";; esac; ''
+      ''[ -z "$hsnixGhcRts" ] || break; done''
+    ];
+    in "--run '${snippet}' --add-flags '$hsnixGhcRts'";
+
   # Takes a version number, module or list of modules (for cabalProject)
   # and converts it to an list of project modules.  This allows
   # the use of "1.0.0.0" or { version = "1.0.0.0"; ... }

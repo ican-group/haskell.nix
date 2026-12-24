@@ -35,7 +35,6 @@ runCommand "generated-light-check-${compiler-nix-name}" {
   #     copy where the full build also has it.  Known, intentional asymmetries
   #     (NOT failures, so not checked here):
   #       * full-only:  includes/ghcplatform.h  (lib:ghc doesn't need it)
-  #       * light-only: ghc-boot GHC/Version.hs (full build drops it — `.hss` typo)
   ( cd "$light" && find . -type f | sed 's#^\./##' ) | while read -r f; do
     if [ -e "$full/$f" ] && ! cmp -s "$light/$f" "$full/$f"; then
       echo "DIFF: $f"

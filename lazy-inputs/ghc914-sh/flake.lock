@@ -3,11 +3,11 @@
     "ghc914-sh": {
       "flake": false,
       "locked": {
-        "lastModified": 1797289397,
-        "narHash": "sha256-dBI96JhekOEktZ10Ikscp1ziLVxxs6VUHigQYZp1k28=",
+        "lastModified": 1797856532,
+        "narHash": "sha256-pfvLZgpW0kEzMYaf28Uob6ZxiYo97VKjfC4xS1ZYSM8=",
         "ref": "stable-ghc-9.14-hn",
-        "rev": "5e7ebe3a0b880e25adb7ba29cdcf68a2cfdfadd8",
-        "revCount": 68818,
+        "rev": "6cb2ead1dee5cbf172ede7bfb84dbfbf2d717a7c",
+        "revCount": 68819,
         "type": "git",
         "url": "https://github.com/stable-haskell/ghc"
       },

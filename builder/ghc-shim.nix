@@ -12,6 +12,10 @@
 #     workaround), and wrap `ghc` / `ghc-<v>` with `-B<topdir>` so
 #     ghc uses the patched settings.
 #
+#   * Every platform: wrap `ghc` / `ghc-<v>` so a parallel build
+#     (`-jN`, `-jsem`) runs with `+RTS -A64m -RTS`.  See
+#     `haskellLib.ghcParallelRtsWrapperArgs`.
+#
 #   * native-musl ghc ≥ 9.10: lndir topdir into the shim, wrap ghc
 #     binaries with `-B<topdir>`, and add unprefixed aliases for
 #     `unlit` and `ghc-iserv[-dyn|-prof]`.  Mirrors v1's
@@ -43,6 +47,13 @@
   # notably `git` for `source-repository-package` — from loading
   # musl libs and crashing.
   extraLibraryPaths ? []
+, # Only wrap `ghc` with the parallel-build RTS flags, on every platform:
+  # no topdir mirror, `-B`, settings patch or `LD_LIBRARY_PATH`.  For a
+  # compiler a slice finds on PATH, which master ran unwrapped.  The
+  # native-musl `LD_LIBRARY_PATH` would reach every program ghc runs, and a
+  # glibc `-pgmF` preprocessor that loads musl's libstdc++ segfaults
+  # (test/build-tool-ghc-lib's ghc-lib-gen on ghc914-sh musl64).
+  rtsFlagsOnly ? false
 }:
 
 let
@@ -56,9 +67,9 @@ let
   nativeMuslNeedsAliases =
     haskellLib.isNativeMusl
     && builtins.compareVersions ghc.version "9.10" >= 0;
-  needsLibShim =
-    stdenv.hostPlatform.isGhcjs
-    || haskellLib.isNativeMusl;
+  ghcjsShim = !rtsFlagsOnly && stdenv.hostPlatform.isGhcjs;
+  nativeMuslShim = !rtsFlagsOnly && !ghcjsShim && haskellLib.isNativeMusl;
+  needsLibShim = ghcjsShim || nativeMuslShim;
 
   # Mirror the real ghc's libdir tree into the shim and leave three shell
   # variables behind for the branch that uses it:
@@ -68,6 +79,13 @@ let
   #   settingsRel  the TARGET libdir, relative to $out -- this is where
   #                `settings` actually lives.
   #   ghcTop       the source topdir that was mirrored.
+  #
+  # `$topdir/../bin` is mirrored too, when there is one: GHC finds `unlit`
+  # relative to the topdir (settings: `$topdir/../bin/unlit`), and `-B` moves
+  # the topdir into the shim.  ghc914-sh keeps `unlit` and the `ghc-iserv`
+  # programs in `lib/bin`; without the mirror a native-musl ghc914-sh slice
+  # fails on its first literate module ("Literate pre-processor: could not
+  # execute: `…-shim/lib/ghc-9.14/../bin/unlit'").
   #
   # Why topdir and not just `--print-libdir`: on a stable-haskell
   # multi-target GHC that flag answers with the TARGET-resolved directory
@@ -95,21 +113,25 @@ let
     settingsRel=''${ghcLib#${ghc}/}
     mkdir -p "$out/$libRel"
     lndir -silent "$ghcTop" "$out/$libRel"
+    if [ -d "$ghcTop/../bin" ] && [ "$libRel" != lib ]; then
+      mkdir -p "$out/$libRel/../bin"
+      lndir -silent "$ghcTop/../bin" "$out/$libRel/../bin"
+    fi
   '';
 in
 
 pkgsBuildBuild.runCommand "${ghc.name}-shim" {
   preferLocalBuild = true;
-  nativeBuildInputs = lib.optionals needsLibShim [
-    (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir)
-    pkgsBuildBuild.makeWrapper
-  ];
+  # makeWrapper for every shim: `ghc` always gets the parallel-build RTS
+  # flags (`haskellLib.ghcParallelRtsWrapperArgs`).
+  nativeBuildInputs = [ pkgsBuildBuild.makeWrapper ]
+    ++ lib.optional needsLibShim (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir);
   passthru = {
     inherit (ghc) version meta;
     inherit targetPrefix;
   };
 } (
-  (if stdenv.hostPlatform.isGhcjs then ''
+  (if ghcjsShim then ''
     ${mirrorTopdir}
     settingsFile="$out/$settingsRel/settings"
     if [ -L "$settingsFile" ]; then
@@ -131,7 +153,7 @@ pkgsBuildBuild.runCommand "${ghc.name}-shim" {
       base=$(basename "$f")
       case "$base" in
         ${ghcBin}|${ghcBin}-${ghc.version})
-          makeWrapper "$f" "$out/bin/$base" --add-flags "-B$out/$libRel"
+          makeWrapper "$f" "$out/bin/$base" ${haskellLib.ghcParallelRtsWrapperArgs} --add-flags "-B$out/$libRel"
           ;;
         *)
           ln -s "$f" "$out/bin/$base"
@@ -139,13 +161,13 @@ pkgsBuildBuild.runCommand "${ghc.name}-shim" {
       esac
     done
   ''
-  else if haskellLib.isNativeMusl then ''
+  else if nativeMuslShim then ''
     ${mirrorTopdir}
     for f in ${ghc}/bin/*; do
       base=$(basename "$f")
       case "$base" in
         ${ghcBin}|${ghcBin}-${ghc.version})
-          makeWrapper "$f" "$out/bin/$base" --add-flags "-B$out/$libRel" ${
+          makeWrapper "$f" "$out/bin/$base" ${haskellLib.ghcParallelRtsWrapperArgs} --add-flags "-B$out/$libRel" ${
             lib.concatMapStringsSep " "
               (p: "--prefix LD_LIBRARY_PATH : ${p}")
               extraLibraryPaths
@@ -172,7 +194,14 @@ pkgsBuildBuild.runCommand "${ghc.name}-shim" {
     mkdir -p $out/bin
     for f in ${ghc}/bin/*; do
       base=$(basename "$f")
-      ln -s "$f" "$out/bin/$base"
+      case "$base" in
+        ${ghcBin}|${ghcBin}-${ghc.version})
+          makeWrapper "$f" "$out/bin/$base" ${haskellLib.ghcParallelRtsWrapperArgs}
+          ;;
+        *)
+          ln -s "$f" "$out/bin/$base"
+          ;;
+      esac
     done
   '')
   + lib.optionalString (targetPrefix != "") ''

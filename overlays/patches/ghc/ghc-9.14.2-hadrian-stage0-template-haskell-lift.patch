@@ -1,0 +1,53 @@
+--- a/hadrian/src/Settings/Default.hs
++++ b/hadrian/src/Settings/Default.hs
+@@ -80,6 +80,13 @@
+ stage0Packages :: Action [Package]
+ stage0Packages = do
+     cross <- flag CrossCompiling
++    -- A 9.14 boot compiler already has template-haskell-lift, and in 9.14.2
++    -- its containers and text depend on it.  Hadrian reuses the boot
++    -- compiler's containers in stage 0, so building template-haskell-lift
++    -- from the tree as well gives two units of it and the build fails
++    -- (#28273).  Only build it (and text and parsec, which need it) when the
++    -- boot compiler is too old to have it.
++    bootHasThLift <- (>= (914 :: Int)) . read <$> ghcCanonVersion
+     return $ [ cabalSyntax
+              , cabal
+              , compiler
+@@ -102,14 +109,10 @@
+              , hpcBin
+              , hsc2hs
+              , osString -- new library not yet present for boot compilers
+-             , parsec -- depends on text
+              , process -- depends on filepath
+              , runGhc
+              , semaphoreCompat -- depends on
+-             , text -- depends on thLift
+              , time -- depends on win32
+-             , thLift -- new library not yet present for boot compilers
+-             , thQuasiquoter -- new library not yet present for boot compilers
+              , unlit
+              , if windowsHost then win32 else unix
+              -- We must use the in-tree `Win32` as the version
+@@ -119,6 +122,12 @@
+              -- that confused Hadrian, so we must make those a stage0 package as well.
+              -- Once we drop `Win32`/`unix` it should be possible to drop those too.
+              ]
++          ++ [ p | not bootHasThLift
++                 , p <- [ parsec -- depends on text
++                        , text -- depends on thLift
++                        , thLift -- new library not yet present for boot compilers < 9.14
++                        , thQuasiquoter -- new library not yet present for boot compilers < 9.14
++                        ] ]
+           ++ [ terminfo | not windowsHost, not cross ]
+           ++ [ timeout  | windowsHost                ]
+ 
+@@ -173,6 +182,8 @@
+         , stm
+         , templateHaskell
+         , text
++        , thLift
++        , thQuasiquoter
+         , transformers
+         , unlit
+         , xhtml

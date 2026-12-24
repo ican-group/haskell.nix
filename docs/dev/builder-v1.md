@@ -161,11 +161,6 @@ either.  An instantiated Backpack unit uses the hash of the indefinite
 one.  An `--ipid` in the component's `configureFlags` is used instead of
 the computed one.
 
-The internal `uniqueUnitIds` option turns this off.  It is off for the
-tools GHC is built with (hadrian, alex, happy and hscolour) and for the v2
-builder's cabal-install, so that GHC and the v2 slices were not rebuilt
-for it.
-
 ## Testing & checking
 
 `haskellLib.check <comp>` wraps a test or benchmark derivation in

@@ -150,6 +150,7 @@ let
       if [[ -x "$unwrappedGhc/bin/$prg" ]]; then
         rm -f $wrappedGhc/bin/$prg
         makeWrapper $unwrappedGhc/bin/$prg $wrappedGhc/bin/$prg                           \
+          ${haskellLib.ghcParallelRtsWrapperArgs}                           \
           --add-flags '"-B$NIX_${ghcCommandCaps}_LIBDIR"'                   \
           --set "NIX_${ghcCommandCaps}"        "$wrappedGhc/bin/${ghcCommand}"     \
           --set "NIX_${ghcCommandCaps}PKG"     "$wrappedGhc/bin/${ghcCommand}-pkg" \

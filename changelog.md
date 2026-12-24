@@ -1,6 +1,56 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 19, 2026
+
+  * The nixpkgs pins `nixpkgs-unstable` and `nixpkgs-2605` are updated to
+    2026-12-17.  Everything is rebuilt.
+  * haskell.nix copies sources with `rsync --no-perms`.  rsync 3.5.1 and
+    later (3.5.2 is in the new nixpkgs) also set the mode of symlinks, and
+    on a Linux kernel older than 6.6 that fails for symlinks in /nix/store,
+    so plans of sources with symlinks (hadrian's, for one) failed to build.
+  * v1 builder: the tools GHC and the v2 slices are built with (hadrian,
+    alex, happy, hscolour and the v2 builder's cabal-install) now get the
+    unit ids of #2731 too, and the internal `uniqueUnitIds` option is gone.
+  * The `generated` output of the hadrian GHCs now has ghc-boot's
+    `GHC/Version.hs` (a `.hss` typo left it out).
+  * GHC 9.14 (hadrian builds and ghc914-sh) on aarch64-darwin:
+    `ld -dead_strip` can now remove unused code compiled with the native
+    code generator, as GHC sets subsections via symbols there and starts a
+    linker atom at each function's info table.  Based on
+    simplex-chat/haskell.nix#13, for #2735.
+  * Android (`*-android-prebuilt`): nixpkgs now uses NDK 30, whose headers
+    reject a compiler target without an API level.  The NDK clang wrapper
+    now passes `-target aarch64-linux-android<sdk>` (the API level is
+    `androidSdkVersion`), and defines `__ANDROID_API__` the same way clang
+    does for that target, so the two definitions don't clash.
+    Older NDKs (before 24, whose clang defines it differently) are left
+    as they were.  At API 29 and above that target would make clang use
+    native ELF TLS, which GHC's RTS linker can't load for Template
+    Haskell, so the wrapper passes `-femulated-tls` to keep emulated TLS
+    as before.
+  * Android with GHC 9.12 (armv7a, which uses the LLVM backend): NDK 30's
+    clang is version 21, above the newest LLVM GHC 9.12's configure
+    accepts, so GHC fell back to a bare `clang` for assembling LLVM
+    output and picked up a host clang.  GHC 9.12 now accepts LLVM up to
+    21 on Android, as 9.10 already did for its own limit.
+  * v2 builder, ghcjs: build-machine executables (two-stage build tools)
+    now get a RUNPATH for the shared C libraries they link.  With
+    nixpkgs' zlib 1.4 the zlib `.pc` file links `libz.so`, not `libz.a`,
+    and those executables could not find it when run.
+  * GHC 9.14.2 (hadrian builds) can now be booted from GHC 9.14, such as
+    nixpkgs' new `ghc9142`: hadrian builds template-haskell-lift, text
+    and parsec in stage 0 only when the boot compiler is older than 9.14
+    (GHC #28273).
+  * The ghc wrappers of both builders (and of shells) now run ghc with
+    `+RTS -A64m -RTS` when it compiles in parallel (`-j`, `-jN` with
+    N > 1, or `-jsem`, including inside cabal's `@` response files).  A
+    larger allocation area means far fewer stop-the-world minor GCs
+    across the N capabilities: a JuicyPixels library build took 25% less
+    time on x86_64-linux.  It costs 64 MB of resident memory per
+    capability.  An explicit `+RTS -A… -RTS` still wins, and unit ids are
+    unchanged.
+
 ## December 18, 2026
 
   * Evaluation no longer builds the `spdx-json` derivation when nixpkgs
