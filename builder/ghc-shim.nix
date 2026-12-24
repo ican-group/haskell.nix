@@ -73,6 +73,13 @@ let
   #                `settings` actually lives.
   #   ghcTop       the source topdir that was mirrored.
   #
+  # `$topdir/../bin` is mirrored too, when there is one: GHC finds `unlit`
+  # relative to the topdir (settings: `$topdir/../bin/unlit`), and `-B` moves
+  # the topdir into the shim.  ghc914-sh keeps `unlit` and the `ghc-iserv`
+  # programs in `lib/bin`; without the mirror a native-musl ghc914-sh slice
+  # fails on its first literate module ("Literate pre-processor: could not
+  # execute: `…-shim/lib/ghc-9.14/../bin/unlit'").
+  #
   # Why topdir and not just `--print-libdir`: on a stable-haskell
   # multi-target GHC that flag answers with the TARGET-resolved directory
   # (`$topdir/targets/<triple>/lib`), whereas `-B` wants the level above it --
@@ -99,6 +106,10 @@ let
     settingsRel=''${ghcLib#${ghc}/}
     mkdir -p "$out/$libRel"
     lndir -silent "$ghcTop" "$out/$libRel"
+    if [ -d "$ghcTop/../bin" ] && [ "$libRel" != lib ]; then
+      mkdir -p "$out/$libRel/../bin"
+      lndir -silent "$ghcTop/../bin" "$out/$libRel/../bin"
+    fi
   '';
 in
 
