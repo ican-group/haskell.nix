@@ -428,6 +428,8 @@ let
     exec "$REAL_AR" --format=gnu "''${args[@]}"
   '';
 
+  ghcPathShim = makeGhcShim { inherit ghc; rtsFlagsOnly = true; };
+
   ghcShim = makeGhcShim {
     inherit ghc ghcjsArWrapper;
     # iserv-dyn dlopens our haskell `.so` deps at TH eval time; on
@@ -754,11 +756,14 @@ stdenv.mkDerivation ({
   # every `pkgconfig-depends:` of a source goal (see `pkgConfigWithFlag`).
   #
   # An unprefixed compiler is found on PATH (cross ones get the shim through
-  # `--with-compiler=`), so put the ghc shim ahead of it: its `ghc` adds the
-  # parallel-build RTS flags (`haskellLib.ghcParallelRtsWrapperArgs`), and it
-  # mirrors the rest of the compiler's bin/, so cabal's near-compiler
-  # `ghc-pkg` lookup and the solver-tools farm below see the same tools.
-  nativeBuildInputs = lib.optional (targetPrefix == "") ghcShim
+  # `--with-compiler=`), so put an RTS-flags-only ghc shim ahead of it: its
+  # `ghc` adds the parallel-build RTS flags
+  # (`haskellLib.ghcParallelRtsWrapperArgs`), and it mirrors the rest of the
+  # compiler's bin/, so cabal's near-compiler `ghc-pkg` lookup and the
+  # solver-tools farm below see the same tools.  Not `ghcShim`: its
+  # native-musl `-B` and `LD_LIBRARY_PATH` are for a compiler cabal gets
+  # through `--with-compiler=` (see `rtsFlagsOnly` in ghc-shim.nix).
+  nativeBuildInputs = lib.optional (targetPrefix == "") ghcPathShim
     ++ [ ghc cabal-install
                         (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir) ]
     # (a build-machine slice's wrapper is in `buildMachineInputs`)

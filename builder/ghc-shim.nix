@@ -47,6 +47,13 @@
   # notably `git` for `source-repository-package` — from loading
   # musl libs and crashing.
   extraLibraryPaths ? []
+, # Only wrap `ghc` with the parallel-build RTS flags, on every platform:
+  # no topdir mirror, `-B`, settings patch or `LD_LIBRARY_PATH`.  For a
+  # compiler a slice finds on PATH, which master ran unwrapped.  The
+  # native-musl `LD_LIBRARY_PATH` would reach every program ghc runs, and a
+  # glibc `-pgmF` preprocessor that loads musl's libstdc++ segfaults
+  # (test/build-tool-ghc-lib's ghc-lib-gen on ghc914-sh musl64).
+  rtsFlagsOnly ? false
 }:
 
 let
@@ -60,9 +67,9 @@ let
   nativeMuslNeedsAliases =
     haskellLib.isNativeMusl
     && builtins.compareVersions ghc.version "9.10" >= 0;
-  needsLibShim =
-    stdenv.hostPlatform.isGhcjs
-    || haskellLib.isNativeMusl;
+  ghcjsShim = !rtsFlagsOnly && stdenv.hostPlatform.isGhcjs;
+  nativeMuslShim = !rtsFlagsOnly && !ghcjsShim && haskellLib.isNativeMusl;
+  needsLibShim = ghcjsShim || nativeMuslShim;
 
   # Mirror the real ghc's libdir tree into the shim and leave three shell
   # variables behind for the branch that uses it:
@@ -124,7 +131,7 @@ pkgsBuildBuild.runCommand "${ghc.name}-shim" {
     inherit targetPrefix;
   };
 } (
-  (if stdenv.hostPlatform.isGhcjs then ''
+  (if ghcjsShim then ''
     ${mirrorTopdir}
     settingsFile="$out/$settingsRel/settings"
     if [ -L "$settingsFile" ]; then
@@ -154,7 +161,7 @@ pkgsBuildBuild.runCommand "${ghc.name}-shim" {
       esac
     done
   ''
-  else if haskellLib.isNativeMusl then ''
+  else if nativeMuslShim then ''
     ${mirrorTopdir}
     for f in ${ghc}/bin/*; do
       base=$(basename "$f")
