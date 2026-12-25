@@ -2,6 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 import Cabal2Nix (Src, gpd2nix)
+import Control.Monad (mfilter)
 import qualified Cabal2Nix hiding (gpd2nix)
 import qualified Data.ByteString.Lazy as BSL
 import Data.Foldable (for_)
@@ -80,7 +81,9 @@ installPlanAction :: Verbosity -> ProjectConfig -> IO ()
 installPlanAction verbosity cliConfig = do
   ProjectBaseContext{distDirLayout, cabalDirLayout, projectConfig = projectConfig0, localPackages} <-
     establishProjectBaseContext verbosity cliConfig OtherCommand
-  projectConfig <- withHackageIndexState projectConfig0 <$> lookupEnv "HASKELL_NIX_HACKAGE_INDEX_STATE"
+  -- Empty is the same as unset (Nix writes a null as "").
+  projectConfig <- withHackageIndexState projectConfig0 . mfilter (not . null)
+    <$> lookupEnv "HASKELL_NIX_HACKAGE_INDEX_STATE"
 
   -- The elaborated plan (source packages), not the store-improved one: plan-nix
   -- must describe every unit, whatever the planner's own store holds.

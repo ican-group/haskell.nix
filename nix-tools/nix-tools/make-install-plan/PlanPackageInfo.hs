@@ -59,6 +59,12 @@ isSourcePackage = \case
   RemoteSourceRepoPackage _ _ -> True
   _ -> False
 
+-- | Is the package from a repository (its `.cabal` file from the index)?
+isRepoPackage :: PackageLocation a -> Bool
+isRepoPackage = \case
+  RepoTarballPackage{} -> True
+  _ -> False
+
 strings :: String -> [String] -> [J.Pair]
 strings _ [] = []
 strings k xs = [k J..= map J.String xs]
@@ -71,11 +77,25 @@ packageInfoJ loc pd =
   , "license" J..= J.String (prettyShow (PD.license pd))
   ]
     -- A Hackage metadata revision: its number, so that haskell.nix can fetch
-    -- the revised `.cabal` file (`pkg-cabal-sha256` is its hash).
+    -- the revised `.cabal` file (`pkg-cabal-sha256` is its hash).  Only for
+    -- a package from a repository, whose `.cabal` file comes from the index
+    -- (the case that writes `pkg-cabal-sha256`): a local package unpacked
+    -- with `cabal get` keeps the `x-revision` of the `.cabal` file it came
+    -- with, but is built from its own directory.
     ++ [ "pkg-cabal-revision" J..= J.String (show n)
-       | Just n <- [lookup "x-revision" (PD.customFieldsPD pd) >>= readMaybe :: Maybe Int]
+       | isRepoPackage loc
+       , Just n <- [lookup "x-revision" (PD.customFieldsPD pd) >>= readMaybe :: Maybe Int]
        , n > 0
        ]
+    -- The pkg-config names of every component the package declares, under
+    -- the plan's flags, built or not (disabled tests and benchmarks,
+    -- `buildable: False` components).  They are not build inputs (those are
+    -- each planned component's `pkgconfig-depends`): this is what
+    -- Cabal2Nix's per-package data gave before, which also covered every
+    -- declared component, and the v2 builder makes a slice's pkg-config
+    -- table from it.  The slice's cabal solves the whole package again, and
+    -- a table that left out a component's pkg-config packages could make
+    -- that solve differ from the plan's.
     ++ strings "pkgconfig-names"
       (sort (nub (concatMap (pkgconfigNames . componentBuildInfo) (PD.pkgComponents pd))))
     ++ if isSourcePackage loc
