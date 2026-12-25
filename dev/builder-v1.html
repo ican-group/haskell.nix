@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-caa503ad.js";
+            window.path_to_searchindex_js = "../searchindex-85067aee.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-dd1d8f38.js"></script>
@@ -332,10 +332,6 @@ For <code>contentAddressed</code> components the source and the plan’s id are 
 either.  An instantiated Backpack unit uses the hash of the indefinite
 one.  An <code>--ipid</code> in the component’s <code>configureFlags</code> is used instead of
 the computed one.</p>
-<p>The internal <code>uniqueUnitIds</code> option turns this off.  It is off for the
-tools GHC is built with (hadrian, alex, happy and hscolour) and for the v2
-builder’s cabal-install, so that GHC and the v2 slices were not rebuilt
-for it.</p>
 <h2 id="testing--checking"><a class="header" href="#testing--checking">Testing &amp; checking</a></h2>
 <p><code>haskellLib.check &lt;comp&gt;</code> wraps a test or benchmark derivation in
 another derivation that actually <em>runs</em> the binary and captures stdout
