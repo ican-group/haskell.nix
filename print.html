@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-85067aee.js";
+            window.path_to_searchindex_js = "searchindex-77938703.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -8594,6 +8594,28 @@ hix-shell
 <h1 id="changelog"><a href="#changelog" class="header">ChangeLog</a></h1>
 <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-25-2026"><a class="header" href="#december-25-2026">December 25, 2026</a></h2>
+<ul>
+<li>nix-tools and nix-tools-sh <code>make-install-plan</code> write more into
+<code>plan.json</code>, so that haskell.nix can read everything it needs from it
+(see the committed plans work): for each unit its <code>build-type</code>,
+<code>cabal-version</code>, <code>license</code>, pkg-config names and Hackage revision
+(<code>pkg-cabal-revision</code>); per component its <code>extra-libraries</code>,
+<code>frameworks</code> and <code>pkgconfig-depends</code>; and for local and
+<code>source-repository-package</code> packages their source fields, package
+files and every component’s <code>build-depends</code>.  A unit’s
+<code>configure-args</code> now hold only what the project’s configuration
+chose (<code>--enable-X</code>/<code>--disable-X</code>, <code>--ghc-option=</code> and other
+<code>--PROG-option=</code>, <code>--configure-option=</code>, <code>--extra-...-dirs=</code>, …):
+<code>--dependency=</code>, <code>--flags=</code>, <code>--cid=</code>, <code>--package-db=</code>, <code>--with-PROG=</code>
+and the install directories follow from the plan and are left out
+(nothing in haskell.nix reads them), which halves a <code>plan.json</code>.
+<code>make-install-plan</code> also takes a Hackage index-state from
+<code>HASKELL_NIX_HACKAGE_INDEX_STATE</code>, which applies when the project
+leaves Hackage at <code>HEAD</code> and keeps the project’s index-states for its
+other repositories.  haskell.nix uses the pinned nix-tools releases,
+so nothing changes until they are released and repinned.</li>
+</ul>
 <h2 id="december-19-2026"><a class="header" href="#december-19-2026">December 19, 2026</a></h2>
 <ul>
 <li>The nixpkgs pins <code>nixpkgs-unstable</code> and <code>nixpkgs-2605</code> are updated to
