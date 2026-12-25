@@ -1,6 +1,28 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 25, 2026
+
+  * nix-tools and nix-tools-sh `make-install-plan` write more into
+    `plan.json`, so that haskell.nix can read everything it needs from it
+    (see the committed plans work): for each unit its `build-type`,
+    `cabal-version`, `license`, pkg-config names and Hackage revision
+    (`pkg-cabal-revision`); per component its `extra-libraries`,
+    `frameworks` and `pkgconfig-depends`; and for local and
+    `source-repository-package` packages their source fields, package
+    files and every component's `build-depends`.  A unit's
+    `configure-args` now hold only what the project's configuration
+    chose (`--enable-X`/`--disable-X`, `--ghc-option=` and other
+    `--PROG-option=`, `--configure-option=`, `--extra-...-dirs=`, ...):
+    `--dependency=`, `--flags=`, `--cid=`, `--package-db=`, `--with-PROG=`
+    and the install directories follow from the plan and are left out
+    (nothing in haskell.nix reads them), which halves a `plan.json`.
+    `make-install-plan` also takes a Hackage index-state from
+    `HASKELL_NIX_HACKAGE_INDEX_STATE`, which applies when the project
+    leaves Hackage at `HEAD` and keeps the project's index-states for its
+    other repositories.  haskell.nix uses the pinned nix-tools releases,
+    so nothing changes until they are released and repinned.
+
 ## December 19, 2026
 
   * The nixpkgs pins `nixpkgs-unstable` and `nixpkgs-2605` are updated to
