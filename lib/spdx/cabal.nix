@@ -12,8 +12,8 @@ let
           license-map.LicenseRef-OtherLicense;
 in license:
 let
-  licenses = spdx.compound-expression license;
-in if licenses == []
+  licenses = spdx.licenses license;
+in if licenses == null
    then otherLicenseWarning license
    else map (lic: license-map.${lic} or (otherLicenseWarning lic))
-            (pkgs.lib.unique (head licenses)._1)
+            (pkgs.lib.unique licenses)

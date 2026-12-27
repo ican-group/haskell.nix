@@ -1,6 +1,16 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 28, 2026
+
+  * A component's `meta.license` now has every license of an SPDX
+    expression that uses `WITH` or parentheses.  `X WITH Y` stopped
+    evaluation with `expected a list but found a string`, `WITH` inside
+    parentheses gave `LicenseRef-OtherLicense`, and licenses after a
+    closing parenthesis (`(A OR B) AND C`) were left out.  A license that
+    is not a whole SPDX expression now gives `LicenseRef-OtherLicense`
+    (with a warning) instead of the licenses parsed before the bad part.
+
 ## December 27, 2026
 
   * Projects for an Android host get `constraints: network <4.0.0.0 ||

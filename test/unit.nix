@@ -91,6 +91,8 @@ let
     (pkgs.runCommand "haskell-nix-license-check" {
       meta.license = haskellLib.cabalToNixpkgsLicense lic;
     } "touch $out").drvPath).success;
+
+  spdx = import ../lib/spdx/parser.nix;
 in
 lib.runTests {
   # Which `source-repository-package` locations are fetched over ssh with
@@ -169,6 +171,71 @@ lib.runTests {
   testLicenseNoneIsNamed = {
     expr = map (l: l.shortName) (haskellLib.cabalToNixpkgsLicense "NONE");
     expected = [ "NONE" ];
+  };
+
+  # The SPDX license expression parser (lib/spdx/parser.nix): the licenses in
+  # an expression, or null when the whole string is not one.
+  testSpdxLicenses = {
+    expr = map spdx.licenses [
+      "blah"
+      "blah+"
+      "LicenseRef-blah"
+      "DocumentRef-beep:LicenseRef-boop"
+      "GPL-2.0-or-later"
+      "(blah)"
+      "beep OR boop"
+      "beep AND boop"
+      "beep WITH boop"
+      "beep AND (boop OR blap)"
+      "(beep AND ((boop OR ((blap)))))"
+      "MIT AND GPL-2.0-only WITH Classpath-exception-2.0"
+      "GPL-2.0-only WITH Classpath-exception-2.0 OR MIT"
+      "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      # As Cabal shows it for no-recursion-0.4.0.1.
+      "(AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary)"
+    ];
+    expected = [
+      [ "blah" ]
+      [ "blah+" ]
+      [ "LicenseRef-blah" ]
+      [ "DocumentRef-beep:LicenseRef-boop" ]
+      [ "GPL-2.0-or-later" ]
+      [ "blah" ]
+      [ "beep" "boop" ]
+      [ "beep" "boop" ]
+      [ "beep" ]
+      [ "beep" "boop" "blap" ]
+      [ "beep" "boop" "blap" ]
+      [ "MIT" "GPL-2.0-only" ]
+      [ "GPL-2.0-only" "MIT" ]
+      [ "MIT" "Apache-2.0" "BSD-3-Clause" ]
+      [ "AGPL-3.0-only" "LicenseRef-proprietary" ]
+    ];
+  };
+  # Only a whole expression is accepted: not a partly parsed one, and not
+  # characters outside SPDX's idstring (letters, digits, `-` and `.`).
+  testSpdxNotLicenses = {
+    expr = map spdx.licenses [
+      "$@#!$"
+      "LicenseRef-$@#!$"
+      "MIT\\foo"
+      "MIT OR Apache-2.0 garbage"
+      "MIT AND"
+      "(MIT"
+      "MIT)"
+      ""
+    ];
+    expected = [ null null null null null null null null ];
+  };
+  testLicenseWithException = {
+    expr = map (l: l.spdxId)
+      (haskellLib.cabalToNixpkgsLicense "GPL-2.0-only WITH Classpath-exception-2.0");
+    expected = [ "GPL-2.0-only" ];
+  };
+  testLicenseParenthesizedThenAnd = {
+    expr = map (l: l.spdxId)
+      (haskellLib.cabalToNixpkgsLicense "(MIT OR Apache-2.0) AND BSD-3-Clause");
+    expected = [ "MIT" "Apache-2.0" "BSD-3-Clause" ];
   };
 
   # The stack quirk's old-version constraints (`pantry <0.9`, ...) must not
