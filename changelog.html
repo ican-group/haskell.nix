@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-77938703.js";
+            window.path_to_searchindex_js = "searchindex-62e0525e.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -176,6 +176,15 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-27-2026"><a class="header" href="#december-27-2026">December 27, 2026</a></h2>
+<ul>
+<li>Projects for an Android host get `constraints: network &lt;4.0.0.0 ||
+<blockquote>
+<p>4.0.1.0<code>: those network releases fail to build there (</code>Variable not in scope: size_sa_family_t`).  The solver picks an
+earlier network, or a later release that has the fix.</p>
+</blockquote>
+</li>
+</ul>
 <h2 id="december-25-2026"><a class="header" href="#december-25-2026">December 25, 2026</a></h2>
 <ul>
 <li>nix-tools and nix-tools-sh <code>make-install-plan</code> write more into
