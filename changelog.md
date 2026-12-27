@@ -3,13 +3,21 @@ that will impact users.
 
 ## December 28, 2026
 
-  * A component's `meta.license` now has every license of an SPDX
-    expression that uses `WITH` or parentheses.  `X WITH Y` stopped
-    evaluation with `expected a list but found a string`, `WITH` inside
-    parentheses gave `LicenseRef-OtherLicense`, and licenses after a
-    closing parenthesis (`(A OR B) AND C`) were left out.  A license that
-    is not a whole SPDX expression now gives `LicenseRef-OtherLicense`
-    (with a warning) instead of the licenses parsed before the bad part.
+  * A component's `meta.license` for a compound SPDX license (`AND`, `OR`,
+    `WITH`, or a `+` that is not part of an SPDX id like `GPL-2.0+`) is now
+    a nixpkgs license expression (`lib.licenses.OR`, `AND`, `WITH`, `PLUS`)
+    when the nixpkgs in use has them (26.05 does), so check-meta knows that `OR` is a choice: a
+    package licensed `MIT OR LicenseRef-commercial` is free.  It used to be
+    a list of every license, which check-meta reads as licenses that all
+    apply.  Code that reads `meta.license` as a list should use
+    `lib.toList` and handle these expressions, as for nixpkgs' own
+    packages; a single license is still a one element list.  `X WITH Y`
+    used to stop evaluation with `expected a list but found a string`,
+    `WITH` inside parentheses gave `LicenseRef-OtherLicense`, and licenses
+    after a closing parenthesis (`(A OR B) AND C`) were left out.  A
+    license that is not a whole SPDX expression gives
+    `LicenseRef-OtherLicense` (with a warning) instead of the licenses
+    parsed before the bad part.
 
 ## December 27, 2026
 

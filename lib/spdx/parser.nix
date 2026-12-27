@@ -62,26 +62,37 @@ in with builtins; rec {
       idstring
     ];
 
-  simple-expression = choice [ license-ref
-                               (chain [ idstring (string "+") ])
-                               idstring
-                             ];
+  # A license: `{ id; plus; }`, `plus` being whether it ends in `+` (a
+  # LicenseRef cannot).
+  simple-expression = choice [
+    (s: map (r: pair { id = r._1; plus = false; } r._2) (license-ref s))
+    (s: let result = idstring s;
+        in if result == []
+           then []
+           else let r = head result;
+                    plus = string "+" r._2;
+                in if plus == []
+                   then [ (pair { id = r._1; plus = false; } r._2) ]
+                   else [ (pair { id = r._1; plus = true; } (head plus)._2) ])
+  ];
 
-  # A license, with or without an exception, or a parenthesized expression,
-  # as a list of the licenses in it.  The exception is dropped.
+  # A license with or without an exception (`{ license; exception; }`), or a
+  # parenthesized expression.
   atom = choice [
     (s: let result = simple-expression s;
         in if result == []
            then []
            else let r = head result;
-                    exception = chain [ (string " WITH ") idstring ] r._2;
-                in [ (pair [ r._1 ]
-                           (if exception == [] then r._2 else (head exception)._2)) ]
-    )
+                    withOp = string " WITH " r._2;
+                    exception = if withOp == [] then [] else idstring (head withOp)._2;
+                in if exception == []
+                   then result
+                   else [ (pair { license = r._1; exception = (head exception)._1; }
+                                (head exception)._2) ])
     (s: let openParen = string "(" s;
         in if openParen == []
            then []
-           else let result = compound-expression (head openParen)._2;
+           else let result = or-expression (head openParen)._2;
                 in if result == []
                    then []
                    else let r = head result;
@@ -91,30 +102,36 @@ in with builtins; rec {
                            else [ (pair r._1 (head closeParen)._2) ])
   ];
 
-  # Atoms joined by AND or OR, as a list of all their licenses.  Whether a
-  # license is required (AND) or a choice (OR) is not kept.  When an operator
-  # is not followed by an expression only the part before it is parsed.
-  compound-expression = s:
-    let result = atom s;
+  # One or more `p` separated by `sep`, as a list.  A `sep` not followed by
+  # a `p` is left unparsed.
+  sepBy1 = p: sep: s:
+    let more = items: rest:
+          let afterSep = sep rest;
+              item = if afterSep == [] then [] else p (head afterSep)._2;
+          in if item == []
+             then pair items rest
+             else more (items ++ [ (head item)._1 ]) (head item)._2;
+        result = p s;
     in if result == []
        then []
-       else let r = head result;
-                operator = choice [ (string " AND ")
-                                    (string " OR ")
-                                  ]
-                                  r._2;
-                rest = if operator == []
-                       then []
-                       else compound-expression (head operator)._2;
-            in if rest == []
-               then result
-               else let r' = head rest;
-                    in [ (pair (r._1 ++ r'._1) r'._2) ];
+       else [ (more [ (head result)._1 ] (head result)._2) ];
 
-  # The licenses in a whole license expression, or null when the string is
+  # Operands joined by an operator, as `{ operator; operands; }` when there
+  # is more than one.
+  joined = operator: p: s:
+    map (r: if length r._1 == 1
+            then pair (head r._1) r._2
+            else pair { inherit operator; operands = r._1; } r._2)
+        (sepBy1 p (string " ${operator} ") s);
+
+  # WITH binds tighter than AND, and AND tighter than OR.
+  and-expression = joined "AND" atom;
+  or-expression = joined "OR" and-expression;
+
+  # The parse tree of a whole license expression, or null when the string is
   # not one.
-  licenses = s:
-    let result = compound-expression s;
+  expression = s:
+    let result = or-expression s;
     in if result == [] || (head result)._2 != ""
        then null
        else (head result)._1;

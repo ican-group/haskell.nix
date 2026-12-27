@@ -93,6 +93,11 @@ let
     } "touch $out").drvPath).success;
 
   spdx = import ../lib/spdx/parser.nix;
+  # A parse tree with every operator in parentheses.
+  showSpdx = e:
+    if e ? operator then "(${lib.concatMapStringsSep " ${e.operator} " showSpdx e.operands})"
+    else if e ? exception then "(${showSpdx e.license} WITH ${e.exception})"
+    else "${e.id}${lib.optionalString e.plus "+"}";
 in
 lib.runTests {
   # Which `source-repository-package` locations are fetched over ssh with
@@ -173,10 +178,11 @@ lib.runTests {
     expected = [ "NONE" ];
   };
 
-  # The SPDX license expression parser (lib/spdx/parser.nix): the licenses in
-  # an expression, or null when the whole string is not one.
-  testSpdxLicenses = {
-    expr = map spdx.licenses [
+  # The SPDX license expression parser (lib/spdx/parser.nix), its parse
+  # trees shown with every operator in parentheses: WITH binds tighter than
+  # AND, and AND tighter than OR.
+  testSpdxExpression = {
+    expr = map (e: showSpdx (spdx.expression e)) [
       "blah"
       "blah+"
       "LicenseRef-blah"
@@ -188,6 +194,9 @@ lib.runTests {
       "beep WITH boop"
       "beep AND (boop OR blap)"
       "(beep AND ((boop OR ((blap)))))"
+      "a AND b AND c"
+      "a OR b AND c"
+      "a AND b OR c"
       "MIT AND GPL-2.0-only WITH Classpath-exception-2.0"
       "GPL-2.0-only WITH Classpath-exception-2.0 OR MIT"
       "(MIT OR Apache-2.0) AND BSD-3-Clause"
@@ -195,27 +204,30 @@ lib.runTests {
       "(AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary)"
     ];
     expected = [
-      [ "blah" ]
-      [ "blah+" ]
-      [ "LicenseRef-blah" ]
-      [ "DocumentRef-beep:LicenseRef-boop" ]
-      [ "GPL-2.0-or-later" ]
-      [ "blah" ]
-      [ "beep" "boop" ]
-      [ "beep" "boop" ]
-      [ "beep" ]
-      [ "beep" "boop" "blap" ]
-      [ "beep" "boop" "blap" ]
-      [ "MIT" "GPL-2.0-only" ]
-      [ "GPL-2.0-only" "MIT" ]
-      [ "MIT" "Apache-2.0" "BSD-3-Clause" ]
-      [ "AGPL-3.0-only" "LicenseRef-proprietary" ]
+      "blah"
+      "blah+"
+      "LicenseRef-blah"
+      "DocumentRef-beep:LicenseRef-boop"
+      "GPL-2.0-or-later"
+      "blah"
+      "(beep OR boop)"
+      "(beep AND boop)"
+      "(beep WITH boop)"
+      "(beep AND (boop OR blap))"
+      "(beep AND (boop OR blap))"
+      "(a AND b AND c)"
+      "(a OR (b AND c))"
+      "((a AND b) OR c)"
+      "(MIT AND (GPL-2.0-only WITH Classpath-exception-2.0))"
+      "((GPL-2.0-only WITH Classpath-exception-2.0) OR MIT)"
+      "((MIT OR Apache-2.0) AND BSD-3-Clause)"
+      "((AGPL-3.0-only WITH Universal-FOSS-exception-1.0) OR LicenseRef-proprietary)"
     ];
   };
   # Only a whole expression is accepted: not a partly parsed one, and not
   # characters outside SPDX's idstring (letters, digits, `-` and `.`).
-  testSpdxNotLicenses = {
-    expr = map spdx.licenses [
+  testSpdxNotExpression = {
+    expr = map spdx.expression [
       "$@#!$"
       "LicenseRef-$@#!$"
       "MIT\\foo"
@@ -227,14 +239,51 @@ lib.runTests {
     ];
     expected = [ null null null null null null null null ];
   };
-  testLicenseWithException = {
-    expr = map (l: l.spdxId)
-      (haskellLib.cabalToNixpkgsLicense "GPL-2.0-only WITH Classpath-exception-2.0");
-    expected = [ "GPL-2.0-only" ];
+  # A compound license is a nixpkgs license expression, so check-meta knows
+  # that OR is a choice: a package is free when one of the choices is.
+  testLicenseOrWithUnfreeChoiceEvaluates = {
+    expr = map licenseEvaluates [
+      "MIT OR LicenseRef-commercial"
+      "(AGPL-3.0-only WITH Universal-FOSS-exception-1.0 OR LicenseRef-proprietary)"
+      "GPL-2.0-only WITH Classpath-exception-2.0"
+      "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      "MIT OR NONE"
+    ];
+    expected = [ true true true true true ];
   };
-  testLicenseParenthesizedThenAnd = {
-    expr = map (l: l.spdxId)
-      (haskellLib.cabalToNixpkgsLicense "(MIT OR Apache-2.0) AND BSD-3-Clause");
+  testLicenseAndWithUnfreePartIsRefused = {
+    expr = map licenseEvaluates [
+      "MIT AND LicenseRef-commercial"
+      "MIT AND (CC-BY-NC-4.0 OR NONE)"
+    ];
+    expected = [ false false ];
+  };
+  # The expression is kept: nixpkgs gives back the SPDX expression (with a
+  # WITH in parentheses), unknown ids included.
+  testLicenseExpressionToSPDX = {
+    expr = map (e: lib.licenses.toSPDX (haskellLib.cabalToNixpkgsLicense e)) [
+      "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      "GPL-2.0-only WITH Classpath-exception-2.0 OR LicenseRef-commercial"
+      "EUPL-1.1+"
+    ];
+    expected = [
+      "(MIT OR Apache-2.0) AND BSD-3-Clause"
+      "(GPL-2.0-only WITH Classpath-exception-2.0) OR LicenseRef-commercial"
+      "EUPL-1.1+"
+    ];
+  };
+  # A single license is a one element list, as it always was (`GPL-2.0+` is
+  # an SPDX id of its own).
+  testLicenseSingleIsList = {
+    expr = map (e: map (l: l.spdxId) (haskellLib.cabalToNixpkgsLicense e)) [ "MIT" "GPL-2.0+" ];
+    expected = [ [ "MIT" ] [ "GPL-2.0+" ] ];
+  };
+  # With a nixpkgs that has no license expressions, every license in the
+  # expression is in a list.
+  testLicenseWithoutExpressions = {
+    expr = map (l: l.spdxId) (import ../lib/spdx/cabal.nix
+      (pkgs // { lib = lib // { licenses = removeAttrs lib.licenses [ "OR" ]; }; })
+      "(MIT OR Apache-2.0) AND BSD-3-Clause WITH x");
     expected = [ "MIT" "Apache-2.0" "BSD-3-Clause" ];
   };
 
