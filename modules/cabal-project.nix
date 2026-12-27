@@ -376,6 +376,18 @@ in {
           }
       '';
     })
+    # Android host: network 4.0.0.0 and 4.0.1.0 do not build.
+    # Network/Socket/Types/SockAddr.hs uses `size_sa_family_t` under
+    # `#ifdef linux_HOST_OS`, which GHC's CPP defines for Android, but
+    # Network/Socket/Cbits.hsc only defines it under `linux_HOST_OS` as hsc2hs
+    # sees it, and Cabal gives hsc2hs `android_HOST_OS` instead.  Only the
+    # broken releases are excluded, so a fixed one is picked up again without
+    # a change here.
+    (lib.mkIf pkgs.stdenv.hostPlatform.isAndroid {
+      cabalProjectLocal = lib.mkBefore ''
+        constraints: network <4.0.0.0 || >4.0.1.0
+      '';
+    })
     # wasm 9.12+: real wasm-ghc reports `target RTS linker only
     # supports shared libraries: YES` and no `Support shared
     # libraries` field at all.  cabal interprets the absence of

@@ -1,6 +1,13 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 27, 2026
+
+  * Projects for an Android host get `constraints: network <4.0.0.0 ||
+    >4.0.1.0`: those network releases fail to build there
+    (`Variable not in scope: size_sa_family_t`).  The solver picks an
+    earlier network, or a later release that has the fix.
+
 ## December 25, 2026
 
   * nix-tools and nix-tools-sh `make-install-plan` write more into
