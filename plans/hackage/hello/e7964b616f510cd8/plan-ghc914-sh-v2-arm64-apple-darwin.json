@@ -1,0 +1,340 @@
+{
+  "arch": "aarch64",
+  "cabal-lib-version": "3.19.0.0",
+  "cabal-version": "3.19.0.0",
+  "compiler-id": "ghc-9.14",
+  "haskell-nix": {
+    "compiler-nix-name": "ghc914-sh",
+    "fingerprint": {
+      "imports": null,
+      "packages": null,
+      "pkgconfig": {},
+      "project": "e7964b616f510cd8eaba7a6ffa0b542bd99899b6c436e1fd67b061652b69b3d2"
+    },
+    "format": 2,
+    "index-state": "2026-12-27T02:25:00Z",
+    "platform": "arm64-apple-darwin"
+  },
+  "install-plan": [
+    {
+      "depends": [
+        "ghc-internal-9.1400.0-9c1674dee53237e09f7c884b6a80181e63d9731caff7e559c1dfd4374d2dd6ee",
+        "ghc-prim-0.13.1-493520f455461f3de52d82cf9252b170302134f47eff805aa724a7741c63fb89"
+      ],
+      "id": "base-4.22.1.0-4937037331eb039976278356eb439eba8bf79bd0e2f9b6be8c86e4d0f7700388",
+      "machine": "host",
+      "pkg-name": "base",
+      "pkg-version": "4.22.1.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d"
+      ],
+      "id": "ghc-internal-9.1400.0-9c1674dee53237e09f7c884b6a80181e63d9731caff7e559c1dfd4374d2dd6ee",
+      "machine": "host",
+      "pkg-name": "ghc-internal",
+      "pkg-version": "9.1400.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "ghc-internal-9.1400.0-9c1674dee53237e09f7c884b6a80181e63d9731caff7e559c1dfd4374d2dd6ee"
+      ],
+      "id": "ghc-prim-0.13.1-493520f455461f3de52d82cf9252b170302134f47eff805aa724a7741c63fb89",
+      "machine": "host",
+      "pkg-name": "ghc-prim",
+      "pkg-version": "0.13.1",
+      "type": "pre-existing"
+    },
+    {
+      "benchmark-args": [
+        "bench"
+      ],
+      "build-args": [
+        "build"
+      ],
+      "build-type": "Simple",
+      "cabal-version": "1.6",
+      "components": {
+        "exe:hello": {
+          "bin-file": "/store/host/aarch64-apple-darwin/bin/hello",
+          "depends": [
+            "base-4.22.1.0-4937037331eb039976278356eb439eba8bf79bd0e2f9b6be8c86e4d0f7700388"
+          ],
+          "exe-depends": []
+        }
+      },
+      "configure-args": [
+        "configure",
+        "--enable-library-vanilla",
+        "--disable-library-profiling",
+        "--disable-shared",
+        "--disable-static",
+        "--disable-library-bytecode",
+        "--disable-executable-dynamic",
+        "--disable-executable-static",
+        "--disable-profiling",
+        "--disable-profiling-shared",
+        "--profiling-detail=default",
+        "--library-profiling-detail=default",
+        "--enable-optimization",
+        "--disable-debug-info",
+        "--disable-build-info",
+        "--disable-library-for-ghci",
+        "--disable-split-sections",
+        "--disable-split-objs",
+        "--disable-executable-stripping",
+        "--disable-library-stripping",
+        "--disable-tests",
+        "--disable-coverage",
+        "--disable-benchmarks",
+        "--disable-relocatable",
+        "--ghc-option=-hide-all-packages"
+      ],
+      "copy-args": [
+        "copy"
+      ],
+      "flags": {
+        "threaded": false
+      },
+      "haddock-args": [
+        "haddock"
+      ],
+      "id": "hello-1.0.0.2-8aede2b712de39e37f17919cf51653be13ac0f07bec6166e27fb3a06173b3ed3",
+      "instantiated-with": {},
+      "license": "BSD-3-Clause",
+      "machine": "host",
+      "pkg-cabal-sha256": "ba2f53117a778e3cc3a6a2969ad464d35a8a460f803f84e57c20ada0664c43ba",
+      "pkg-name": "hello",
+      "pkg-src": {
+        "repo": {
+          "type": "secure-repo",
+          "uri": "http://hackage.haskell.org/"
+        },
+        "type": "repo-tar"
+      },
+      "pkg-src-sha256": "a7c0b5a2a9e29b07f36904944e47ad6796db6af3b9431cba6b92b0bcb23bd8f4",
+      "pkg-version": "1.0.0.2",
+      "repl-args": [
+        "repl"
+      ],
+      "style": "global",
+      "test-args": [
+        "test",
+        "--log=$pkgid-$test-suite.log",
+        "--machine-log=$pkgid.log",
+        "--show-details=direct"
+      ],
+      "type": "configured"
+    },
+    {
+      "depends": [],
+      "id": "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80",
+      "machine": "host",
+      "pkg-name": "libffi-clib",
+      "pkg-version": "3.5.2",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+        "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+      ],
+      "id": "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+      "machine": "host",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+        "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+        "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+      ],
+      "id": "rts-1.0.3-l-nonthreaded-debug-136d8c3006af676d37eecae5ac5ed804f9c54ac77c97402e23c0d4ed888dbba3",
+      "machine": "host",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+        "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+        "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+      ],
+      "id": "rts-1.0.3-l-nonthreaded-nodebug-6319011e12b45e36912d81aad950bc7f899d8cad1d3a206ba5a7cbc21ad2ed37",
+      "machine": "host",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+        "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+        "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+      ],
+      "id": "rts-1.0.3-l-threaded-debug-17f34fab3d6e3b236a5daca3c9345cf9d4dbe949dd0c6ad609844fb721c935fc",
+      "machine": "host",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [
+        "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+        "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+        "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae",
+        "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+      ],
+      "id": "rts-1.0.3-l-threaded-nodebug-9536cff1deec5d386d9bb5cd79dd4836c8d1ab4a307aed4bcb152d8a0313ab05",
+      "machine": "host",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [],
+      "id": "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d",
+      "machine": "host",
+      "pkg-name": "rts-fs",
+      "pkg-version": "1.0.0.0",
+      "type": "pre-existing"
+    },
+    {
+      "depends": [],
+      "id": "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4",
+      "machine": "host",
+      "pkg-name": "rts-headers",
+      "pkg-version": "1.0.3",
+      "type": "pre-existing"
+    }
+  ],
+  "os": "osx",
+  "targets": [
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "base-4.22.1.0-4937037331eb039976278356eb439eba8bf79bd0e2f9b6be8c86e4d0f7700388"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "base",
+      "pkg-version": "4.22.1.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ghc-internal-9.1400.0-9c1674dee53237e09f7c884b6a80181e63d9731caff7e559c1dfd4374d2dd6ee"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ghc-internal",
+      "pkg-version": "9.1400.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "ghc-prim-0.13.1-493520f455461f3de52d82cf9252b170302134f47eff805aa724a7741c63fb89"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "ghc-prim",
+      "pkg-version": "0.13.1"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "exe:hello",
+          "id": "hello-1.0.0.2-8aede2b712de39e37f17919cf51653be13ac0f07bec6166e27fb3a06173b3ed3"
+        }
+      ],
+      "component-name": "exe:hello",
+      "pkg-name": "hello",
+      "pkg-version": "1.0.0.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "libffi-clib-3.5.2-0550a236bdc94b58bda344a8a9420855c9b2a22d297b4e171eae463b1c9cce80"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "libffi-clib",
+      "pkg-version": "3.5.2"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.3-l-threaded-nodebug-9536cff1deec5d386d9bb5cd79dd4836c8d1ab4a307aed4bcb152d8a0313ab05"
+        },
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.3-l-threaded-debug-17f34fab3d6e3b236a5daca3c9345cf9d4dbe949dd0c6ad609844fb721c935fc"
+        },
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.3-l-nonthreaded-nodebug-6319011e12b45e36912d81aad950bc7f899d8cad1d3a206ba5a7cbc21ad2ed37"
+        },
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.3-l-nonthreaded-debug-136d8c3006af676d37eecae5ac5ed804f9c54ac77c97402e23c0d4ed888dbba3"
+        },
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-1.0.3-3bdce753bafaf98f8f0b73ade551066a7c71ec36295f79c481df2ea15cc413ae"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "rts",
+      "pkg-version": "1.0.3"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-fs-1.0.0.0-888e3e61b8b5f9b5379f503129298a5b419a11532e12ef3fc1e2e2f05953b47d"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "rts-fs",
+      "pkg-version": "1.0.0.0"
+    },
+    {
+      "available": [
+        {
+          "build-by-default": true,
+          "component-name": "lib",
+          "id": "rts-headers-1.0.3-1385dd5b5e9e0af70ed7b03318951f87ff7807111238e645d253d9a7278364e4"
+        }
+      ],
+      "component-name": "lib",
+      "pkg-name": "rts-headers",
+      "pkg-version": "1.0.3"
+    }
+  ]
+}

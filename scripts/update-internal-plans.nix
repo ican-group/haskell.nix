@@ -3,7 +3,9 @@
 # plans/hadrian for hadrian, plans/tools for other tools), for the compilers CI uses, natively on each of
 # SYSTEMS (default x86_64-linux and aarch64-darwin).  Every plan is solved on
 # the machine running it (its `evalSystem`), so darwin plans need no darwin
-# evaluator.  Run it in a haskell.nix checkout and commit the result.
+# evaluator, but evaluating them builds a few small darwin derivations (the
+# compilers' patched sources, the dummy `ghc-pkg dump`), so it needs a
+# darwin builder.  Run it in a haskell.nix checkout and commit the result.
 { writeShellApplication, nix-eval-jobs, coreutils, gnugrep, gawk, findutils, gnused }:
 writeShellApplication {
   name = "update-internal-plans";
