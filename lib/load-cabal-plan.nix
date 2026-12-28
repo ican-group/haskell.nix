@@ -22,6 +22,9 @@
 , # The version the planner sees of each pkg-config module (the eval
   # packages' `pkgconfigModuleVersions`, see overlays/cabal-pkg-config.nix).
   pkgconfigVersions ? null
+, # Packages the plan has from `source-repository-package`s that are the
+  # compiler's (`stableHaskellForkedBootPackageNames`): not local.
+  forkedBootPackageNames ? []
 }:
 let
   # Read the plan.json file `plan-nix` derivation, or the committed plan
@@ -365,7 +368,7 @@ let
       pkgconfNames = p.pkgconfig-names or [];
       setup-depends = []; # The correct setup depends will be in `components.setup.depends`
     } // pkgs.lib.optionalAttrs (isSourceUnit p) {
-      isLocal = true;
+      isLocal = !(p.pkg-src.type or "" == "source-repo" && builtins.elem p.pkg-name forkedBootPackageNames);
       detailLevel = "FullDetails";
       licenseFiles = files.license-files or [];
       dataDir = files.data-dir or "";

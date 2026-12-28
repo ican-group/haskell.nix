@@ -1135,6 +1135,7 @@ final: prev: {
                   else solvedProjectResults;
               committedLoad = loadCabalPlan {
                 inherit selectedCompiler planInputsHash renameStorePaths pkgconfigVersions;
+                forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
                 callProjectResults = committedProjectResults;
                 committedPlan = rawCommittedPlan;
                 updateHint = plansUpdateHint;
@@ -1173,6 +1174,7 @@ final: prev: {
                   loadCabalPlan {
                     inherit selectedCompiler callProjectResults;
                     inherit (config) legacyPlanReader;
+                    forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
                   };
               buildProject = if final.stdenv.hostPlatform != final.stdenv.buildPlatform
                 then final.pkgsBuildBuild.haskell-nix.cabalProject' projectModule
@@ -1249,6 +1251,7 @@ final: prev: {
                       inherit selectedCompiler;
                       callProjectResults = solvedProjectResults;
                       inherit planInputsHash pkgconfigVersions;
+                      forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
                     };
                     plan = solved.extendedPlan {
                       header = {

@@ -301,6 +301,19 @@ in {
         `ghc-internal`, for example, panics GHC.
       '';
     };
+    stableHaskellForkedBootPackageNames = mkOption {
+      type = listOf str;
+      default = [];
+      internal = true;
+      description = ''
+        Names of the packages the stable-haskell boot-package injection adds
+        as `source-repository-package`s (its forks of Cabal, Cabal-syntax and
+        hsc2hs).  They are the compiler's, so they are not local packages of
+        the project (`isLocal`), and a shell builds them into its store
+        rather than leaving them, and anything else of the same name (a
+        build-stage Cabal from Hackage for a custom setup), out.
+      '';
+    };
     prepopulateHackageIndex = mkOption {
       type = bool;
       default = true;
@@ -870,6 +883,8 @@ in {
       # two-stage plan (the fork's `--with-build-compiler`).
       withBuildCompiler = true;
       stableHaskellBootPackageNames = bootPkgNames;
+      # The `source-repository-package`s below.
+      stableHaskellForkedBootPackageNames = [ "Cabal" "Cabal-syntax" "hsc2hs" ];
       # rts needs per-file Cmm options (`cmm-options:` stanzas) that only
       # the v2 (cabal v2-build slicing) builder applies — v1's standalone
       # Setup.hs links a mainline Cabal that drops them.  Hard-set (not
