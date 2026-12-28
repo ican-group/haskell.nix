@@ -19,6 +19,9 @@
 , # Why the committed plan is stale, found by the caller (see
   # overlays/haskell.nix).
   extraStaleReasons ? []
+, # The version the planner sees of each pkg-config module (the eval
+  # packages' `pkgconfigModuleVersions`, see overlays/cabal-pkg-config.nix).
+  pkgconfigVersions ? null
 }:
 let
   # Read the plan.json file `plan-nix` derivation, or the committed plan
@@ -576,11 +579,21 @@ let
          else [])
     (builtins.filter (p: isLocalUnit p && p.pkg-src.type or "" == "local"
                          && !pkgs.lib.hasPrefix "/" p.pkg-src.path) install-plan));
+  # The pkg-config modules the plan's components depend on.
+  pkgconfigNames = install-plan: pkgs.lib.unique (pkgs.lib.concatMap (p:
+      p.pkgconfig-depends or []
+      ++ pkgs.lib.concatMap (c: c.pkgconfig-depends or []) (builtins.attrValues (p.components or {})))
+    install-plan);
   fingerprintOf = install-plan: {
     project = planInputsHash;
     packages = if builtins.isPath srcRoot then localPackageFiles install-plan else null;
     # The local files the project text pulls in with `import:`.
     imports = callProjectResults.importedFileHashes or null;
+    # The versions of the pkg-config modules the plan uses: Cabal hashes
+    # them into the unit ids, so another nixpkgs (zlib 1.3.2 or 1.4) gives
+    # another plan, from the same planning inputs.
+    pkgconfig = if pkgconfigVersions == null then null
+      else pkgs.lib.genAttrs (pkgconfigNames install-plan) (n: pkgconfigVersions.${n} or null);
   };
   # Why the committed plan is stale ([] when it is not).
   staleReasons = extraStaleReasons ++ (
@@ -594,7 +607,13 @@ let
           (pkgs.lib.unique (builtins.attrNames stored.${field} ++ builtins.attrNames current.${field}));
     in
       pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
-      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports"));
+      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports")
+      # A plan from before pkg-config versions were recorded is stale only
+      # if it uses pkg-config modules.
+      ++ (if current.pkgconfig == null then []
+        else if stored ? pkgconfig then map (n: "pkg-config module ${n} changed") (changedIn "pkgconfig")
+        else pkgs.lib.optional (current.pkgconfig != {})
+          "it does not record the versions of the pkg-config modules it uses"));
   staleCheck =
     if staleReasons != []
       then throw ("haskell.nix: the committed plan is stale ("
@@ -782,6 +801,8 @@ in {
         }) partitioned.local);
   });
   inherit extendedPlan staleReasons;
+  # The pkg-config versions the plan used (as its fingerprint records them).
+  pkgconfigFingerprint = (fingerprintOf plan-json-raw.install-plan).pkgconfig;
   modules = [
     { inherit plan-json; }
     (import ../modules/install-plan/configure-args.nix)

@@ -1040,19 +1040,46 @@ final: prev: {
               usingShipped = config.plans == null && config.shippedPlans != null
                 && !config.legacyPlanReader && config.materialized or null == null;
               shippedKey = builtins.substring 0 16 planInputsHash;
-              plansDir =
-                if config.plans != null then config.plans
-                else if usingShipped then config.shippedPlans + "/${shippedKey}"
-                else null;
+              # The same planning inputs give another plan with another
+              # nixpkgs when it uses pkg-config modules (their versions are in
+              # the unit ids), so a plan that uses any goes in a subdirectory
+              # named by their versions' hash (`shippedSubdir`), and the one
+              # recording this nixpkgs' versions is used.  The fingerprint
+              # check in lib/load-cabal-plan.nix finds any other stale.
+              pkgconfigVersions = evalPackages.pkgconfigModuleVersions;
+              shippedSubdir = pkgconfig:
+                final.lib.optionalString (pkgconfig != null && pkgconfig != {})
+                  "pkgconfig-${builtins.substring 0 16 (builtins.hashString "sha256" (builtins.toJSON pkgconfig))}/";
+              # The shipped plans for `planFileName` in a key's directory.
+              shippedFilesIn = dir:
+                final.lib.optional (builtins.pathExists (dir + "/${planFileName}")) (dir + "/${planFileName}")
+                ++ final.lib.concatMap (sub:
+                    final.lib.optional (builtins.pathExists (dir + "/${sub}/${planFileName}")) (dir + "/${sub}/${planFileName}"))
+                  (builtins.filter (final.lib.hasPrefix "pkgconfig-")
+                    (builtins.attrNames (final.lib.filterAttrs (_: t: t == "directory")
+                      (if builtins.pathExists dir then builtins.readDir dir else {}))));
+              shippedPlanFile =
+                let
+                  files = shippedFilesIn (config.shippedPlans + "/${shippedKey}");
+                  current = file:
+                    let stored = (builtins.fromJSON (builtins.readFile file)).haskell-nix.fingerprint.pkgconfig or {};
+                    in stored == final.lib.genAttrs (builtins.attrNames stored) (n: pkgconfigVersions.${n} or null);
+                  matching = builtins.filter current files;
+                in if matching != [] then builtins.head matching
+                  else if files != [] then builtins.head files
+                  else config.shippedPlans + "/${shippedKey}/${planFileName}";
               # `update-internal-plans` sets this to collect the projects that
               # use shipped plans (see `hsPkgs` below); it solves them afresh.
               collectShippedPlans = usingShipped && builtins.getEnv "HASKELL_NIX_COLLECT_PLANS" == "1";
-              shippedPlanTarget =
+              # The shipped plans' directory in the checkout, for
+              # `update-internal-plans` (the plan goes in `plans.shippedFile`).
+              shippedPlanTargetDir =
                 let m = builtins.match "(.*/)?(plans/(hackage|hadrian|tools)/.*)" (toString config.shippedPlans);
-                in if m == null then null else "${builtins.elemAt m 1}/${shippedKey}/${planFileName}";
+                in if m == null then null else builtins.elemAt m 1;
               committedPlanFile =
-                if plansDir == null then null
-                else plansDir + "/${planFileName}";
+                if config.plans != null then config.plans + "/${planFileName}"
+                else if usingShipped then shippedPlanFile
+                else null;
               plansName = if config.name or null != null then config.name else "the project";
               # The committed plan as it is in the file (stale or not).
               rawCommittedPlan =
@@ -1064,7 +1091,7 @@ final: prev: {
                   # (haskell.nix only ships what its CI uses); another
                   # variant shipped means the shipped plans are out of date.
                   final.lib.warnIf (builtins.pathExists config.shippedPlans
-                      && builtins.any (k: builtins.pathExists (config.shippedPlans + "/${k}/${planFileName}"))
+                      && builtins.any (k: shippedFilesIn (config.shippedPlans + "/${k}") != [])
                         (builtins.attrNames (builtins.readDir config.shippedPlans)))
                     "haskell.nix: no shipped plan matches ${plansName}'s inputs (${planFileName}); solving it."
                     null
@@ -1107,7 +1134,7 @@ final: prev: {
                   then callCabalProjectToNix (config // { committedPlanCheck = true; })
                   else solvedProjectResults;
               committedLoad = loadCabalPlan {
-                inherit selectedCompiler planInputsHash renameStorePaths;
+                inherit selectedCompiler planInputsHash renameStorePaths pkgconfigVersions;
                 callProjectResults = committedProjectResults;
                 committedPlan = rawCommittedPlan;
                 updateHint = plansUpdateHint;
@@ -1190,8 +1217,8 @@ final: prev: {
                 };
 
               project = addProjectAndPackageAttrs rec {
-                  hsPkgs = if collectShippedPlans && shippedPlanTarget != null
-                    then builtins.trace "HASKELL_NIX_PLAN ${plans.json.drvPath} ${shippedPlanTarget}" pkg-set.config.hsPkgs
+                  hsPkgs = if collectShippedPlans && shippedPlanTargetDir != null
+                    then builtins.trace "HASKELL_NIX_PLAN ${plans.json.drvPath} ${shippedPlanTargetDir}/${plans.shippedFile}" pkg-set.config.hsPkgs
                     else pkg-set.config.hsPkgs;
                   inherit pkg-set;
                   inherit options;
@@ -1221,7 +1248,7 @@ final: prev: {
                     solved = loadCabalPlan {
                       inherit selectedCompiler;
                       callProjectResults = solvedProjectResults;
-                      inherit planInputsHash;
+                      inherit planInputsHash pkgconfigVersions;
                     };
                     plan = solved.extendedPlan {
                       header = {
@@ -1234,8 +1261,9 @@ final: prev: {
                     };
                   in rec {
                     fileName = planFileName;
-                    # Where this plan goes under a `shippedPlans` directory.
-                    shippedFile = "${shippedKey}/${planFileName}";
+                    # Where this plan goes under a `shippedPlans` directory
+                    # (reading the solved plan for its pkg-config modules).
+                    shippedFile = "${shippedKey}/${shippedSubdir solved.pkgconfigFingerprint}${planFileName}";
                     # Where `update` writes by default: the `plans` directory.
                     # In a flake it is a store path, `<source>/ci/plans`, so
                     # the path in the source (`ci/plans`, relative to the

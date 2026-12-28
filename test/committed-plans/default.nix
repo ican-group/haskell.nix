@@ -46,6 +46,14 @@ let
   stale = project.appendModule {
     plans = writeTextDir project.plans.fileName (builtins.toJSON stalePlan);
   };
+  # The same plan, recorded as using another nixpkgs' pkg-config module.
+  otherPkgconfigPlan =
+    let p = builtins.fromJSON (builtins.readFile project.plans.json);
+    in p // { haskell-nix = p.haskell-nix // {
+         fingerprint = p.haskell-nix.fingerprint // { pkgconfig = { zlib = "0.0"; }; }; }; };
+  otherPkgconfig = project.appendModule {
+    plans = writeTextDir project.plans.fileName (builtins.toJSON otherPkgconfigPlan);
+  };
 
   # The plan as another eval system writes it: haskell.nix's own `file:`
   # repositories (e.g. the patched hsc2hs one) are other store paths there.
@@ -111,6 +119,18 @@ let
     in p // { haskell-nix = p.haskell-nix // {
          fingerprint = p.haskell-nix.fingerprint // { project = "stale"; }; }; };
   helloShippedStale = tool { shippedPlans = shippedDir (builtins.toFile "stale-plan.json" (builtins.toJSON staleToolPlan)); };
+  # Shipped plans for two nixpkgs: the one recording this nixpkgs'
+  # pkg-config versions is used, whatever its subdirectory's name.
+  otherPkgconfigToolPlan =
+    let p = builtins.fromJSON (builtins.readFile helloTool.project.plans.json);
+    in p // { haskell-nix = p.haskell-nix // {
+         fingerprint = p.haskell-nix.fingerprint // { pkgconfig = { zlib = "0.0"; }; }; }; };
+  helloShippedTwo = tool { shippedPlans = runCommand "shipped-plans" {} ''
+    dir=$out/$(dirname ${helloTool.project.plans.shippedFile})
+    mkdir -p $dir/pkgconfig-0 $dir/pkgconfig-1
+    cp ${builtins.toFile "other-plan.json" (builtins.toJSON otherPkgconfigToolPlan)} $dir/pkgconfig-0/${helloTool.project.plans.fileName}
+    cp ${helloTool.project.plans.json} $dir/pkgconfig-1/${helloTool.project.plans.fileName}
+  ''; };
   isCommittedPlanNix = p: lib.hasSuffix "-committed-plan" p.plan-nix.name;
 
   committedPlanLib = import ../../lib/committed-plan.nix { inherit lib; };
@@ -367,6 +387,9 @@ let
     ++ lib.optionals (wrongPlan != null) (
          lib.optional (!(builtins.tryEval (exe wrong).drvPath).success) "a wrong plan with the right fingerprint did not evaluate")
     ++ refused "a stale" stale
+    ++ refused "another nixpkgs' pkg-config versions'" otherPkgconfig
+    ++ lib.optional ((planOf project).haskell-nix.fingerprint.pkgconfig or null == null)
+         "a plan does not record its pkg-config versions"
     ++ same "a stale plan with plansStale = \"solve\"" (exe project) (exe staleSolve)
     ++ lib.optional (staleSolve.plan-nix.drvPath != project.plan-nix.drvPath) "a stale plan with plansStale = \"solve\" did not solve"
     # `plan-nix` with a committed plan is that plan, not a solve.
@@ -374,6 +397,8 @@ let
     ++ same "a tool's" helloTool (real helloCommitted)
     ++ same "a shipped tool plan" helloTool helloShipped
     ++ lib.optional (!isCommittedPlanNix helloShipped.project) "a shipped tool plan was not used"
+    ++ same "a shipped tool plan for this nixpkgs' pkg-config versions" helloTool helloShippedTwo
+    ++ lib.optional (!isCommittedPlanNix helloShippedTwo.project) "a shipped tool plan for this nixpkgs' pkg-config versions was not used"
     ++ same "a stale shipped tool plan" helloTool helloShippedStale
     ++ lib.optional (helloShippedStale.project.plan-nix.drvPath != helloTool.project.plan-nix.drvPath) "a stale shipped tool plan was not solved"
     # (A stable-haskell project is v2 already.)
