@@ -160,11 +160,13 @@ let
   # solved with Hackage pinned to it.  (As a line of the project text it was
   # replaced by the project's own `index-state:`.)  A year back, so that the
   # plan differs from today's (with ghc9124 at least), but a month back for
-  # a stable-haskell cross compiler: its plans take the boot packages from
+  # a stable-haskell cross compiler (musl64 too, which `isCrossHost` does
+  # not count): its plans take the boot packages from
   # Hackage at the compiler's versions (process 1.6.29.0, from May 2026),
   # which a year back does not have.
   yearBackState = builtins.elemAt indexStates (builtins.length indexStates
-    - (if haskellLib.isCrossHost && buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false
+    - (if stdenv.hostPlatform != stdenv.buildPlatform
+          && buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false
         then 31 else 366));
   otherRepo = project.appendModule {
     cabalProjectLocal = lib.mkForce (project.args.cabalProjectLocal
