@@ -8,7 +8,7 @@
 # that must be built to be read), a plan whose index-state is newer than
 # haskell.nix's, and the plan's index-state with a project's `index-state:`
 # for another repository.
-{ stdenv, lib, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
+{ stdenv, lib, buildPackages, project', haskellLib, testSrc, compiler-nix-name, evalPackages, evalSystem
 , testCabalProjectLocal, testInputMap, runCommand, writeTextDir, haskell-nix }:
 
 let
@@ -159,8 +159,13 @@ let
   # Hackage index-state must still apply, so the plan check solves the plan
   # solved with Hackage pinned to it.  (As a line of the project text it was
   # replaced by the project's own `index-state:`.)  A year back, so that the
-  # plan differs from today's (with ghc9124 at least).
-  yearBackState = builtins.elemAt indexStates (builtins.length indexStates - 366);
+  # plan differs from today's (with ghc9124 at least), but a month back for
+  # a stable-haskell cross compiler: its plans take the boot packages from
+  # Hackage at the compiler's versions (process 1.6.29.0, from May 2026),
+  # which a year back does not have.
+  yearBackState = builtins.elemAt indexStates (builtins.length indexStates
+    - (if haskellLib.isCrossHost && buildPackages.haskell-nix.compiler.${compiler-nix-name}.isStableHaskell or false
+        then 31 else 366));
   otherRepo = project.appendModule {
     cabalProjectLocal = lib.mkForce (project.args.cabalProjectLocal
       + "\nindex-state: haskell-nix-hsc2hs 2050-01-01T00:00:00Z\n");
