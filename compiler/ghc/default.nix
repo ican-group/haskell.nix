@@ -189,6 +189,7 @@ let
   libffi-wasm = pkgsBuildBuild.runCommand "libffi-wasm" {
       nativeBuildInputs = [
         (pkgsBuildBuild.haskell-nix.tool "ghc912" "libffi-wasm" {
+          legacyPlanReader = pkgsBuildBuild.haskell-nix.legacyPlanReaderForCompilers;
           src = pkgsBuildBuild.haskell-nix.sources.libffi-wasm;
           inherit evalSystem;
           # libffi-wasm.cabal has no `license:` field, so it reads as NONE,
@@ -474,6 +475,13 @@ let
     pkgsBuildBuild.haskell-nix.cabalProject' ({
       inherit compiler-nix-name;
       name = "hadrian";
+      # Shipped plans (`nix run .#update-internal-plans`), by GHC version:
+      # hadrian's source is GHC's, while the boot compiler (in the file
+      # name) is shared by several GHC versions.
+      shippedPlans = ../../plans/hadrian + "/${ghc-version}";
+      # Held back (see `legacyPlanReaderForCompilers`): the shipped plans
+      # are neither used nor written while it is set.
+      legacyPlanReader = pkgsBuildBuild.haskell-nix.legacyPlanReaderForCompilers;
       compilerSelection = p: p.haskell.compiler;
       inherit evalSystem;
       # TODO remove: keeps GHC rebuilds from being triggered every

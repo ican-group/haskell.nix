@@ -2,6 +2,12 @@
 let
   inherit (config) name version;
   fullName = name + lib.optionalString (version != "latest") "-${version}";
+  # The project text, as `src` has it (the script's text is unchanged, so
+  # its derivation is too).
+  projectText = ''
+    extra-packages: ${fullName}
+    optional-packages: ./*
+  '';
 in {
   _file = "haskell.nix/modules/hackage-project.nix";
   options = {
@@ -15,6 +21,12 @@ in {
     # The package is an `extra-packages` here, but `shellFor` should not
     # build it for the shell as it would for a project's `extra-packages`.
     shell.includeExtraPackages = lib.mkDefault false;
+    # The plans haskell.nix ships for the hackage tools and packages its CI
+    # uses (`nix run .#update-internal-plans`); see `shippedPlans`.
+    shippedPlans = lib.mkDefault (../plans/hackage + "/${name}");
+    # Given as text too, so that evaluating the project (and finding a
+    # committed or shipped plan) does not build `src` to read it.
+    cabalProject = lib.mkDefault projectText;
     src = lib.mkDefault {
       outPath =
         config.evalPackages.runCommand "from-hackage-${fullName}" {} ''

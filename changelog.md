@@ -1,6 +1,84 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 28, 2026
+
+  * Committed plans: a project's `plans` option names a directory of
+    `plan.json` files (written by `project.plans.update`, one per
+    compiler, builder and platform) that are used instead of solving the
+    plan, with no import from derivation for it.  See the `plans` option.
+    A stale plan fails evaluation; `plansStale = "solve"` warns and solves
+    instead.  `plans` can also be given to `tool'`/`tools'` and shell
+    `tools`.  With a committed plan, `project.plan-nix` is that plan (no
+    solve), so `haskell-nix.roots` links it.  A committed plan is the
+    planner's `plan.json` with a small `haskell-nix` header (fingerprint,
+    index-state, platforms): no generated Nix and no `.cabal` text.
+  * haskell.nix reads only `plan.json`, for solved plans too, using the
+    package information the new nix-tools writes into it (see the
+    December 25 nix-tools entry).  A revised Hackage `.cabal` file is now
+    fetched when the component is built (by the plan's
+    `pkg-cabal-sha256`) rather than passed as text, and packages without
+    a revision use the `.cabal` file in their tarball: with the new
+    nix-tools every Hackage component is rebuilt once.
+    `package-description-override` also takes a file.  Plans from an
+    older nix-tools (and `materialized` plans) are read as before, and so
+    are those of the projects that build compilers (hadrian, the
+    stable-haskell stages and their tools, libffi-wasm) and of
+    v2-cabal-install and iserv-proxy (`legacyPlanReader`), which keeps
+    their derivations unchanged.
+  * haskell.nix ships plans (`plans/`) for the hackage tools and packages
+    its CI uses (cabal-install, hoogle, haskell-language-server, hello
+    and others, through `tool'`/`hackage-package`) and for
+    hackage-overlay-repo-tool (not yet for hadrian).  A shipped plan is under a directory named by its planning
+    inputs' hash, so it is only used for exactly those inputs; anything
+    else is solved as before, and a stale shipped plan warns and solves.
+    Shipped plans are solved at the index-state recorded in them, so a
+    tool at version "latest" stays at the version that was latest when
+    the plans were written, until they are regenerated with
+    `nix run .#update-internal-plans` (on x86_64-linux; darwin plans are
+    solved there too, though evaluating them builds a few small darwin
+    derivations, so it needs an aarch64-darwin builder).  Give an explicit `index-state` (or `plans`) to
+    choose otherwise.  When no shipped plan applies, derivations are
+    unchanged.
+  * A committed plan's fingerprint identifies the compiler by its version
+    and its boot packages (the source's hash, or a stable-haskell
+    compiler's boot unit ids) and the planner by its nix-tools release, so
+    repinning either makes plans stale (regenerate the shipped plans after
+    a repin).  `inputMap` values are fingerprinted by their content (rev,
+    narHash, fixed-output hash, or store path), not by a masked path.  A
+    plan whose index-state is newer than haskell.nix's latest is stale
+    rather than an "Unknown index-state" error.
+  * A committed plan's fingerprint also records the versions of the
+    pkg-config modules it uses (Cabal hashes them into the unit ids, and
+    they come from nixpkgs), so a nixpkgs with others makes it stale.
+    A shipped plan that uses pkg-config modules is in a `pkgconfig-<hash>`
+    subdirectory of its key, and plans are shipped for both nixpkgs pins.
+  * hpack: whether a local package's `.cabal` file is generated, and which
+    file the fingerprint hashes, is decided from the source as the source
+    filter leaves it, as plan-nix sees it (a gitignored, generated `.cabal`
+    file beside `package.yaml` is ignored with `cleanGit`).  With the
+    project's own `hpack`, the builders get the generated `.cabal` file as
+    text, so editing another file of the project no longer rebuilds the
+    package.
+  * A revised `.cabal` file from a repository other than Hackage
+    (head.hackage, a hackage-repo-tool repository, ...) is taken from that
+    repository's index, by its hash, rather than fetched from a revision
+    URL such repositories may not serve.
+  * A committed plan's Hackage index-state is given to `make-install-plan`
+    (`HASKELL_NIX_HACKAGE_INDEX_STATE`) rather than written into the
+    project text, so a project's `index-state:` for another repository
+    only (head.hackage, say) no longer drops it.
+  * A committed plan records which local packages' `.cabal` files hpack
+    generates (`hpack-generated` in its `haskell-nix` header), and the
+    plan check of a source that must be built to be read
+    (`fetchFromGitHub`, a derivation) takes it unfiltered: a project with
+    such a source and a committed plan evaluates without import from
+    derivation (its project text must then be given as `cabalProject`,
+    and `projectFileName` to `project'`, which otherwise read the source).
+  * `update-internal-plans` keeps the plans of the platforms it did not
+    collect (a run with fewer `SYSTEMS`), and keeps the old plans when
+    `nix-eval-jobs` fails.
+
 ## December 27, 2026
 
   * Projects for an Android host get `constraints: network <4.0.0.0 ||

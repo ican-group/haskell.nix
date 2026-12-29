@@ -58,6 +58,75 @@ in {
       default = null;
       description = "If true the nix files will be generated used to check plan-sha256 and material";
     };
+    plans = mkOption {
+      type = nullOr path;
+      default = null;
+      description = ''
+        A directory of committed plans (see `project.plans`).  When it holds
+        the plan for this project's compiler, builder and platform
+        (`project.plans.fileName`, e.g.
+        `plan-ghc9124-v1-x86_64-unknown-linux-gnu.json`, with
+        `-from-<build platform>` for a cross project), that plan is used
+        as it is: there is no cabal solve and no import from derivation
+        for the plan.  Write or refresh the files with `project.plans.update`
+        (or `updateAll` for the `crossPlatforms` too).
+        If the file is missing, the plan is solved as usual, with a warning.
+        Evaluation fails, saying how to update the plan, if any of these
+        changed since it was written: the project text (`cabal.project`,
+        `cabalProjectLocal`, `cabalProjectRewrite`), `cabalProjectFreeze`,
+        an explicit `index-state`, `configureArgs`, `sha256map`, `inputMap`,
+        `extra-hackage-tarballs`, the compiler, builder or build platform,
+        and, when `src` is a local path, the local packages' `.cabal` (or
+        `package.yaml`) files and the local files the project `import:`s.
+        Not detected: changes inside `source-repo-override` functions or
+        `extra-hackages`, and a new package matched by a `packages:` glob.
+        Building a component `project.hsPkgs` exposes also solves the plan
+        and fails if the committed one differs (`project.plans.check`).
+        A `src` that must be built to be read (`fetchFromGitHub`, a
+        derivation) is not read at eval time either if the project text is
+        given as `cabalProject` (and, for `project'`, `projectFileName`).
+      '';
+    };
+    plansStale = mkOption {
+      type = enum [ "throw" "solve" ];
+      default = "throw";
+      description = ''
+        What to do when the committed plan in `plans` is stale (the
+        project's planning inputs changed since it was written): `throw`
+        (fail evaluation, saying how to update it) or `solve` (warn and
+        solve the plan as if there were no committed plan).
+      '';
+    };
+    shippedPlans = mkOption {
+      type = nullOr path;
+      default = null;
+      internal = true;
+      description = ''
+        A directory of plans shipped with haskell.nix for this project (used
+        for `tool'`/`hackage-package` projects and hadrian).  Used when
+        `plans` is not set.  Files are under a subdirectory named by the
+        hash of the planning inputs, so a plan only applies to exactly the
+        inputs it was solved from; when there is none the plan is solved as
+        usual (with a warning if another variant is shipped, which means the
+        shipped plans need updating with `nix run .#update-internal-plans`).
+        A shipped plan's index-state is used, so a tool at version "latest"
+        is the latest at that index-state until the plans are updated.
+      '';
+    };
+    legacyPlanReader = mkOption {
+      type = bool;
+      default = false;
+      internal = true;
+      description = ''
+        Read the package information from the Cabal2Nix files plan-nix
+        writes beside plan.json (lib/load-cabal-plan-legacy.nix) rather than
+        from plan.json, so the plan is always solved (committed and shipped
+        plans are not used).  The components are built as they were before
+        plan.json carried that information (with the `.cabal` file of every
+        Hackage package as text).  Set for hadrian, to keep the compilers'
+        derivations as they are.
+      '';
+    };
     cabalProjectFileName = mkOption {
       type = str;
       default = "cabal.project";
@@ -230,6 +299,19 @@ in {
         "the project's packages" should leave them out
         (`haskellLib.projectCoverageCiJobs` does): coverage on
         `ghc-internal`, for example, panics GHC.
+      '';
+    };
+    stableHaskellForkedBootPackageNames = mkOption {
+      type = listOf str;
+      default = [];
+      internal = true;
+      description = ''
+        Names of the packages the stable-haskell boot-package injection adds
+        as `source-repository-package`s (its forks of Cabal, Cabal-syntax and
+        hsc2hs).  They are the compiler's, so they are not local packages of
+        the project (`isLocal`), and a shell builds them into its store
+        rather than leaving them, and anything else of the same name (a
+        build-stage Cabal from Hackage for a custom setup), out.
       '';
     };
     prepopulateHackageIndex = mkOption {
@@ -801,6 +883,8 @@ in {
       # two-stage plan (the fork's `--with-build-compiler`).
       withBuildCompiler = true;
       stableHaskellBootPackageNames = bootPkgNames;
+      # The `source-repository-package`s below.
+      stableHaskellForkedBootPackageNames = [ "Cabal" "Cabal-syntax" "hsc2hs" ];
       # rts needs per-file Cmm options (`cmm-options:` stanzas) that only
       # the v2 (cabal v2-build slicing) builder applies — v1's standalone
       # Setup.hs links a mainline Cabal that drops them.  Hard-set (not

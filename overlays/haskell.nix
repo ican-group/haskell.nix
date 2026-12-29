@@ -99,6 +99,16 @@ final: prev: {
         # overridden with NIX_PATH.
         fetchExternal = import ../lib/fetch-external.nix;
 
+        # The projects that build compilers (hadrian, the stable-haskell
+        # stages and their tools, libffi-wasm) and haskell.nix's own tools
+        # (v2-cabal-install, iserv-proxy) read their plans the old way
+        # (`legacyPlanReader`, from the Cabal2Nix files beside a solved
+        # plan), which keeps their derivations as they are.  Reading plan.json
+        # alone changes their Hackage dependencies' derivations (no `.cabal`
+        # text; revisions fetched), and so rebuilds every compiler: set this
+        # to false alongside another change that rebuilds the compilers.
+        legacyPlanReaderForCompilers = true;
+
         # Functions for cleaning Haskell source directories.
         inherit (import ../lib/clean-source-haskell.nix { inherit (final) lib; })
           haskellSourceFilter
@@ -860,14 +870,16 @@ final: prev: {
 
         # Takes a haskell src directory runs cabal new-configure and plan-to-nix.
         # Resulting nix files are added to nix-plan subdirectory.
-        callCabalProjectToNix = import ../lib/call-cabal-project-to-nix.nix {
-            index-state-hashes =
+        # The Hackage index-states haskell.nix knows the hash of.
+        knownIndexStateHashes =
               (
                 if builtins.pathExists (hackageSrc + "/index-state.nix")
                   then import (hackageSrc + "/index-state.nix")
                   else import (hackageSrc + "/index-state-hashes.nix")
               )
               // import (sources.hackage-internal + "/index-state.nix");
+        callCabalProjectToNix = import ../lib/call-cabal-project-to-nix.nix {
+            index-state-hashes = final.haskell-nix.knownIndexStateHashes;
             inherit (final.buildPackages.haskell-nix) haskellLib;
             pkgs = final.buildPackages.pkgs;
             inherit (final.buildPackages.pkgs) cacert;
@@ -917,8 +929,239 @@ final: prev: {
             let
               inherit (config) compiler-nix-name compilerSelection evalPackages evalSystem;
               selectedCompiler = (compilerSelection final.buildPackages).${compiler-nix-name};
-              callProjectResults = callCabalProjectToNix config;
-              plan-pkgs = if !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
+              # ── Committed plans (`plans`) ──
+              committedPlanLib = import ../lib/committed-plan.nix { inherit (final) lib; };
+              # A plan depends on the compiler and the platform it is solved
+              # for.  A cross plan depends on the build platform too: plan-nix
+              # sets CABAL_INSTALLED_PACKAGE_ID_OS from its kernel, which picks
+              # the UnitId format (and a two-stage, stable-haskell `-target`,
+              # plan has the build machine's units in it).
+              isTwoStagePlan = selectedCompiler.emptyGlobalPackageDb or false;
+              isCrossPlan = isTwoStagePlan || final.stdenv.hostPlatform != final.stdenv.buildPlatform;
+              # The builder is in the name too: v2 plans with the
+              # stable-haskell cabal fork, whose UnitIds differ, so one
+              # directory can hold a project's plans for both builders.
+              planFileName = "plan-${compiler-nix-name}-v${toString config.builderVersion}-${final.stdenv.hostPlatform.config}"
+                + final.lib.optionalString isCrossPlan "-from-${final.stdenv.buildPlatform.config}"
+                + ".json";
+              # The planning inputs a committed plan records, hashed: what
+              # cabal reads besides the index, the local package files and
+              # the local files the project imports (those are hashed one by
+              # one in lib/load-cabal-plan.nix).
+              # - The project text is the one plan-to-nix gets (the
+              #   `cabal.project`, `cabalProjectLocal` and the
+              #   `cabalProjectRewrite` hook), with the hashes of its store
+              #   paths masked (haskell.nix's own repositories, e.g.
+              #   `usePatchedHsc2hs`'s, are `file:` store paths, which differ
+              #   with the eval system and every nixpkgs bump).  The committed
+              #   plan's `repo.uri`s are mapped to this evaluation's paths
+              #   (`renameStorePaths`); the tarball hashes in the plan still
+              #   check the contents.
+              # - An `index-state` left unset is not included: a committed plan
+              #   pins its versions, so a newer haskell.nix index does not make
+              #   it stale (the index-state is then the plan's, see below).
+              # - The compiler (`compilerIdentity`) and the planner
+              #   (`plannerIdentity`), below.
+              # - `inputMap` by what it holds (`inputIdentity`), and
+              #   `extra-hackage-tarballs` by file hash (or path).  Only the
+              #   names of `source-repo-override` and the number of
+              #   `extra-hackages` are hashed: they are functions.
+              planInputsHash = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (
+                builtins.toJSON {
+                  inherit compiler-nix-name;
+                  compiler = compilerIdentity;
+                  inherit (config) index-state configureArgs sha256map;
+                  buildPlatform = final.stdenv.buildPlatform.config;
+                  project = maskStorePaths solvedProjectResults.rewrittenCabalProject;
+                  cabalProjectFreeze = maskStorePaths config.cabalProjectFreeze;
+                  planner = plannerIdentity;
+                  inputMap = builtins.mapAttrs (_: inputIdentity)
+                    (if config.inputMap == null then {} else config.inputMap);
+                  extra-hackage-tarballs = builtins.mapAttrs (_: v:
+                      if builtins.isPath v then builtins.hashFile "sha256" v else toString v)
+                    (if config.extra-hackage-tarballs == null then {} else config.extra-hackage-tarballs);
+                  source-repo-override = builtins.attrNames config.source-repo-override;
+                  extra-hackages = builtins.length config.extra-hackages;
+                }));
+              # What the plan depends on of the compiler: its version and the
+              # boot packages it comes with (their versions are in the plan,
+              # as pre-existing units).  Not its derivation, which changes
+              # with every nixpkgs bump and every patch, none of which the
+              # plan sees, and differs between eval systems.
+              # - A GHC built from a source tarball (or git tree): the
+              #   source's content hash, which fixes the boot packages.
+              # - A stable-haskell compiler: its boot libraries' unit ids
+              #   (`bootUnitIds`, also what the plan-time `ghc-pkg dump`
+              #   reports), which hash each boot library's source and
+              #   configuration, so a repin that changes one changes these.
+              #   A `-target` cross compiler has the native compiler's.
+              compilerIdentity = {
+                inherit (selectedCompiler) version;
+                src = selectedCompiler.src.narHash or selectedCompiler.src.outputHash or null;
+                bootUnitIds = map (u: "${u.bare} ${u.id}")
+                  (selectedCompiler.bootUnitIds or selectedCompiler.buildGHC.bootUnitIds or []);
+              };
+              # The planner: a release of nix-tools by its pins (the same on
+              # every eval system, see `plannerId` in overlays/default.nix),
+              # anything else by its name.
+              plannerIdentity =
+                let nix-tools = if config.nix-tools == null
+                  then evalPackages.haskell-nix.nix-tools-unchecked
+                  else config.nix-tools;
+                in nix-tools.plannerId or nix-tools.name or "unknown";
+              # An `inputMap` value by its content, never a masked path:
+              # a fetched input by its rev or narHash, a fixed-output
+              # derivation by its hash, `applyPatches` by its source and
+              # patches, a Nix path as it is copied to the store (by its
+              # content), and anything else by its store path.
+              inputIdentity = v:
+                if builtins.isPath v then builtins.path { path = v; name = "input"; }
+                else if builtins.isAttrs v then
+                  v.rev or v.narHash or v.outputHash or (
+                    if v ? src && v ? patches
+                      then { src = inputIdentity v.src; patches = map inputIdentity v.patches; }
+                      else toString v)
+                else toString v;
+              inherit (committedPlanLib) maskStorePaths;
+              renameStorePaths = committedPlanLib.mkRenameStorePaths {
+                texts = [ solvedProjectResults.rewrittenCabalProject config.cabalProjectFreeze ];
+                hint = plansUpdateHint;
+              };
+              # A project's own `plans` come first; otherwise the plans
+              # haskell.nix ships for it (`shippedPlans`: hackage tools,
+              # hadrian and hackage-overlay-repo-tool), in a subdirectory named by the planning inputs' hash,
+              # so a shipped plan is only used for exactly the inputs it was
+              # solved from (a test's tool with its own `cabalProjectLocal` is
+              # another variant), and never makes evaluation fail.
+              # Not with `legacyPlanReader` (hadrian, for now), which always
+              # solves, nor for a `materialized` project (the boot alex and
+              # happy), whose plan is read the old way too: then
+              # `update-internal-plans` writes no plans for them.
+              usingShipped = config.plans == null && config.shippedPlans != null
+                && !config.legacyPlanReader && config.materialized or null == null;
+              shippedKey = builtins.substring 0 16 planInputsHash;
+              # The same planning inputs give another plan with another
+              # nixpkgs when it uses pkg-config modules (their versions are in
+              # the unit ids), so a plan that uses any goes in a subdirectory
+              # named by their versions' hash (`shippedSubdir`), and the one
+              # recording this nixpkgs' versions is used.  The fingerprint
+              # check in lib/load-cabal-plan.nix finds any other stale.
+              pkgconfigVersions = evalPackages.pkgconfigModuleVersions;
+              shippedSubdir = pkgconfig:
+                final.lib.optionalString (pkgconfig != null && pkgconfig != {})
+                  "pkgconfig-${builtins.substring 0 16 (builtins.hashString "sha256" (builtins.toJSON pkgconfig))}/";
+              # The shipped plans for `planFileName` in a key's directory.
+              shippedFilesIn = dir:
+                final.lib.optional (builtins.pathExists (dir + "/${planFileName}")) (dir + "/${planFileName}")
+                ++ final.lib.concatMap (sub:
+                    final.lib.optional (builtins.pathExists (dir + "/${sub}/${planFileName}")) (dir + "/${sub}/${planFileName}"))
+                  (builtins.filter (final.lib.hasPrefix "pkgconfig-")
+                    (builtins.attrNames (final.lib.filterAttrs (_: t: t == "directory")
+                      (if builtins.pathExists dir then builtins.readDir dir else {}))));
+              shippedPlanFile =
+                let
+                  files = shippedFilesIn (config.shippedPlans + "/${shippedKey}");
+                  current = file:
+                    let stored = (builtins.fromJSON (builtins.readFile file)).haskell-nix.fingerprint.pkgconfig or {};
+                    in stored == final.lib.genAttrs (builtins.attrNames stored) (n: pkgconfigVersions.${n} or null);
+                  matching = builtins.filter current files;
+                in if matching != [] then builtins.head matching
+                  else if files != [] then builtins.head files
+                  else config.shippedPlans + "/${shippedKey}/${planFileName}";
+              # `update-internal-plans` sets this to collect the projects that
+              # use shipped plans (see `hsPkgs` below); it solves them afresh.
+              collectShippedPlans = usingShipped && builtins.getEnv "HASKELL_NIX_COLLECT_PLANS" == "1";
+              # The shipped plans' directory in the checkout, for
+              # `update-internal-plans` (the plan goes in `plans.shippedFile`).
+              shippedPlanTargetDir =
+                let m = builtins.match "(.*/)?(plans/(hackage|hadrian|tools)/.*)" (toString config.shippedPlans);
+                in if m == null then null else builtins.elemAt m 1;
+              committedPlanFile =
+                if config.plans != null then config.plans + "/${planFileName}"
+                else if usingShipped then shippedPlanFile
+                else null;
+              plansName = if config.name or null != null then config.name else "the project";
+              # The committed plan as it is in the file (stale or not).
+              rawCommittedPlan =
+                if committedPlanFile == null || collectShippedPlans then null
+                else if builtins.pathExists committedPlanFile
+                  then builtins.fromJSON (builtins.readFile committedPlanFile)
+                else if usingShipped then
+                  # Nothing shipped for this compiler and platform is normal
+                  # (haskell.nix only ships what its CI uses); another
+                  # variant shipped means the shipped plans are out of date.
+                  final.lib.warnIf (builtins.pathExists config.shippedPlans
+                      && builtins.any (k: shippedFilesIn (config.shippedPlans + "/${k}") != [])
+                        (builtins.attrNames (builtins.readDir config.shippedPlans)))
+                    "haskell.nix: no shipped plan matches ${plansName}'s inputs (${planFileName}); solving it."
+                    null
+                else final.lib.warn
+                  ("haskell.nix: no committed plan ${planFileName} in ${toString config.plans}, so the plan is solved."
+                    + "  Write it with: ${plansUpdateHint}")
+                  null;
+              plansUpdateHint =
+                if usingShipped then "nix run haskell.nix#update-internal-plans (in a haskell.nix checkout)"
+                else "nix run <project>.plans.update (or `nix-build -A <project>.plans.update` and run the result) [DIR]";
+              # The project as the user wrote it (the solve `plans.update` writes).
+              solvedProjectResults = callCabalProjectToNix config;
+              # With a committed plan, the offline index (`dotCabalDir`, which
+              # the v2 slices solve against) is the one the plan was solved
+              # with, unless the project sets its own `index-state`.  The
+              # plan records haskell.nix's latest index-state when it was
+              # written (what selects that index).
+              # It goes in as `committedIndexState`, not `index-state`, so that
+              # a project text's own `index-state:` still wins (see
+              # lib/call-cabal-project-to-nix.nix).
+              committedIndexState =
+                if rawCommittedPlan != null && config.index-state == null
+                  then rawCommittedPlan.haskell-nix.index-state or null
+                  else null;
+              # A plan from a newer haskell.nix may have an index-state this
+              # one has no index for: then the plan is stale (with
+              # `plansStale = "solve"`, and for shipped plans, it is solved).
+              latestIndexState = final.lib.last (builtins.attrNames final.haskell-nix.knownIndexStateHashes);
+              committedIndexStateUnknown = committedIndexState != null && committedIndexState > latestIndexState;
+              # `committedPlanCheck`: a source that must be built to be read
+              # is not filtered at eval time for the plan check (see
+              # lib/call-cabal-project-to-nix.nix); other plan-nix
+              # derivations are unchanged by it.
+              committedSrc = config.evalSrc.origSrc or config.evalSrc;
+              committedSrcNeedsBuild = !builtins.isPath committedSrc && builtins.hasContext (toString committedSrc);
+              committedProjectResults =
+                if committedIndexState != null && !committedIndexStateUnknown
+                  then callCabalProjectToNix (config // { inherit committedIndexState; committedPlanCheck = true; })
+                else if committedSrcNeedsBuild
+                  then callCabalProjectToNix (config // { committedPlanCheck = true; })
+                  else solvedProjectResults;
+              committedLoad = loadCabalPlan {
+                inherit selectedCompiler planInputsHash renameStorePaths pkgconfigVersions;
+                forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
+                callProjectResults = committedProjectResults;
+                committedPlan = rawCommittedPlan;
+                updateHint = plansUpdateHint;
+                extraStaleReasons = final.lib.optional committedIndexStateUnknown
+                  "its index-state ${committedIndexState} is newer than this haskell.nix's latest, ${latestIndexState}";
+              };
+              # A stale committed plan: with `plansStale = "solve"` (and for
+              # shipped plans) warn and solve; otherwise the loader throws.
+              committedPlan =
+                if rawCommittedPlan == null || config.legacyPlanReader then null
+                # A plan in the format before plan.json carried everything
+                # (format 1, with Cabal2Nix data): solve, whatever
+                # `plansStale` says.
+                else if (rawCommittedPlan.haskell-nix.format or 1) < 2
+                  then final.lib.warn
+                    ("haskell.nix: the committed plan ${planFileName} for ${plansName} is in an old format; solving it."
+                      + "  Update it with: ${plansUpdateHint}")
+                    null
+                else if committedLoad.staleReasons == [] || !(usingShipped || config.plansStale == "solve")
+                  then rawCommittedPlan
+                else final.lib.warn
+                  ("haskell.nix: the committed plan ${planFileName} for ${plansName} is stale ("
+                    + final.lib.concatStringsSep ", " committedLoad.staleReasons + "); solving it.")
+                  null;
+              callProjectResults = if committedPlan != null then committedProjectResults else solvedProjectResults;
+              plan-pkgs = if committedPlan == null && !builtins.pathExists (callProjectResults.projectNix + "/plan.json")
                 then
                   # If there is no `plan.json` file assume this is a materialized
                   # `plan-nix` and use the old code path.
@@ -926,9 +1169,12 @@ final: prev: {
                   importAndFilterProject {
                     inherit (callProjectResults) projectNix sourceRepos src;
                   }
+                else if committedPlan != null then committedLoad
                 else
                   loadCabalPlan {
                     inherit selectedCompiler callProjectResults;
+                    inherit (config) legacyPlanReader;
+                    forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
                   };
               buildProject = if final.stdenv.hostPlatform != final.stdenv.buildPlatform
                 then final.pkgsBuildBuild.haskell-nix.cabalProject' projectModule
@@ -973,11 +1219,118 @@ final: prev: {
                 };
 
               project = addProjectAndPackageAttrs rec {
-                  inherit (pkg-set.config) hsPkgs;
+                  hsPkgs = if collectShippedPlans && shippedPlanTargetDir != null
+                    then builtins.trace "HASKELL_NIX_PLAN ${plans.json.drvPath} ${shippedPlanTargetDir}/${plans.shippedFile}" pkg-set.config.hsPkgs
+                    else pkg-set.config.hsPkgs;
                   inherit pkg-set;
                   inherit options;
                   args = config;
-                  plan-nix = callProjectResults.projectNix;
+                  # With a committed plan, `plan-nix` is that plan (as
+                  # `plan.json`), so reading it, or linking it from `roots`,
+                  # solves nothing.
+                  plan-nix =
+                    if committedPlan == null then callProjectResults.projectNix
+                    # `builtins.path` copies only the file (not, when
+                    # haskell.nix is itself in the store, all of haskell.nix).
+                    # The `haskell-nix` object stays: plan.json readers ignore it.
+                    else evalPackages.runCommand "${if config.name or null != null then config.name else "haskell-project"}-committed-plan" {
+                      preferLocalBuild = true;
+                      allowSubstitutes = false;
+                      committed = builtins.path { path = committedPlanFile; name = "plan.json"; };
+                    } ''
+                      mkdir $out
+                      cp "$committed" $out/plan.json
+                    '';
+                  # Committed plans: `plans.json` is this project's plan as
+                  # `plans` reads it, solved afresh (`fileName` in the
+                  # `plans` directory); `plans.update [DIR]` writes it there.
+                  # `plans.updateAll` (added in `addProjectAndPackageAttrs`)
+                  # also writes the `crossPlatforms` projects' plans.
+                  plans = let
+                    solved = loadCabalPlan {
+                      inherit selectedCompiler;
+                      callProjectResults = solvedProjectResults;
+                      inherit planInputsHash pkgconfigVersions;
+                      forkedBootPackageNames = config.stableHaskellForkedBootPackageNames;
+                    };
+                    plan = solved.extendedPlan {
+                      header = {
+                        inherit compiler-nix-name;
+                        platform = final.stdenv.hostPlatform.config;
+                        index-state = solvedProjectResults.index-state-max;
+                      } // final.lib.optionalAttrs isTwoStagePlan {
+                        build-platform = final.stdenv.buildPlatform.config;
+                      };
+                    };
+                  in rec {
+                    fileName = planFileName;
+                    # Where this plan goes under a `shippedPlans` directory
+                    # (reading the solved plan for its pkg-config modules).
+                    shippedFile = "${shippedKey}/${shippedSubdir solved.pkgconfigFingerprint}${planFileName}";
+                    # Where `update` writes by default: the `plans` directory.
+                    # In a flake it is a store path, `<source>/ci/plans`, so
+                    # the path in the source (`ci/plans`, relative to the
+                    # directory the script runs in, normally the source root)
+                    # is used; a directory that is a store path of its own
+                    # gives no default (null), and `update` asks for DIR.
+                    defaultDir =
+                      let
+                        dir = toString config.plans;
+                        inSource = builtins.match "${builtins.storeDir}/[^/]+/(.+)" dir;
+                      in if config.plans == null then "nix/plans"
+                        else if !final.lib.hasPrefix "${builtins.storeDir}/" dir then dir
+                        else if inSource != null then builtins.head inSource
+                        else null;
+                    # Solves the plan as usual (at the committed plan's
+                    # index-state) and fails if the committed plan differs,
+                    # compared without its `haskell-nix` object and with store
+                    # path hashes masked (they differ with the eval system;
+                    # the loader maps them by name, see `renameStorePaths`).
+                    # A build, not an import from derivation: the components
+                    # `project.hsPkgs` exposes depend on it through a wrapper
+                    # (`withPlanCheck` in `addProjectAndPackageAttrs`), the
+                    # real component derivations do not.  Everything the
+                    # loader reads is in the compared part.
+                    # Not for shipped plans: they are keyed by their inputs,
+                    # and the tools and hadrian they are for must stay the
+                    # real derivations.
+                    check = if committedPlan == null || usingShipped then null else
+                      evalPackages.runCommand "check-${planFileName}" {
+                        nativeBuildInputs = [ evalPackages.jq evalPackages.diffutils ];
+                        committed = committedPlanFile;
+                        solved = callProjectResults.projectNix;
+                      } ''
+                        norm() {
+                          jq -S --arg store ${builtins.storeDir} \
+                            'del(."haskell-nix") | walk(if type == "string" then gsub($store + "/[a-z0-9]{32}-"; $store + "/<hash>-") else . end)' "$1"
+                        }
+                        norm "$committed" > committed.json
+                        norm "$solved/plan.json" > solved.json
+                        if ! diff -u committed.json solved.json > plan.diff; then
+                          echo ${final.lib.escapeShellArg "haskell.nix: the committed plan ${planFileName} is not the plan cabal solves for this project:"} >&2
+                          head -n 400 plan.diff >&2
+                          echo ${final.lib.escapeShellArg "Update it with: ${plansUpdateHint}"} >&2
+                          exit 1
+                        fi
+                        touch $out
+                      '';
+                    json = evalPackages.runCommand fileName {
+                      nativeBuildInputs = [ evalPackages.jq ];
+                      plan = builtins.toJSON plan;
+                      passAsFile = [ "plan" ];
+                    } "jq --sort-keys . < $planPath > $out";
+                    # Writes this plan into DIR (default: the `plans` directory, or nix/plans).
+                    update = evalPackages.writeShellScriptBin "update-plan" ''
+                      dir=''${1:-${if defaultDir == null then "" else defaultDir}}
+                      if [ -z "$dir" ]; then
+                        echo ${final.lib.escapeShellArg "update-plan: the plans directory (${toString config.plans}) is a store path, so where it is in your source is unknown; run: update-plan DIR"} >&2
+                        exit 1
+                      fi
+                      mkdir -p "$dir"
+                      cat ${json} > "$dir/${fileName}"
+                      echo "wrote $dir/${fileName}"
+                    '';
+                  };
                   inherit (callProjectResults) index-state-max;
                   # The offline `.cabal` dir (prepopulated hackage index at
                   # the project's `index-state`) that plan-to-nix solved
@@ -1008,6 +1361,27 @@ final: prev: {
           makeExtensible (_final: _prev: {}) (project':
             let project = project' // { recurseForDerivations = false; };
             # The project's attributes before its overlays (see `shellWith`).
+            # With a committed plan (`plans`), the components exposed here
+            # build the plan check too: each is the real component with the
+            # `drvPath`/`outPath` (and outputs) of a wrapper that depends on
+            # both and links to the real outputs.  Only this view changes:
+            # the package set's own `hsPkgs`, which components and slices
+            # are built from, keeps the real derivations, so they do not
+            # depend on the check (project-wide data, which would rebuild
+            # every component whenever a planning input changes).  The real
+            # derivation is `withoutPlanCheck`.
+            planCheck = rawProject.plans.check or null;
+            withPlanCheck = c:
+              if planCheck == null || !final.lib.isDerivation c then c else
+              let
+                outputs = c.outputs or [ "out" ];
+                wrapper = final.buildPackages.runCommandLocal c.name {
+                  inherit outputs planCheck;
+                } (final.lib.concatMapStrings (o: ''
+                    ln -s ${c.${o}} ${placeholder o}
+                  '') outputs);
+              in c // { inherit (wrapper) drvPath outPath; withoutPlanCheck = c; }
+                // final.lib.genAttrs outputs (o: c.${o} // { inherit (wrapper.${o}) drvPath outPath; });
             in let projectAttrs = rawProject // rec {
               # It is often handy to be able to get nix pkgs from the project.
               pkgs = final;
@@ -1020,8 +1394,8 @@ final: prev: {
                     in package' // rec {
                       components = final.lib.mapAttrs (n: v:
                         if n == "library" || n == "all"
-                          then v // { inherit project package; }
-                          else final.lib.mapAttrs (_: c: c // { inherit project package; }) v
+                          then withPlanCheck v // { inherit project package; }
+                          else final.lib.mapAttrs (_: c: withPlanCheck c // { inherit project package; }) v
                       ) package'.components;
                       inherit project;
 
@@ -1092,6 +1466,25 @@ final: prev: {
                 # Re-apply overlay from original project:
                 .extend project.__overlay__
               ) final.pkgsCross) // { recurseForDerivations = false; };
+
+            # `plans.updateAll [DIR]` writes the committed plans of this
+            # project, of its `crossPlatforms` projects, and of each one's
+            # build-platform project (the plans `plans` looks for).
+            plans = final.lib.optionalAttrs (rawProject ? plans) (rawProject.plans // {
+              updateAll =
+                let
+                  projects = [ project ] ++ rawProject.args.crossPlatforms project.projectCross;
+                  # One script per file: a cross project's build project
+                  # is usually the native one.
+                  updates = final.lib.listToAttrs (map (p: final.lib.nameValuePair p.plans.fileName p.plans.update)
+                    (final.lib.concatMap (p: [ p p.buildProject ]) projects));
+                in final.buildPackages.writeShellScriptBin "update-plans" ''
+                  set -e
+                  ${final.lib.concatMapStrings (u: ''
+                    ${u}/bin/update-plan "$@"
+                  '') (builtins.attrValues updates)}
+                '';
+            });
 
             # attribute set of variant (with an extra module applied) for the project,
             # mapped from `flake.variants` config values.
@@ -1467,6 +1860,7 @@ final: prev: {
                  else picked;
             mkTool = evalSystem: final.pkgsBuildBuild.haskell-nix.tool compiler-nix-name "cabal" {
               version = "3.19.0.0";
+              legacyPlanReader = final.haskell-nix.legacyPlanReaderForCompilers;
               builderVersion = 1;
               # Run the tool project's plan-to-nix on the consumer's eval
               # platform.  Without this it defaults to the pkgsBuildBuild
@@ -1531,6 +1925,7 @@ final: prev: {
               proj = evalSystem: profiled: pkgs: pkgs.haskell-nix.cabalProject' ({config, pkgs, ...}: {
                 name = "iserv-proxy";
                 inherit compiler-nix-name evalSystem;
+                legacyPlanReader = final.haskell-nix.legacyPlanReaderForCompilers;
 
                 src = sources.iserv-proxy;
 

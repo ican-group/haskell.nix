@@ -250,7 +250,9 @@ let
   sdistName = "${package.identifier.name}-${package.identifier.version}";
   sdist = buildPackages.stdenvNoCC.mkDerivation {
     name = "${sdistName}-sdist";
-    inherit src cabalFile;
+    inherit src;
+    # `.cabal` text goes in a file of its own; a file is copied below.
+    cabalFile = if haskellLib.isCabalFile cabalFile then null else cabalFile;
     passAsFile = [ "cabalFile" ];
     dontConfigure = true;
     # A local package's `src` is its own directory in the store, so a
@@ -280,7 +282,7 @@ let
       ${if cabalFile != null
         then ''
           rm -f ./*.cabal
-          cp $cabalFilePath ${package.identifier.name}.cabal
+          cp ${if haskellLib.isCabalFile cabalFile then "${cabalFile}" else "$cabalFilePath"} ${package.identifier.name}.cabal
         ''
         else lib.optionalString (cabal-generator == "hpack") ''
           ${buildPackages.haskell-nix.nix-tools-unchecked}/bin/hpack

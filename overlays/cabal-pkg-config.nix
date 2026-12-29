@@ -75,6 +75,13 @@ in
     };
   });
 
+  # The version `allPkgConfigWrapper` reports for each pkg-config module (by
+  # name).  Cabal folds the versions of a package's pkg-config dependencies
+  # into its unit id, so a committed plan records those it used (see
+  # `fingerprintOf` in lib/load-cabal-plan.nix): another nixpkgs can give
+  # another plan.
+  pkgconfigModuleVersions = final.lib.mapAttrs (_name: p: getVersion (__head p)) pkgconfigPkgs;
+
   # This is a wrapper for `cabal configure` use only.
   #
   # When creating a plan for building a project cabal first

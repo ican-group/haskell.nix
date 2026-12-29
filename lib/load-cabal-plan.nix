@@ -1,10 +1,49 @@
 {haskellLib, pkgs}:
-{callProjectResults, selectedCompiler}:
+{ callProjectResults, selectedCompiler
+, # A committed plan (`plans` project option): the planner's plan.json with a
+  # top-level `haskell-nix` object (its fingerprint, index-state and
+  # platforms).  When given, nothing here reads the plan-nix output, so no
+  # plan is solved.  Either way, everything here comes from the plan.
+  committedPlan ? null
+, # The hash of the project's planning inputs, compared with the one stored
+  # in `committedPlan` (and stored by `extendedPlan`).
+  planInputsHash ? null
+, # Read a solved plan's package information from the Cabal2Nix files
+  # (the `legacyPlanReader` project option).
+  legacyPlanReader ? false
+, # The update command to name when a committed plan is stale.
+  updateHint ? ""
+, # Maps the store paths in a committed plan's repository URIs to this
+  # evaluation's (see overlays/haskell.nix).
+  renameStorePaths ? (s: s)
+, # Why the committed plan is stale, found by the caller (see
+  # overlays/haskell.nix).
+  extraStaleReasons ? []
+, # The version the planner sees of each pkg-config module (the eval
+  # packages' `pkgconfigModuleVersions`, see overlays/cabal-pkg-config.nix).
+  pkgconfigVersions ? null
+, # Packages the plan has from `source-repository-package`s that are the
+  # compiler's (`stableHaskellForkedBootPackageNames`): not local.
+  forkedBootPackageNames ? []
+}:
 let
-  # Read the plan.json file `plan-nix` derivation
-  plan-json-raw = builtins.fromJSON (
-    builtins.unsafeDiscardStringContext (
-      builtins.readFile (callProjectResults.projectNix + "/plan.json")));
+  # Read the plan.json file `plan-nix` derivation, or the committed plan
+  # without its `haskell-nix` object (so that the plan the modules see, and
+  # everything the builders derive from it, is the same either way).
+  plan-json-raw =
+    if committedPlan != null
+      then builtins.seq staleCheck (
+        let plan = builtins.removeAttrs committedPlan [ "haskell-nix" ]; in
+        plan // {
+          install-plan = map (p:
+            if p ? pkg-src.repo.uri
+              then p // { pkg-src = p.pkg-src // { repo = p.pkg-src.repo // {
+                uri = renameStorePaths p.pkg-src.repo.uri; }; }; }
+              else p) plan.install-plan;
+        })
+      else builtins.fromJSON (
+        builtins.unsafeDiscardStringContext (
+          builtins.readFile (callProjectResults.projectNix + "/plan.json")));
   # Build-machine twins under their own ids.
   #
   # The fork stage-qualifies every goal, but make-install-plan emits bare
@@ -289,14 +328,12 @@ let
   };
   # Build-machine units of a two-stage plan (#2628).  The package set's
   # module args (`system`, `compiler`, `pkgs`, `pkgconfPkgs`) describe the
-  # HOST platform, so reading a build-machine unit's Cabal2Nix file with them
-  # answers its `os(..)`/`arch(..)` conditions for the target and resolves
-  # its system and pkg-config deps from the target's package set -- while the
-  # unit is compiled natively (comp-v2-builder's `isBuildStageUnit`) and
-  # cabal solves it for the build machine.  Swap in the build platform's
-  # answers instead, so its component config, its realized `libs` /
-  # `frameworks` / `pkgconfig`, and its `pkgconfNames` all agree with that
-  # solve.  Bound once per plan; a no-op for single-stage plans.
+  # HOST platform, so they would find a build-machine unit's system and
+  # pkg-config deps in the target's package set -- while the unit is
+  # compiled natively (comp-v2-builder's `isBuildStageUnit`) and cabal
+  # solves it (and resolves its conditions) for the build machine.  Swap in
+  # the build platform's instead.  Bound once per plan; a no-op for
+  # single-stage plans.
   buildMachineArgs =
     let
       buildPkgs = pkgs.pkgsBuildBuild;
@@ -313,39 +350,64 @@ let
     if isTwoStagePlan && haskellLib.planUnitStage p == "build"
       then args // buildMachineArgs
       else args;
-  # The pkg-config names a package's `.cabal` file declares under the plan's
-  # flags: its Cabal2Nix term read with an empty map, so every name falls to
-  # the handler, which returns it.
-  pkgconfNamesOf = file: args: if file == null then [] else
-    pkgs.lib.concatMap pkgs.lib.concatLists (pkgs.lib.catAttrs "pkgconfig"
-      (haskellLib.getAllComponents (import file (args // {
-        hsPkgs = {}; pkgconfPkgs = {};
-        errorHandler = args.errorHandler // { pkgConfDepError = name: [ name ]; };
-      }))));
-  # The `build-depends` of every component a package's `.cabal` file
-  # declares, planned or not, under the plan's flags.  Read like
-  # `pkgconfNamesOf`: with an empty `hsPkgs` every dependency falls to
-  # `buildDepError`, which returns its Cabal name (`dep`, or `pkg:sublib`).
-  # Keyed by component id (`pkg:lib:pkg`, `pkg:test:t`, ...).  Only the
-  # `depends` lists are forced, and each entry is an `or`-guarded lookup
-  # falling to `buildDepError`, so the read cannot fail where the package's
-  # real import does not.  It stays lazy: only `mkFlake`'s `ciJobs` force it.
-  componentDependNamesOf = name: file: args:
-    let
-      components = (import file (args // {
-        hsPkgs = {};
-        errorHandler = args.errorHandler // { buildDepError = dep: dep; };
-      })).components or {};
-      namesOf = c: pkgs.lib.filter builtins.isString (c.depends or []);
-    in pkgs.lib.optionalAttrs ((components.library or null) != null) {
-        "${name}:lib:${name}" = namesOf components.library;
-      }
-      // pkgs.lib.concatMapAttrs (collection: prefix:
-          pkgs.lib.mapAttrs' (n: c: pkgs.lib.nameValuePair "${name}:${prefix}:${n}" (namesOf c))
-            (components.${collection} or {}))
-        haskellLib.componentPrefix;
+  # ── What the planner writes for each unit (nix-tools make-install-plan,
+  # `PlanPackageInfo.hs`) in place of a `.cabal` file ──
+  #
+  # Units of the project's own packages and of `source-repository-package`s:
+  # the packages haskell.nix filters to what each component uses
+  # (lib/clean-cabal-component.nix) and treats as local in shells.  The
+  # planner writes their source fields too.
+  isLocalUnit = p: p.type == "configured" && p.style == "local";
+  isSourceUnit = p: isLocalUnit p || p.pkg-src.type or "" == "source-repo";
+  # The `package` options.
+  planPackage = p:
+    let files = p.package-files or {}; in {
+      specVersion = p.cabal-version;
+      inherit (p) license;
+      buildType = p.build-type;
+      pkgconfNames = p.pkgconfig-names or [];
+      setup-depends = []; # The correct setup depends will be in `components.setup.depends`
+    } // pkgs.lib.optionalAttrs (isSourceUnit p) {
+      isLocal = !(p.pkg-src.type or "" == "source-repo" && builtins.elem p.pkg-name forkedBootPackageNames);
+      detailLevel = "FullDetails";
+      licenseFiles = files.license-files or [];
+      dataDir = files.data-dir or "";
+      dataFiles = files.data-files or [];
+      extraSrcFiles = files.extra-src-files or [];
+      extraTmpFiles = files.extra-tmp-files or [];
+      extraDocFiles = files.extra-doc-files or [];
+    };
+  # The options of a component `c` (its object in the plan): its system
+  # libraries, frameworks and pkg-config packages, found as the generated
+  # Cabal2Nix expressions used to find them (`pkgs` and `pkgconfPkgs` with
+  # `errorHandler` fallbacks), and the source fields of a source unit.
+  planComponent = args: p: c:
+    let names = k: c.${k} or [];
+    in {
+      libs = map (n: args.pkgs.${n} or (args.errorHandler.sysDepError n)) (names "extra-libraries");
+      frameworks = map (n: args.pkgs.${n} or (args.errorHandler.sysDepError n)) (names "frameworks");
+      pkgconfig = map (n: args.pkgconfPkgs.${n} or (args.errorHandler.pkgConfDepError n)) (names "pkgconfig-depends");
+    } // pkgs.lib.optionalAttrs (isSourceUnit p) ({
+      asmSources = names "asm-sources";
+      cmmSources = names "cmm-sources";
+      cSources = names "c-sources";
+      cxxSources = names "cxx-sources";
+      jsSources = names "js-sources";
+      includeDirs = names "include-dirs";
+      includes = names "includes";
+      mainPath = names "main-is";
+    } // pkgs.lib.optionalAttrs (c ? hs-source-dirs) {
+      # Otherwise the option's default (`.`).
+      hsSourceDirs = c.hs-source-dirs;
+    });
+  # The `build-depends` of every component a local package declares,
+  # planned or not (`dep`, or `pkg:sublib`), keyed by component id
+  # (`pkg:lib:pkg`, `pkg:test:t`, ...).  Only `mkFlake`'s `ciJobs` read it.
+  componentDependNamesOf = p: pkgs.lib.mapAttrs' (n: v: pkgs.lib.nameValuePair
+      (if n == "lib" then "${p.pkg-name}:lib:${p.pkg-name}" else "${p.pkg-name}:${n}") v)
+    (p.component-depends or {});
   # `componentDependNames` is the same for every unit of a package in one
-  # stage, so only the first unit of each package and stage reads it; the
+  # stage, so only the first unit of each package and stage has it; the
   # others get `{}`, and `subLibrariesOnlyForUnbuilt` takes the union over
   # all units.  (`listToAttrs` keeps the first occurrence of a name.)
   dependNamesReaders = pkgs.lib.listToAttrs (map (p: {
@@ -355,10 +417,63 @@ let
       name = "${if isTwoStagePlan then haskellLib.planUnitStage p else "host"}/${p.pkg-name}";
       value = p;
     }) partitioned.local))));
+  # A Hackage revision of the package's `.cabal` file (the planner writes
+  # its `x-revision` as `pkg-cabal-revision`), got when a component is built
+  # (no import from derivation), by the plan's hash of it.  Revision 0 is
+  # the `.cabal` file in the package's tarball.  Hackage serves each
+  # revision by URL.  Other repositories may not (head.hackage, a
+  # hackage-repo-tool or hackage-overlay-repo-tool repository, a `file:`
+  # one), and some change (head.hackage), so the file comes from the
+  # repository's index, which the project fetched already (a `file+noindex`
+  # repository has no revisions).  Both are fixed-output derivations with
+  # the same name and hash: the same store path either way.
+  revisedCabalFile = p:
+    if p ? pkg-cabal-revision && p ? pkg-cabal-sha256
+      && p.pkg-src.type or "" == "repo-tar"
+      && p.pkg-src.repo.type or "" != "local-repo-no-index"
+    then
+      let name = "${p.pkg-name}-${p.pkg-version}-r${p.pkg-cabal-revision}.cabal";
+      in if builtins.match "https?://hackage.haskell.org/?" p.pkg-src.repo.uri != null
+        then pkgs.fetchurl {
+          inherit name;
+          url = addContext p.pkg-src.repo.uri
+            + "${pkgs.lib.optionalString (!pkgs.lib.hasSuffix "/" p.pkg-src.repo.uri) "/"}package/${p.pkg-name}-${p.pkg-version}/revision/${p.pkg-cabal-revision}.cabal";
+          sha256 = p.pkg-cabal-sha256;
+        }
+        else haskellLib.cabalFileFromIndex {
+          inherit name;
+          inherit (p) pkg-name pkg-version;
+          sha256 = p.pkg-cabal-sha256;
+          indexes = callProjectResults.repositoryIndexes or [];
+        }
+    else null;
+  # A plan from an older planner, without the fields above (a `materialized`
+  # plan-nix, or a solve by an older nix-tools): the information is in the
+  # Cabal2Nix files beside it (lib/load-cabal-plan-legacy.nix).  A committed
+  # plan always has it (overlays/haskell.nix solves older ones).
+  planHasPackageInfo = install-plan: builtins.all (p: p.type != "configured" || p ? build-type) install-plan;
+  legacyPlan = committedPlan == null
+    && (legacyPlanReader || !planHasPackageInfo plan-json-raw.install-plan);
+  legacy = import ./load-cabal-plan-legacy.nix { inherit pkgs haskellLib callProjectResults localRootDir; };
+  # A unit's package information, from either.  `args` are its package's
+  # module args (`argsFor`).
+  unitInfo = p: args:
+    if legacyPlan then legacy.info p args
+    else {
+      package = planPackage p;
+      component = n: planComponent args p (componentsOf p).${n};
+      cabalFile = revisedCabalFile p;
+      cabal-generator = if hpackCabalFileFor p == null && hpackGenerated p then "hpack" else null;
+      hpackCabalFile = hpackCabalFileFor p;
+      componentDependNames = componentDependNamesOf p;
+    };
+  # A unit's components: a unit of one component carries that component's
+  # fields itself.
+  componentsOf = p: p.components or { ${p.component-name or "lib"} = p // { exe-depends = p.exe-depends or []; }; };
   # Calculate the packages for a component
-  getComponents = cabal2nixComponents: hsPkgs: p:
+  getComponents = info: hsPkgs: p:
     let
-      components = p.components or { ${p.component-name or "lib"} = { inherit (p) depends; exe-depends = p.exe-depends or []; }; };
+      components = componentsOf p;
       # Other than the `lib` and `setup` components, component names
       # have a prefix based on their type.
       componentsWithPrefix = collectionName: prefix:
@@ -366,7 +481,7 @@ let
           pkgs.lib.optional (pkgs.lib.hasPrefix "${prefix}:" n) (
             let
               name = pkgs.lib.removePrefix "${prefix}:" n;
-              value = (if cabal2nixComponents == null then {} else cabal2nixComponents.${collectionName}.${name}) // {
+              value = info.component n // {
                 buildable = true;
               } // lookupDependencies true hsPkgs (
                     c.depends
@@ -382,7 +497,7 @@ let
     in
       pkgs.lib.mapAttrs componentsWithPrefix haskellLib.componentPrefix
       // pkgs.lib.optionalAttrs (components ? lib) {
-        library = (if cabal2nixComponents == null then {} else cabal2nixComponents.library) // {
+        library = info.component "lib" // {
           buildable = true;
         } // lookupDependencies true hsPkgs components.lib.depends components.lib.exe-depends;
       } // pkgs.lib.optionalAttrs (components ? setup) {
@@ -398,9 +513,6 @@ let
                (if isTwoStagePlan then hsPkgs else hsPkgs.pkgsBuildBuild)
                (components.setup.depends or []) (components.setup.exe-depends or []);
       };
-  # We use unsafeDiscardStringContext to ensure that we don't query this derivation when importing
-  # each package. The cost can be very high when using a remote store, as we need to do a network call.
-  nixFilesDir = builtins.unsafeDiscardStringContext callProjectResults.projectNix.outPath + callProjectResults.src.origSubDir or "";
   # A local package's directory relative to the project directory (the
   # `subDir` of its `src`), from its relative `pkg-src.path` ...
   localSubDir = p: pkgs.lib.removePrefix "./" (pkgs.lib.removePrefix "/" (pkgs.lib.removeSuffix "/." (pkgs.lib.removeSuffix "/." (
@@ -413,6 +525,122 @@ let
     let d = localSubDir p;
     in pkgs.lib.removePrefix "/"
       ((callProjectResults.src.origSubDir or "") + (if d == "" then "" else "/" + d));
+
+  # ── hpack ──
+  #
+  # A local package's directory as the source filter leaves it, which is
+  # what plan-nix reads (lib/call-cabal-project-to-nix.nix): `{}` for a
+  # package outside the source.
+  packageEntries = p:
+    if p.pkg-src.type or "" == "local" && !pkgs.lib.hasPrefix "/" p.pkg-src.path
+      then (callProjectResults.keptEntriesAt or (_: {})) (localRootDir p)
+      else {};
+  # A local package with a `package.yaml` and no `.cabal` file, which the
+  # plan-nix step ran hpack on.  A committed plan records these (its
+  # `hpack-generated` package directories), because reading the source
+  # would fetch it at eval time when it is not a Nix path (fetchFromGitHub,
+  # say): no import from derivation for a committed plan.  The planner
+  # could not record it: it reads the `.cabal` file hpack wrote like any
+  # other.  A solved plan's source was fetched for plan-nix already.
+  hpackGenerated = p:
+    (callProjectResults.supportHpack or false)
+    && (if committedPlan != null && committedPlan.haskell-nix ? hpack-generated
+      then p.pkg-src.type or "" == "local" && !pkgs.lib.hasPrefix "/" p.pkg-src.path
+        && builtins.elem (localRootDir p) committedPlan.haskell-nix.hpack-generated
+      else hpackGeneratedFromSource p);
+  hpackGeneratedFromSource = p:
+    let entries = packageEntries p;
+    in entries."package.yaml" or null == "regular"
+      && !builtins.any (n: pkgs.lib.hasSuffix ".cabal" n) (builtins.attrNames entries);
+  # With the project's own `hpack` (`useProjectHpack`), the `.cabal` file it
+  # generated, as text (the builders use it rather than running hpack).  The
+  # text, not the file in `hpackOutputs`: that output changes with any file
+  # of the project, and the package's components (and everything built on
+  # them) would be rebuilt every time.
+  hpackCabalFileFor = p:
+    if (callProjectResults.useProjectHpack or false) && hpackGenerated p
+      then (callProjectResults.hpackCabalFiles.${localRootDir p} or {}).text or null
+      else null;
+
+  # What a committed plan was solved from: `planInputsHash` (the project
+  # file text, `cabalProjectLocal`, `cabalProjectFreeze`, an explicit
+  # `index-state`, the compiler) and the hash of each local package's
+  # `.cabal` (or `package.yaml`) file.  The package files are read only when
+  # the source is a Nix path, which can be read without building anything.
+  srcRoot = callProjectResults.src.origSrc or null;
+  # As the source filter leaves the package's directory: a filtered out
+  # (e.g. gitignored, generated) `.cabal` file is not what was planned.
+  localPackageFiles = install-plan: pkgs.lib.listToAttrs (pkgs.lib.concatMap (p:
+      let
+        dir = localRootDir p;
+        base = if dir == "" then srcRoot else srcRoot + "/${dir}";
+        prefix = if dir == "" then "" else dir + "/";
+        entries = packageEntries p;
+        hashOf = file: [ { name = prefix + file; value = builtins.hashFile "sha256" (base + "/${file}"); } ];
+      in if entries ? "${p.pkg-name}.cabal" then hashOf "${p.pkg-name}.cabal"
+         else if entries ? "package.yaml" then hashOf "package.yaml"
+         else [])
+    (builtins.filter (p: isLocalUnit p && p.pkg-src.type or "" == "local"
+                         && !pkgs.lib.hasPrefix "/" p.pkg-src.path) install-plan));
+  # The pkg-config modules the plan's components depend on.
+  pkgconfigNames = install-plan: pkgs.lib.unique (pkgs.lib.concatMap (p:
+      p.pkgconfig-depends or []
+      ++ pkgs.lib.concatMap (c: c.pkgconfig-depends or []) (builtins.attrValues (p.components or {})))
+    install-plan);
+  fingerprintOf = install-plan: {
+    project = planInputsHash;
+    packages = if builtins.isPath srcRoot then localPackageFiles install-plan else null;
+    # The local files the project text pulls in with `import:`.
+    imports = callProjectResults.importedFileHashes or null;
+    # The versions of the pkg-config modules the plan uses: Cabal hashes
+    # them into the unit ids, so another nixpkgs (zlib 1.3.2 or 1.4) gives
+    # another plan, from the same planning inputs.
+    pkgconfig = if pkgconfigVersions == null then null
+      else pkgs.lib.genAttrs (pkgconfigNames install-plan) (n: pkgconfigVersions.${n} or null);
+  };
+  # Why the committed plan is stale ([] when it is not).
+  staleReasons = extraStaleReasons ++ (
+    let
+      stored = committedPlan.haskell-nix.fingerprint or {};
+      current = fingerprintOf committedPlan.install-plan;
+      projectStale = planInputsHash != null && (stored.project or null) != planInputsHash;
+      changedIn = field:
+        if current.${field} == null || (stored.${field} or null) == null then []
+        else builtins.filter (n: (stored.${field}.${n} or null) != (current.${field}.${n} or null))
+          (pkgs.lib.unique (builtins.attrNames stored.${field} ++ builtins.attrNames current.${field}));
+    in
+      pkgs.lib.optional projectStale "the project text, cabalProjectLocal, cabalProjectFreeze, index-state, configureArgs, inputMap, sha256map, extra-hackage-tarballs, compiler, builder or build platform changed"
+      ++ map (n: "${n} changed") (changedIn "packages" ++ changedIn "imports")
+      # A plan from before pkg-config versions were recorded is stale only
+      # if it uses pkg-config modules.
+      ++ (if current.pkgconfig == null then []
+        else if stored ? pkgconfig then map (n: "pkg-config module ${n} changed") (changedIn "pkgconfig")
+        else pkgs.lib.optional (current.pkgconfig != {})
+          "it does not record the versions of the pkg-config modules it uses"));
+  staleCheck =
+    if staleReasons != []
+      then throw ("haskell.nix: the committed plan is stale ("
+        + pkgs.lib.concatStringsSep ", " staleReasons + ").  Update it with: ${updateHint}")
+      else true;
+
+  # The plan with the `haskell-nix` object a committed plan carries.  Only
+  # for a solved plan (no `committedPlan`): this is what `project.plans`
+  # writes.  Everything else haskell.nix needs is in the plan itself (see
+  # `planPackage` above).
+  extendedPlan = { header ? {}, ... }:
+    if legacyPlan then throw planWithoutPackageInfo
+    else plan-json-raw // {
+      haskell-nix = header // {
+        format = 2;
+        fingerprint = fingerprintOf plan-json-raw.install-plan;
+      } // pkgs.lib.optionalAttrs (callProjectResults.supportHpack or false) {
+        # The package directories hpack ran on (see `hpackGenerated`).
+        hpack-generated = pkgs.lib.sort (a: b: a < b) (pkgs.lib.unique (map localRootDir
+          (builtins.filter (p: isLocalUnit p && hpackGeneratedFromSource p) plan-json-raw.install-plan)));
+      };
+    };
+  planWithoutPackageInfo = "haskell.nix: the plan.json from plan-nix has no `build-type` for its packages:"
+    + " it was made by a make-install-plan too old to write a committed plan (update nix-tools).";
 in {
   # This replaces the `plan-nix/default.nix`
   pkgs = (hackage: {
@@ -440,18 +668,7 @@ in {
             {hsPkgs, ...}@args':
               let
                 args = argsFor p args';
-                # Read the output of `Cabal2Nix.hs`.  We need it for information not
-                # in the `plan.json` file.
-                file =
-                  if builtins.pathExists (nixFilesDir + "/cabal-files/${p.pkg-name}.nix")
-                    then nixFilesDir + "/cabal-files/${p.pkg-name}.nix"
-                  else if builtins.pathExists (nixFilesDir + "/.plan.nix/${p.pkg-name}.nix")
-                    then nixFilesDir + "/.plan.nix/${p.pkg-name}.nix"
-                  else null;
-                cabal2nix = if file != null then import file (args // { hsPkgs = {}; })
-                  else
-                    # TODO make this an error?
-                    __trace "WARNING no `.nix` file for ${p.pkg-name} in ${nixFilesDir}." {};
+                info = unitInfo p args;
               in pkgs.lib.optionalAttrs (p ? pkg-src-sha256) {
                 sha256 = p.pkg-src-sha256;
               } // pkgs.lib.optionalAttrs (p.pkg-src.type or "" == "source-repo") {
@@ -523,18 +740,14 @@ in {
                   url = addContext p.pkg-src.repo.uri + "${pkgs.lib.optionalString (!pkgs.lib.hasSuffix "/" p.pkg-src.repo.uri) "/"}package/${p.pkg-name}-${p.pkg-version}.tar.gz";
                   sha256 = p.pkg-src-sha256;
                 });
-              } // pkgs.lib.optionalAttrs (cabal2nix ? package-description-override && p.pkg-version == cabal2nix.package.identifier.version) {
-                # Use the `.cabal` file from the `Cabal2Nix` if it for the matching
-                # version of the package (the one in the plan).
-                inherit (cabal2nix) package-description-override;
+              } // pkgs.lib.optionalAttrs (info.cabalFile != null) {
+                package-description-override = info.cabalFile;
               } // {
                 flags = p.flags; # Use the flags from `plan.json`
-                components = getComponents cabal2nix.components hsPkgs p;
-                package = cabal2nix.package // {
+                components = getComponents info hsPkgs p;
+                package = info.package // {
                   identifier = { name = p.pkg-name; version = p.pkg-version; id = p.id; };
-                  pkgconfNames = pkgconfNamesOf file args;
                   isProject = false;
-                  setup-depends = []; # The correct setup depends will be in `components.setup.depends`
                 };
               };
         }) partitioned.nonLocal);
@@ -550,23 +763,20 @@ in {
           value =
             {hsPkgs, ...}@args':
               let args = argsFor p args';
-                  file = nixFilesDir + "/.plan.nix/${p.pkg-name}.nix";
-                  cabal2nix = import file (args // { hsPkgs = {}; });
+                  info = unitInfo p args;
+                  hpackCabalFile = info.hpackCabalFile;
               in pkgs.lib.optionalAttrs (p ? pkg-src-sha256) {
                 sha256 = p.pkg-src-sha256;
-              } // pkgs.lib.optionalAttrs (p.pkg-src.type or "" == "local" && cabal2nix ? cabal-generator) {
-                inherit (cabal2nix) cabal-generator;
-              } // pkgs.lib.optionalAttrs (p.pkg-src.type or "" == "local"
-                  && (callProjectResults.hpackCabalFiles or {}) != {}
-                  && !pkgs.lib.hasPrefix "/" p.pkg-src.path
-                  && callProjectResults.hpackCabalFiles ? ${localRootDir p}) {
+              } // pkgs.lib.optionalAttrs (info.cabal-generator != null) {
+                # The builders run hpack.
+                inherit (info) cabal-generator;
+              } // pkgs.lib.optionalAttrs (hpackCabalFile != null) {
                 # The `.cabal` file the project's own `hpack` generated for
                 # this package directory (lib/call-cabal-project-to-nix.nix),
                 # which is also what plan-to-nix read: build with it rather
                 # than running hpack again.  A default, so that a user's own
                 # override still wins.
-                package-description-override = pkgs.lib.mkDefault
-                  callProjectResults.hpackCabalFiles.${localRootDir p}.text;
+                package-description-override = pkgs.lib.mkDefault hpackCabalFile;
               } // pkgs.lib.optionalAttrs (p.pkg-src.type or "" == "local") {
                 # Find the `src` location based on `p.pkg-src.path`
                 src = if pkgs.lib.hasPrefix "/" p.pkg-src.path
@@ -581,20 +791,21 @@ in {
                   };
               } // {
                 flags = p.flags; # Use the flags from `plan.json`
-                components = getComponents cabal2nix.components hsPkgs p;
-                package = cabal2nix.package // {
+                components = getComponents info hsPkgs p;
+                package = info.package // {
                   identifier = { name = p.pkg-name; version = p.pkg-version; id = p.id; };
-                  pkgconfNames = pkgconfNamesOf file args;
                   componentDependNames =
                     if dependNamesReaders ? ${p.id}
-                      then componentDependNamesOf p.pkg-name file args
+                      then info.componentDependNames
                       else {};
                   isProject = true;
-                  setup-depends = []; # The correct setup depends will be in `components.setup.depends`
                 };
               };
         }) partitioned.local);
   });
+  inherit extendedPlan staleReasons;
+  # The pkg-config versions the plan used (as its fingerprint records them).
+  pkgconfigFingerprint = (fingerprintOf plan-json-raw.install-plan).pkgconfig;
   modules = [
     { inherit plan-json; }
     (import ../modules/install-plan/configure-args.nix)

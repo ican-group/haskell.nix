@@ -147,12 +147,29 @@ in let
   # script) every directory is kept (as before), because hpack checks that its
   # `source-dirs` exist.  Otherwise the `package.yaml` is just copied and its
   # subdirectories are treated like any others.
+  # The entries of `dir` that pass `parentFilter` (each tested once).
+  keptEntries = dir: dirStr: pkgs.lib.filterAttrs
+    (entryName: type: parentFilter "${dirStr}/${entryName}" type)
+    (builtins.readDir dir);
+  # The same for a directory given relative to the source root (`""` for the
+  # root), or `{}` when it, or a directory above it, is filtered out or does
+  # not exist.  lib/load-cabal-plan.nix reads a local package's directory
+  # through this, so that it sees what plan-nix sees: whether hpack runs on
+  # its `package.yaml` (a gitignored, generated `.cabal` file beside it is
+  # not there for `cleanGit`) and which file a committed plan's fingerprint
+  # hashes.
+  keptEntriesAt = rel:
+    let
+      parts = pkgs.lib.filter (x: x != "") (pkgs.lib.splitString "/" rel);
+      dirStrs = pkgs.lib.genList (i: pkgs.lib.concatStringsSep "/" ([ cabalFilesRootStr ] ++ pkgs.lib.take (i + 1) parts))
+        (builtins.length parts);
+      dir = if parts == [] then cabalFilesRoot else cabalFilesRoot + "/${pkgs.lib.concatStringsSep "/" parts}";
+      dirStr = pkgs.lib.concatStringsSep "/" ([ cabalFilesRootStr ] ++ parts);
+    in if builtins.all (d: parentFilter d "directory") dirStrs && builtins.pathExists dir
+      then keptEntries dir dirStr
+      else {};
   dirsWithCabalFiles =
     let
-      # The entries of `dir` that pass `parentFilter` (each tested once).
-      keptEntries = dir: dirStr: pkgs.lib.filterAttrs
-        (entryName: type: parentFilter "${dirStr}/${entryName}" type)
-        (builtins.readDir dir);
       subDirsOf = entries: pkgs.lib.attrNames
         (pkgs.lib.filterAttrs (_: type: type == "directory") entries);
       # Inside an hpack subtree every kept directory is wanted, so there is
@@ -188,7 +205,8 @@ in let
   # relative to the source root, `""` for the root), handed to the plan-nix
   # step as content-only files, which plan-to-nix then reads like any other
   # `.cabal` file, and given to the builders by lib/load-cabal-plan.nix as
-  # `package-description-override` (they do not run hpack again).  So the
+  # `package-description-override`, a file in `hpackOutputs` (they do not
+  # run hpack again).  So the
   # plan and the build agree, and editing a source file re-runs only the
   # hpack step: plan-nix changes only when a generated `.cabal` file does.
   useProjectHpack = supportHpack && hpack != null;
@@ -335,7 +353,15 @@ in let
             (noRepos key (builtins.readFile (realPath key))));
     });
 
-  cleanedSource = haskellLib.cleanSourceWith {
+  # The plan check of a committed plan (`committedPlanCheck`, see
+  # overlays/haskell.nix) whose source must be built to be read
+  # (fetchFromGitHub, a derivation) gets the source as it is: filtering it
+  # here would fetch it at eval time, and a committed plan needs no import
+  # from derivation.  The plan check is a build, so the source is fetched
+  # then.  A Nix path source (and any solved plan) is filtered as before.
+  sourceNeedsBuild = !builtins.isPath cabalFilesOrigSrc && builtins.hasContext (toString cabalFilesOrigSrc);
+  cleanedSource = if (args.committedPlanCheck or false) && sourceNeedsBuild then cabalFilesOrigSrc
+    else haskellLib.cleanSourceWith {
     name = if name != null then "${name}-root-cabal-files" else "source-root-cabal-files";
     src = cabalFilesOrigSrc;
     # Directories in `dirsWithCabalFiles` have already passed `parentFilter`,
@@ -371,6 +397,17 @@ in let
   # See: https://github.com/ican-group/haskell.nix/pull/1588
   #      https://github.com/ican-group/haskell.nix/pull/1639
   #
+  # With a committed plan (`plans`, see overlays/haskell.nix) whose project
+  # sets no `index-state`, the plan's (Hackage) index-state is given to
+  # make-install-plan in `HASKELL_NIX_HACKAGE_INDEX_STATE`, which merges it
+  # into the project's own `index-state`: it applies only when the project
+  # leaves Hackage at HEAD, and the project's states for other repositories
+  # (head.hackage, say, which may be older: cabal refuses an index-state
+  # past a repository's last entry) are kept.  Not a line of the project
+  # text: cabal keeps one `index-state` value, and a later `index-state:`
+  # line for another repository would replace it whole.  Nor
+  # `--index-state`, which overrides the project's.
+  committedIndexState = if index-state == null then args.committedIndexState or null else null;
   rawCabalProject = ''
     ${
       if cabalProject == null
@@ -391,6 +428,8 @@ in let
   index-state-max =
     if index-state != null
     then index-state
+    else if committedIndexState != null
+    then committedIndexState
     else pkgs.lib.last (builtins.attrNames index-state-hashes);
 
   # If a hash was not specified find a suitable cached index state to
@@ -863,7 +902,11 @@ let
     export SSL_CERT_FILE=${evalPackages.cacert}/etc/ssl/certs/ca-bundle.crt
     export GIT_SSL_CAINFO=${evalPackages.cacert}/etc/ssl/certs/ca-bundle.crt
 
-    export CABAL_DIR=${dotCabalDir}
+    export CABAL_DIR=${dotCabalDir}${
+      # On the line above (not a line of its own, which would change every
+      # other project's plan-nix) and only with a committed index-state.
+      pkgs.lib.optionalString (committedIndexState != null)
+        "\n    export HASKELL_NIX_HACKAGE_INDEX_STATE=${committedIndexState}"}
 
     { make-install-plan ${
           # Setting the desired `index-state` here in case it is not
@@ -987,7 +1030,15 @@ in {
       && pkgs.stdenv.hostPlatform == pkgs.stdenv.buildPlatform)
     "haskell-nix: the `hpack` argument has no effect without `supportHpack = true`."
     plan-json;
-  inherit hpackCabalFiles;
+  # For lib/load-cabal-plan.nix (and lib/load-cabal-plan-legacy.nix): the
+  # `.cabal` files the project's `hpack` wrote, and the source as the filter
+  # leaves it.
+  inherit supportHpack useProjectHpack hpackOutputs hpackCabalFiles keptEntriesAt;
+  # The index tarballs of the project's own repositories (`repository`
+  # blocks and `extra-hackage-tarballs`; not Hackage), where
+  # lib/load-cabal-plan.nix finds a revised `.cabal` file from them.
+  repositoryIndexes = pkgs.lib.attrValues fixedProject.repos
+    ++ pkgs.lib.attrValues extra-hackage-tarballs;
   inherit index-state-max src;
   inherit (fixedProject) sourceRepos extra-hackages;
   # The directories of the `file+noindex` repositories, by repository name.
@@ -999,4 +1050,16 @@ in {
   # Used in load-cabal-plan.nix to add context to URLs referencing store paths
   # without using builtins.appendContext (which fails for non-local paths).
   rawCabalProjectContext = builtins.substring 0 0 rawCabalProject;
+  # For committed plans' fingerprints (overlays/haskell.nix,
+  # lib/load-cabal-plan.nix): the project text as plan-to-nix gets it, and
+  # the hashes of the local files it imports, by path under the source root
+  # (only when the source is a Nix path, which is read without building).
+  rewrittenCabalProject = (args.cabalProjectRewrite or (p: p)) rawCabalProject;
+  importedFileHashes =
+    if builtins.isPath cabalFilesOrigSrc
+      then builtins.listToAttrs (map (f: {
+          name = pkgs.lib.removePrefix (cabalFilesRootStr + "/") f;
+          value = builtins.hashFile "sha256" (cabalFilesRoot + pkgs.lib.removePrefix cabalFilesRootStr f);
+        }) importedFiles)
+      else null;
 }
