@@ -1,11 +1,8 @@
 let String = { mempty = ""; mappend = a: b: a + b; };
-    List = { singleton = x: [x]; };
     pair = a: b: { _1 = a; _2 = b; };
     Pair = { pure = s: pair String.mempty s;
              mappend = a: b: pair (String.mappend a._1 b._1) b._2;
-             map = f: p: pair (f p._1) p._2;
            };
-    compose = f: g: x: f (g x);
 in with builtins; rec {
   # Parser a = String -> [(a, String)]
   string = str: s:
@@ -53,7 +50,7 @@ in with builtins; rec {
                     else let r' = head rest;
                          in [ (Pair.mappend r r') ];
 
-  idstring = regex 0 "[-\.0-9a-zA-Z]+";
+  idstring = regex 0 "[-.0-9a-zA-Z]+";
 
   license-ref = let documentref = chain [ (string "DocumentRef-")
                                           idstring
@@ -65,51 +62,77 @@ in with builtins; rec {
       idstring
     ];
 
-  simple-expression = choice [ license-ref
-                               (chain [ idstring (string "+") ])
-                               idstring
-                             ];
+  # A license: `{ id; plus; }`, `plus` being whether it ends in `+` (a
+  # LicenseRef cannot).
+  simple-expression = choice [
+    (s: map (r: pair { id = r._1; plus = false; } r._2) (license-ref s))
+    (s: let result = idstring s;
+        in if result == []
+           then []
+           else let r = head result;
+                    plus = string "+" r._2;
+                in if plus == []
+                   then [ (pair { id = r._1; plus = false; } r._2) ]
+                   else [ (pair { id = r._1; plus = true; } (head plus)._2) ])
+  ];
 
-  compound-expression = let wrap = compose (map (Pair.map List.singleton));
-    in choice [
-      (s: let result = simple-expression s;
-          in if result == []
-             then []
-             else let r = head result;
-                      rest = chain [(string " WITH ") idstring ] r._2;
-                  in if rest == []
-                     then []
-                     else [(pair r._1 (head rest)._2)]
-      )
-      (s: let result = simple-expression s;
-          in if result == []
-             then []
-             else let r = head result;
-                      firstLicense = r._1;
-                      operator = choice [ (string " AND ")
-                                          (string " OR ")
-                                        ]
-                                        r._2;
-                  in if operator == []
-                     then []
-                     else let s' = (head operator)._2;
-                              licenses = compound-expression s';
-                          in if licenses == []
-                             then []
-                             else let ls = head licenses;
-                                  in [(pair ([firstLicense] ++ ls._1) ls._2)]
-      )
-      (wrap simple-expression)
-      (s: let openParen = string "(" s;
-          in if openParen == []
-             then []
-             else let result = compound-expression (head openParen)._2;
-                  in if result == []
-                     then []
-                     else let r = head result;
-                              closeParen = string ")" r._2;
-                          in if closeParen == []
-                             then []
-                             else [(pair r._1 (head closeParen)._2)])
-    ];
+  # A license with or without an exception (`{ license; exception; }`), or a
+  # parenthesized expression.
+  atom = choice [
+    (s: let result = simple-expression s;
+        in if result == []
+           then []
+           else let r = head result;
+                    withOp = string " WITH " r._2;
+                    exception = if withOp == [] then [] else idstring (head withOp)._2;
+                in if exception == []
+                   then result
+                   else [ (pair { license = r._1; exception = (head exception)._1; }
+                                (head exception)._2) ])
+    (s: let openParen = string "(" s;
+        in if openParen == []
+           then []
+           else let result = or-expression (head openParen)._2;
+                in if result == []
+                   then []
+                   else let r = head result;
+                            closeParen = string ")" r._2;
+                        in if closeParen == []
+                           then []
+                           else [ (pair r._1 (head closeParen)._2) ])
+  ];
+
+  # One or more `p` separated by `sep`, as a list.  A `sep` not followed by
+  # a `p` is left unparsed.
+  sepBy1 = p: sep: s:
+    let more = items: rest:
+          let afterSep = sep rest;
+              item = if afterSep == [] then [] else p (head afterSep)._2;
+          in if item == []
+             then pair items rest
+             else more (items ++ [ (head item)._1 ]) (head item)._2;
+        result = p s;
+    in if result == []
+       then []
+       else [ (more [ (head result)._1 ] (head result)._2) ];
+
+  # Operands joined by an operator, as `{ operator; operands; }` when there
+  # is more than one.
+  joined = operator: p: s:
+    map (r: if length r._1 == 1
+            then pair (head r._1) r._2
+            else pair { inherit operator; operands = r._1; } r._2)
+        (sepBy1 p (string " ${operator} ") s);
+
+  # WITH binds tighter than AND, and AND tighter than OR.
+  and-expression = joined "AND" atom;
+  or-expression = joined "OR" and-expression;
+
+  # The parse tree of a whole license expression, or null when the string is
+  # not one.
+  expression = s:
+    let result = or-expression s;
+    in if result == [] || (head result)._2 != ""
+       then null
+       else (head result)._1;
 }
