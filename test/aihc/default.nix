@@ -8,7 +8,7 @@
 #
 # aihc does not depend on the GHC under test, so `compiler-nix-name` is
 # unused; every compiler's test set evaluates to the same derivations.
-{ stdenv, lib, haskell-nix, haskellLib, pkgsCross, testSrc, compiler-nix-name, evalPackages, evalSystem }:
+{ stdenv, lib, haskell-nix, pkgsCross, testSrc, compiler-nix-name, evalPackages, evalSystem }:
 
 let
   hello = haskell-nix.project {
@@ -92,8 +92,10 @@ let
   });
 
 in lib.recurseIntoAttrs {
-  # aihc generates native code for these systems only.
-  meta.disabled = haskellLib.isCrossHost
+  # aihc generates native code for these systems only, and AIHC projects
+  # do not cross compile (musl64 on glibc included, which
+  # `haskellLib.isCrossHost` does not count).
+  meta.disabled = stdenv.hostPlatform != stdenv.buildPlatform
     || !builtins.elem stdenv.hostPlatform.system [ "aarch64-darwin" "x86_64-linux" ];
 
   inherit shellTest;
