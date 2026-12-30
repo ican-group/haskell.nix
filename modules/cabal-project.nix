@@ -388,6 +388,17 @@ in {
         constraints: network <4.0.0.0 || >4.0.1.0
       '';
     })
+    # Windows host: HsOpenSSL 0.11.7.11 does not build with network 4.  Its
+    # Hackage revision 1 (2026-12-28) widened `network <3.3` to `<4.1`, but
+    # OpenSSL/Session.hsc passes the socket from `withFdSocket` to `Fd`, and
+    # network 4 makes that a `CUIntPtr` (a Windows SOCKET) rather than a
+    # `CInt`.  Keep Windows on network 3 until HsOpenSSL is fixed (or the
+    # revision reverted).
+    (lib.mkIf pkgs.stdenv.hostPlatform.isWindows {
+      cabalProjectLocal = lib.mkBefore ''
+        constraints: network <4
+      '';
+    })
     # wasm 9.12+: real wasm-ghc reports `target RTS linker only
     # supports shared libraries: YES` and no `Support shared
     # libraries` field at all.  cabal interprets the absence of

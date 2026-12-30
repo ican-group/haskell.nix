@@ -1,6 +1,13 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## December 30, 2026
+
+  * Projects for a Windows host get `constraints: network <4`.
+    HsOpenSSL 0.11.7.11's Hackage revision 1 allows network 4, but it does
+    not build with it on Windows (`Couldn't match expected type 'CInt' with
+    actual type 'CUIntPtr'`).  The constraint goes once HsOpenSSL is fixed.
+
 ## December 27, 2026
 
   * Projects for an Android host get `constraints: network <4.0.0.0 ||
