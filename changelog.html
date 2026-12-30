@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-62e0525e.js";
+            window.path_to_searchindex_js = "searchindex-bd660425.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-dd1d8f38.js"></script>
@@ -176,6 +176,12 @@
                     <main>
                         <p>This file contains a summary of changes to Haskell.nix and <code>nix-tools</code>
 that will impact users.</p>
+<h2 id="december-30-2026"><a class="header" href="#december-30-2026">December 30, 2026</a></h2>
+<ul>
+<li>Projects for a Windows host get <code>constraints: network &lt;4</code>.
+HsOpenSSL 0.11.7.11’s Hackage revision 1 allows network 4, but it does
+not build with it on Windows (<code>Couldn't match expected type 'CInt' with actual type 'CUIntPtr'</code>).  The constraint goes once HsOpenSSL is fixed.</li>
+</ul>
 <h2 id="december-27-2026"><a class="header" href="#december-27-2026">December 27, 2026</a></h2>
 <ul>
 <li>Projects for an Android host get `constraints: network &lt;4.0.0.0 ||
