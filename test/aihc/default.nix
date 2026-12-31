@@ -30,6 +30,27 @@ let
     inherit evalSystem;
   };
 
+  # A `lockFile` that is not the aihc.lock of `src` (which has none): the
+  # build must use it too, not just the evaluation.
+  separateLock = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = haskell-nix.haskellLib.cleanSourceWith {
+      src = testSrc "aihc/hello";
+      filter = path: _: baseNameOf path != "aihc.lock";
+    };
+    lockFile = ./hello/aihc.lock;
+    inherit evalSystem;
+  };
+
+  # aihc built from source by GHC (`haskell-nix.aihcFromSource`).
+  aihcFromSource = haskell-nix.aihcFromSourceFor.${evalSystem};
+  helloFromSource = haskell-nix.project {
+    compiler-nix-name = "aihc";
+    src = testSrc "aihc/hello";
+    aihcFromSource = true;
+    inherit evalSystem;
+  };
+
   depsOutput = ''[("brown",1),("dog",1),("end",1),("fox",1),("jumps",1),("lazy",1),("over",1),("quick",1),("the",3)]'';
 
   # Fails at evaluation: the lock has no plan for this platform.
@@ -119,6 +140,15 @@ in lib.recurseIntoAttrs {
       [ "$(${hello.hsPkgs.aihc-hello.components.exes.aihc-hello.exePath})" = "Hello from AIHC" ]
       echo ok >& 2
 
+      printf "checking a lockFile that is not in the source... " >& 2
+      [ "$(${separateLock.hsPkgs.aihc-hello.components.exes.aihc-hello.exePath})" = "Hello from AIHC" ]
+      echo ok >& 2
+
+      printf "checking aihc built from source... " >& 2
+      ${aihcFromSource}/bin/aihc --version | grep -F 'aihc ${haskell-nix.aihc-bin.version}'
+      [ "$(${helloFromSource.hsPkgs.aihc-hello.components.exes.aihc-hello.exePath})" = "Hello from AIHC" ]
+      echo ok >& 2
+
       printf "checking the aihc build with containers and mtl... " >& 2
       [ "$(${deps.hsPkgs.aihc-deps.components.exes.aihc-deps.exePath})" = '${depsOutput}' ]
       echo ok >& 2
@@ -144,7 +174,7 @@ in lib.recurseIntoAttrs {
     '';
 
     passthru = {
-      inherit hello deps libTest;
+      inherit hello deps libTest separateLock aihcFromSource helloFromSource;
     };
   };
 }

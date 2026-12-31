@@ -76,16 +76,14 @@ let
   # `embed-core-libs`, Template Haskell `embedDir` of
   # `libs/package-plan/core-libs`) so it needs no checkout at run time.  In
   # the repository that directory is a symlink to the top level `core-libs`,
-  # outside the `aihc` package, so make a copy of just the `aihc` package with
-  # the files in its place and swap that in as the package's source.
+  # outside the `aihc` package (as is README.md, an `extra-doc-files` entry),
+  # so make a copy of just the `aihc` package with the files in place of the
+  # links (`cp -L`) and swap that in as the package's source.
   aihcFromSource = { compiler-nix-name ? "ghc912", evalSystem ? final.stdenv.buildPlatform.system, ... }@args:
     let
       src = final.haskell-nix.sources.aihc;
       aihcPackageSrc = final.buildPackages.runCommand "aihc-${version}-package-src" {} ''
-        cp -r ${src}/bin/aihc $out
-        chmod -R u+w $out
-        rm $out/libs/package-plan/core-libs
-        cp -r ${src}/core-libs $out/libs/package-plan/core-libs
+        cp -rL ${src}/bin/aihc $out
       '';
       project = final.haskell-nix.cabalProject' ({
         name = "aihc";

@@ -275,7 +275,9 @@
   # Run aihc on the local packages of a lock, with the core and Hackage
   # packages from `forLock`, so a change to the local sources builds only
   # the local packages.  `src` has the package (or the project with its
-  # packages); `script` runs in a writable copy of it, with the store at
+  # packages); `script` runs in a writable copy of it, with `lockFile` as its
+  # aihc.lock (aihc reads the lock of the project root, so a `lockFile` that
+  # is not "''${src}/aihc.lock" must be put there), the store at
   # "$TMPDIR/store" and these aihc options in "''${aihcFlags[@]}".
   buildLocal = {
     name,
@@ -292,6 +294,9 @@
       if oneDependencyBuild
       then linkCommands [locked.dependencies]
       else "cp -R --no-preserve=mode ${locked.store} \"$TMPDIR/store\"";
+    # The text of the lock, not its path: `lockFile` may be in the eval
+    # system's copy of the source (`evalSrc`), which the build should not need.
+    lockCopy = pkgs.writeText "aihc.lock" (builtins.readFile lockFile);
   in
     (runAihc name ''
       ${locked.cache}
@@ -300,6 +305,7 @@
       ${storeCommands}
       cp -R --no-preserve=mode ${src} "$TMPDIR/source"
       cd "$TMPDIR/source"
+      cp ${lockCopy} aihc.lock
       aihcFlags=(--locked --offline --target ${platform.target} --store "$TMPDIR/store" --build-root "$TMPDIR/build" ${lib.escapeShellArgs (buildFlags ++ localBuildFlags)})
       ${script}
     '').overrideAttrs (old: {
