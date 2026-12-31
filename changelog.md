@@ -7,12 +7,12 @@ that will impact users.
     HsOpenSSL 0.11.7.11's Hackage revision 1 allows network 4, but it does
     not build with it on Windows (`Couldn't match expected type 'CInt' with
     actual type 'CUIntPtr'`).  The constraint goes once HsOpenSSL is fixed.
-  * MicroHs: `haskell-nix.microhs` is MicroHs (upstream master of
-    2026-12-20) with augustss/MicroHs#609, which adds
-    `-XNoImplicitPrelude`, `-XImplicitPrelude` and `-XNoCPP` command line
-    flags, extended so that the flag reaches every module named on the
-    command line (also when another one imports it first, and with
-    `--interactive`) and so that a saved `-C` cache records it.  It is built with only a C compiler: the shipped
+  * MicroHs: `haskell-nix.microhs` is MicroHs 0.18.8.0, whose
+    `-XNoImplicitPrelude` (augustss/MicroHs#609) is patched to reach every
+    module named on the command line (also when another one imports it
+    first, so in an `mcabal` package with `mhs-options:
+    -XNoImplicitPrelude`, and with `--interactive`) and to be recorded in
+    a saved `-C` cache.  It is built with only a C compiler: the shipped
     `generated/mhs.c` builds a first `mhs`, which recompiles the patched
     compiler to a fixed point (upstream's `make bootstrap`) and rebuilds
     `base`.  `haskell-nix.mkMicroHs { src, version, patches }` builds

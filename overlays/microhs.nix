@@ -8,8 +8,9 @@
 #     `patches` are arguments so a MicroHs fork or a patch series (the one the
 #     MicroHs-booted ghc914-sh uses, say) can reuse this derivation.
 #
-#   * `microhs` -- upstream MicroHs master plus augustss/MicroHs#609
-#     (-XNoImplicitPrelude / -XImplicitPrelude / -XNoCPP on the command line).
+#   * `microhs` -- MicroHs 0.18.8.0, which has augustss/MicroHs#609
+#     (-XNoImplicitPrelude / -XImplicitPrelude on the command line), with a
+#     patch that applies that flag to every module named on the command line.
 #
 #   * `microhsPackage { src, depends, ... }` -- builds and installs one Cabal
 #     package with mcabal (MicroCabal).  `depends` are other `microhsPackage`s.
@@ -74,9 +75,11 @@ let
       #     must be equal, and stage 2 becomes bin/mhs and generated/mhs.c.
       #  3. The installer and the `base` package are rebuilt with that compiler
       #     rather than taken from generated/, so they match its combinator and
-      #     package formats (a patch series may change them).
+      #     package formats (a patch series may change them).  Since 0.18.8
+      #     `base` uses CPP, and mhs runs the cpphs in ../libexec next to it,
+      #     so that is built first.
       #  4. `bin/install` (Tools/Install.hs) builds mhs, mcabal, mhs-lsp,
-      #     tester and cpphs from generated/*.c and installs them with the
+      #     tester and cpphs (in libexec) from generated/*.c and installs them with the
       #     runtime and base.  The install is relocatable: mhs finds
       #     ../mhs-$VERSION next to its own bin directory.
       buildPhase = ''
@@ -88,13 +91,14 @@ let
 
         rm generated/install.c generated/base.pkg
         make generated/install.c
+        if grep -q '^libexec/cpphs:' Makefile; then make libexec/cpphs; fi
         make generated/base.pkg
         make bin/install
 
         runHook postBuild
       '';
 
-      # The PR #609 test (tests/noimpprelude-cold.sh) compiles library
+      # The #609 test (tests/noimpprelude-cold.sh) compiles library
       # modules from source with a cold cache, so it exercises the patched
       # compiler on more than itself.  Only sources carrying #609 have it.
       checkPhase = ''
@@ -151,30 +155,26 @@ let
       };
     })));
 
-  # Upstream MicroHs master as of 2026-12-20 ("Fix typos").
+  # MicroHs v0.18.8.0 (2026-12-29), which has augustss/MicroHs#609.
   microhsSrc = final.fetchFromGitHub {
     owner = "augustss";
     repo = "MicroHs";
-    rev = "520515c60cba8a791c1c94af9b43e3da17940bfb";
-    hash = "sha256-1LnuwgYzW/AnHM6VFGMU7tdbWIxnEU/ds0Hp6d/iDxY=";
+    rev = "v0.18.8.0";
+    hash = "sha256-wncoOGIFqeVKZvoI1sIR1wvAVGUZasLAIuX3wXaACSc=";
   };
 
   microhs = mkMicroHs {
     src = microhsSrc;
-    version = "0.18.3.0";
-    # augustss/MicroHs#609, without its regenerated generated/mhs.c (the
-    # build regenerates it, see `mkMicroHs`).  Based on the commit above.
-    #
-    # The patch EXTENDS #609; it is not the PR as posted.  #609 applied
-    # -XNoImplicitPrelude only to a module compiled directly as a top
-    # module, so `mhs -XNoImplicitPrelude A B` with A importing B, and the
-    # modules named for --interactive / -e, got the implicit Prelude; ours
-    # keeps the command-line modules in Flags (topModules) and applies the
-    # flag to them however they are reached.  #609 also did not record the
-    # mode in a saved (-C) cache, so an entry compiled in one mode was reused
-    # in the other; ours folds it into the checksum the entry records.  The
-    # PR's tests/noimpprelude-cold.sh checks both.  See the patch's header.
-    patches = [ ../patches/microhs/pr609-no-implicit-prelude.patch ];
+    version = "0.18.8.0";
+    # Upstream applies -XNoImplicitPrelude only to a module compiled directly
+    # as a top module, so a module named on the command line that another
+    # one imports first gets the implicit Prelude: `mhs -XNoImplicitPrelude
+    # A B` with A importing B, the modules mcabal names for a package with
+    # `mhs-options: -XNoImplicitPrelude`, and those named for --interactive.
+    # Nor does it record the mode in a saved (-C) cache, so an entry compiled
+    # in one mode is reused in the other.  This patch fixes both, and extends
+    # tests/noimpprelude-cold.sh to check them.  See the patch's header.
+    patches = [ ../patches/microhs/no-implicit-prelude-top-modules.patch ];
   };
 
   # All the `microhsPackage`s a package needs, itself included, first come
