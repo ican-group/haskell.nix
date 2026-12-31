@@ -9,13 +9,14 @@ that will impact users.
     actual type 'CUIntPtr'`).  The constraint goes once HsOpenSSL is fixed.
   * MicroHs: `haskell-nix.microhs` is MicroHs 0.18.8.0, whose
     `-XNoImplicitPrelude` (augustss/MicroHs#609) is patched to reach every
-    module named on the command line (also when another one imports it
-    first, so in an `mcabal` package with `mhs-options:
-    -XNoImplicitPrelude`, and with `--interactive`) and to be recorded in
-    a saved `-C` cache.  It is built with only a C compiler: the shipped
+    module compiled from source, as with GHC, rather than only the top
+    modules (so all the modules of an `mcabal` package with `mhs-options:
+    -XNoImplicitPrelude`, other-modules included), and to be recorded in a
+    saved `-C` cache.  It is built with only a C compiler: the shipped
     `generated/mhs.c` builds a first `mhs`, which recompiles the patched
-    compiler to a fixed point (upstream's `make bootstrap`) and rebuilds
-    `base`.  `haskell-nix.mkMicroHs { src, version, patches }` builds
+    compiler to a fixed point (upstream's `make bootstrap`) and then
+    rebuilds `base`, `mhs-lsp`, `mcabal`, `cpphs` and the installer with
+    it.  `haskell-nix.mkMicroHs { src, version, patches }` builds
     other MicroHs sources or patch series the same way.
     `haskell-nix.microhsPackage { src, depends }` builds and installs a
     Cabal package with `mcabal`; `depends` are other such packages, and

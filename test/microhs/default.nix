@@ -4,13 +4,16 @@
 #   * `no-implicit-prelude` checks -XNoImplicitPrelude on the command line
 #     (augustss/MicroHs#609 and our extensions of it, see the patch): a module
 #     can import its own `map` without it clashing with the Prelude's, a
-#     Prelude name it does not import is undefined, every module named on the
-#     command line gets it in either order, a saved (-C) cache entry compiled
-#     without the flag is not reused with it, and --interactive honours it.
+#     Prelude name it does not import is undefined, every module compiled
+#     from source gets it (named on the command line in either order, or only
+#     imported), a saved (-C) cache entry compiled without the flag is not
+#     reused with it, and --interactive honours it.
 #   * `package` builds a Cabal package (a library and an executable using it,
 #     with `split` from Hackage) with `microhsPackage` and runs the executable.
-#   * `package-no-implicit-prelude` builds a package whose exposed modules
-#     import one another with `mhs-options: -XNoImplicitPrelude`.
+#   * `package-no-implicit-prelude` builds and runs a package with
+#     `mhs-options: -XNoImplicitPrelude` whose exposed modules import one
+#     another, whose library and executable have other-modules, and whose
+#     library uses its Paths_ module.
 #   * `package-microhs` checks, at evaluation, that a `microhsPackage` built
 #     with another MicroHs gets that MicroHs's ghc-compat and refuses
 #     dependencies built with a different one.
@@ -105,6 +108,8 @@ in lib.recurseIntoAttrs ({
     # Every module on the command line, whichever is reached first.
     mhs -XNoImplicitPrelude -fno-code TopA TopB
     mhs -XNoImplicitPrelude -fno-code TopB TopA
+    # And every module compiled from source, also one only imported.
+    mhs -XNoImplicitPrelude -fno-code TopA
 
     # A saved cache entry compiled with the Prelude is not reused without it.
     mhs -Cmode.mhscache NoPreludeUndefined -ocached
@@ -130,6 +135,7 @@ in lib.recurseIntoAttrs ({
     name = "microhs-package-no-implicit-prelude";
     buildCommand = ''
       [ -f ${pkgNoPrelude}/${microhs.pkgDbSubdir}/packages/microhs-noprelude-0.1.0.0.pkg ]
+      [ "$(${pkgNoPrelude}/bin/microhs-noprelude)" = "NP.B NP.Hidden" ]
       touch $out
     '';
   };

@@ -10,7 +10,7 @@
 #
 #   * `microhs` -- MicroHs 0.18.8.0, which has augustss/MicroHs#609
 #     (-XNoImplicitPrelude / -XImplicitPrelude on the command line), with a
-#     patch that applies that flag to every module named on the command line.
+#     patch that applies that flag to every module compiled from source.
 #
 #   * `microhsPackage { src, depends, ... }` -- builds and installs one Cabal
 #     package with mcabal (MicroCabal).  `depends` are other `microhsPackage`s.
@@ -51,6 +51,10 @@ let
     { src
     , version
     , patches ? []
+      # The MicroCabal sources mcabal is compiled from.  MicroHs records it
+      # only as an unpinned submodule, so it is passed separately.  When null,
+      # the shipped generated/mcabal.c is used.
+    , microcabalSrc ? null
     , pname ? "microhs"
     , stdenv ? final.stdenv
       # Run the checks that come with the source (see `checkPhase`).
@@ -73,14 +77,19 @@ let
       #  2. `make bootstrap`: stage 0 compiles the (patched) compiler sources
       #     to stage 1, stage 1 compiles them again to stage 2, the two C files
       #     must be equal, and stage 2 becomes bin/mhs and generated/mhs.c.
-      #  3. The installer and the `base` package are rebuilt with that compiler
-      #     rather than taken from generated/, so they match its combinator and
-      #     package formats (a patch series may change them).  Since 0.18.8
-      #     `base` uses CPP, and mhs runs the cpphs in ../libexec next to it,
-      #     so that is built first.
+      #  3. Every other program and the `base` package are rebuilt with that
+      #     compiler rather than taken from generated/, so they contain our
+      #     patches (mhs-lsp has the whole compiler in it) and match the
+      #     combinator and package formats of the runtime they are linked with
+      #     (a patch series may change those).  Since 0.18.8 `base` uses CPP,
+      #     and mhs runs the cpphs in ../libexec next to it, so the shipped
+      #     cpphs is built first; cpphs itself is regenerated from the
+      #     cpphssrc submodule (see `bootstrapcpphs` in the Makefile, whose
+      #     submodule-fetching dependency the .git file satisfies) when the
+      #     source has it, and mcabal from `microcabalSrc` when that is given.
       #  4. `bin/install` (Tools/Install.hs) builds mhs, mcabal, mhs-lsp,
-      #     tester and cpphs (in libexec) from generated/*.c and installs them with the
-      #     runtime and base.  The install is relocatable: mhs finds
+      #     tester and cpphs (in libexec) from generated/*.c and installs them
+      #     with the runtime and base.  The install is relocatable: mhs finds
       #     ../mhs-$VERSION next to its own bin directory.
       buildPhase = ''
         runHook preBuild
@@ -93,6 +102,18 @@ let
         make generated/install.c
         if grep -q '^libexec/cpphs:' Makefile; then make libexec/cpphs; fi
         make generated/base.pkg
+
+        rm generated/mhs-lsp.c generated/tester.c
+        make generated/mhs-lsp.c generated/tester.c
+        if [ -n "$(ls -A cpphssrc/malcolm-wallace-universe 2>/dev/null)" ]; then
+          touch cpphssrc/malcolm-wallace-universe/.git
+          make bootstrapcpphs
+        fi
+      '' + lib.optionalString (microcabalSrc != null) ''
+        ln -s ${microcabalSrc} ../MicroCabal
+        rm generated/mcabal.c
+        make generated/mcabal.c
+      '' + ''
         make bin/install
 
         runHook postBuild
@@ -160,21 +181,41 @@ let
     owner = "augustss";
     repo = "MicroHs";
     rev = "v0.18.8.0";
-    hash = "sha256-wncoOGIFqeVKZvoI1sIR1wvAVGUZasLAIuX3wXaACSc=";
+    # For cpphssrc, the cpphs sources (see mkMicroHs's buildPhase).
+    fetchSubmodules = true;
+    hash = "sha256-fWiqEawpVp8XCRk13yqPqJeAw/khwm1jxOYQP8djo4c=";
+  };
+
+  # MicroCabal as of 2026-12-28, its last commit before v0.18.8.0 regenerated
+  # generated/mcabal.c (upstream does not record which commit that was).
+  # The patch makes the Paths_ module it generates import Prelude explicitly,
+  # as Cabal's does, so it compiles under `mhs-options: -XNoImplicitPrelude`,
+  # which the MicroHs patch below applies to every module of a package.
+  microcabalSrc = final.applyPatches {
+    name = "microcabal-src";
+    src = final.fetchFromGitHub {
+      owner = "augustss";
+      repo = "MicroCabal";
+      rev = "f8ab43e7f1c61c1718524983182c8430d0b30685";
+      hash = "sha256-rCwzeekMYja/nAUmV5hXWNQ+GLJS7WIyPbp+8FlK56s=";
+    };
+    patches = [ ../patches/microhs/microcabal-paths-import-prelude.patch ];
   };
 
   microhs = mkMicroHs {
     src = microhsSrc;
+    inherit microcabalSrc;
     version = "0.18.8.0";
     # Upstream applies -XNoImplicitPrelude only to a module compiled directly
-    # as a top module, so a module named on the command line that another
-    # one imports first gets the implicit Prelude: `mhs -XNoImplicitPrelude
-    # A B` with A importing B, the modules mcabal names for a package with
-    # `mhs-options: -XNoImplicitPrelude`, and those named for --interactive.
-    # Nor does it record the mode in a saved (-C) cache, so an entry compiled
-    # in one mode is reused in the other.  This patch fixes both, and extends
-    # tests/noimpprelude-cold.sh to check them.  See the patch's header.
-    patches = [ ../patches/microhs/no-implicit-prelude-top-modules.patch ];
+    # as a top module.  mcabal names only a library's exposed-modules and an
+    # executable's main-is, so a package with `mhs-options:
+    # -XNoImplicitPrelude` kept the implicit Prelude in its other modules.
+    # The patch applies the flag to every module compiled from source, as
+    # GHC does, except mhs's own library.  Upstream also does not record the
+    # mode in a saved (-C) cache, so an entry compiled in one mode is reused
+    # in the other; the patch fixes that too, and extends
+    # tests/noimpprelude-cold.sh to check both.  See the patch's header.
+    patches = [ ../patches/microhs/no-implicit-prelude-source-modules.patch ];
   };
 
   # All the `microhsPackage`s a package needs, itself included, first come
@@ -253,7 +294,7 @@ in {
   haskell-nix = prev.haskell-nix // {
     inherit mkMicroHs microhs microhsPackage microhsHackagePackage;
     microhsHackage = {
-      inherit (microhs) ghc-compat;
+      inherit (final.haskell-nix.microhs) ghc-compat;
     };
   };
 }
