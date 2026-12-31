@@ -9,7 +9,7 @@ that will impact users.
     actual type 'CUIntPtr'`).  The constraint goes once HsOpenSSL is fixed.
   * AIHC (https://github.com/ai-haskell-compiler/aihc), the AI written
     Haskell compiler, is available.  `haskell-nix.aihc-bin` is the
-    prebuilt aihc 1.0.2 release (aarch64-darwin and x86_64-linux only, the
+    prebuilt aihc 1.4.1 release (aarch64-darwin and x86_64-linux only, the
     two platforms aihc generates native code for), `haskell-nix.aihc` is
     aihc built from source by GHC (`haskell-nix.aihcFromSource` takes a
     different `compiler-nix-name`).  Build a Cabal package with

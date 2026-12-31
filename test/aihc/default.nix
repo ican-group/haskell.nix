@@ -1,7 +1,7 @@
 # AIHC projects (`project { compiler-nix-name = "aihc"; }`, see
 # lib/aihc-project.nix), built from their aihc.lock files.
 #
-# The locks were written for aihc 1.0.2: core entries for the core libraries
+# The locks were planned with aihc 1.4.1: core entries for the core libraries
 # embedded in aihc, Hackage entries (taken from aihc's own happy lock) with
 # the archive and cabal-file hashes that become fixed-output fetches.  To
 # plan a lock again, run the project's `aihcLock.update` app.
