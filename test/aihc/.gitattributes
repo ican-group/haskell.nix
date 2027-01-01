@@ -1,0 +1,2 @@
+# A CRLF .cabal file on purpose (the component names are read from it).
+lib-test/aihc-lib-test.cabal -text

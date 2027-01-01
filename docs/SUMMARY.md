@@ -14,6 +14,7 @@
     - [Cross-compiling your project](./tutorials/cross-compilation.md)
     - [Cross-compiling Template Haskell: how it works](./tutorials/cross-template-haskell.md)
     - [Building WebAssembly packages](./tutorials/wasm.md)
+    - [Building packages with AIHC](./tutorials/aihc.md)
     - [Running tests](./tutorials/testing.md)
     - [Generating coverage information](./tutorials/coverage.md)
     - [Building documentation (Haddock)](./tutorials/haddock.md)

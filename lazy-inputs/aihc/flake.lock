@@ -1,0 +1,28 @@
+{
+  "nodes": {
+    "aihc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798616438,
+        "narHash": "sha256-L22PPawTsDQ2PvCV2Hv5cEk7Pj9Ps1DzlmgpfqkzYlQ=",
+        "owner": "ai-haskell-compiler",
+        "repo": "aihc",
+        "rev": "2969bf5a7e74e9c3399704df27a1bd54bb289112",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ai-haskell-compiler",
+        "ref": "v1.4.1",
+        "repo": "aihc",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "aihc": "aihc"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

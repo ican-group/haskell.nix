@@ -1,0 +1,10 @@
+cabal-version: 2.4
+name:          aihc-deps
+version:       0.1.0.0
+license:       NONE
+build-type:    Simple
+
+executable aihc-deps
+  main-is:          Main.hs
+  build-depends:    base, containers, mtl
+  default-language: Haskell2010
