@@ -175,6 +175,9 @@ Function that accepts attribute set with a `src` attribute and looks for `stack.
 
 If file exists, it calls [stackProject](#stackproject') function. Otherwise it will call [cabalProject](#cabalproject') function.
 
+With `compiler-nix-name = "aihc"` it calls [aihcProject'](#aihcproject)
+instead.
+
 All the arguments of the project functions are listed in
 [Project options](./project-options.md).
 
@@ -285,6 +288,45 @@ These versions of the function are the same as project', cabalProject'
 and stackProject', but `hsPkgs` attributes are also included in the
 return value directly.  That way a package can be referenced as
 `(project {...}).foo` instead of `(project' {...}).hsPkgs.foo`.
+
+## aihcProject'
+
+Builds a project with [AIHC](https://github.com/ai-haskell-compiler/aihc)
+from its committed `aihc.lock`, with no plan-nix and no package set (see
+[Building packages with AIHC](../tutorials/aihc.md) for the options).
+`project'` calls it for `compiler-nix-name = "aihc"`.  `aihcProject` is the
+same, with the `hsPkgs` attributes also included in the return value.
+
+**Return value**:
+
+| Attribute         | Type                                             | Description                                                                 |
+|-------------------|--------------------------------------------------|-----------------------------------------------------------------------------|
+| `hsPkgs`          | Attrset                                          | The local packages of the lock, each with `components.{library,exes,tests}` and `checks`.  `components.library` is the package's aihc store entry, only of use to aihc |
+| `checks`          | Attrset                                          | The test suite runs, by component id (`pkg:test:name`)                      |
+| `shellFor`        | Function                                         | A shell with aihc and a store of every locked dependency; takes `name`, `buildInputs`, `nativeBuildInputs`, `shellHook` and `passthru` |
+| `shell`           | Derivation                                       | Shell made with the project `shell` argument                                |
+| `flake'`, `flake` | Attrset, Function                                | Flake outputs: `packages`, `checks`, `apps` (with `aihc-lock-update`), `devShells.default` |
+| `aihcLock`        | Attrset                                          | `update` (the app that plans the lock again), `lockFile`, and the aihc `store`, `packages` and `dependencies` of the lock |
+| `aihc`            | Derivation                                       | The aihc the project builds with                                           |
+| `appendModule`    | Function                                         | Re-eval the project with an extra module (or module list).                 |
+
+## aihcPackage
+
+`haskell-nix.aihcPackage { src = ./.; }` builds the executables of the
+Cabal package in `src` with the plan of its `aihc.lock`, into `$out/bin`.
+It also takes `name`, `lockFile`, `input` (what to give aihc: a package
+directory, a main module or a project target), `executables` (the ones to
+build; every one by default), `oneDependencyBuild` (build every dependency
+in one derivation), and the builder options of `lib/aihc.nix`, such as
+`aihc`, `buildFlags` and `systemLibraries`.
+
+## aihc-bin, aihc and aihcFromSource
+
+`haskell-nix.aihc-bin` is the prebuilt aihc release (aarch64-darwin and
+x86_64-linux only).  `haskell-nix.aihc` is the same version built from
+source by GHC, and `haskell-nix.aihcFromSource { compiler-nix-name = ...; }`
+builds it with another GHC (default `"ghc912"`).
+`haskell-nix.aihc-core-libs` is an aihc store with just the core libraries.
 
 ## mkStackPkgSet
 

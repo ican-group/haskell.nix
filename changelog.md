@@ -29,7 +29,8 @@ that will impact users.
     `buildToolsFromSource = true` build them with haskell.nix instead,
     which does.  `haskell-nix.aihcPackage { src = ./.; }` is the
     lower-level builder and `haskell-nix.aihc-core-libs` is the aihc store
-    with just the core libraries.
+    with just the core libraries.  See the "Building packages with AIHC"
+    tutorial (docs/tutorials/aihc.md).
 
 ## December 27, 2026
 
