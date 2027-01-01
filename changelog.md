@@ -23,7 +23,8 @@ that will impact users.
     `haskell-nix.microhsHackagePackage { name, version }` makes one from
     Hackage.  Dependencies are listed by hand: there is no solver.  All of
     it is native only, and throws under a cross nixpkgs.  No existing
-    derivation changes.
+    derivation changes.  See the "Building with MicroHs" tutorial
+    (`docs/tutorials/microhs.md`).
 
 ## December 27, 2026
 
