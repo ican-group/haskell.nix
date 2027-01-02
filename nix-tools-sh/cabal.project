@@ -62,8 +62,9 @@ source-repository-package
 -- deps, plan-node dedupe, unit receipts driving store reuse, Host-stage
 -- scoping of executable-static, a per-stage `shared` default for targets
 -- whose RTS linker only loads shared libraries (wasm), no -fPIC for
--- vanilla-way C on wasm, and shared libraries for the dependencies of a
--- native-shared foreign library.  This is the SAME rev the v2 builder's
+-- vanilla-way C on wasm, shared libraries for the dependencies of a
+-- native-shared foreign library, and MicroHs support (a port of
+-- haskell/cabal#11392, for `compiler-nix-name = "mhs"` projects).  This is the SAME rev the v2 builder's
 -- cabal-install is pinned to (`haskell-nix.v2-cabal-install`,
 -- overlays/haskell.nix), so plan-time and slice-time elaboration can never
 -- skew.  The stage system is what lets the solver break the
@@ -73,8 +74,8 @@ source-repository-package
 source-repository-package
     type: git
     location: https://github.com/stable-haskell/Cabal.git
-    tag: a7aa7efc94cc12e9241afc31748fbe6927cd2335
-    --sha256: sha256-+kxqjwQuTxasjvMdKnvnraQM05Vx+kSaRLCINc41im0=
+    tag: 0a9fafa94ff9ff39f5abba4692dfa7ac3dc891c7
+    --sha256: sha256-C8mqWX8yO+KwqO0z84xzroGfRjwskfCDawAZ4bh5rSk=
     subdir: Cabal
             Cabal-syntax
             cabal-install
