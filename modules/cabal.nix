@@ -6,6 +6,7 @@ let
   inherit (import ../lib/cabal-system-compiler.nix { inherit lib; } {
     inherit (pkgs) stdenv;
     compilerVersion = config.compiler.version;
+    isMhs = config.ghc.package.isMhs or false;
   }) compiler system;
 
 in {

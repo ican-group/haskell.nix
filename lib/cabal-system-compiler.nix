@@ -4,16 +4,20 @@
 # (modules/cabal.nix) and for the build machine's units of a two-stage plan
 # (lib/load-cabal-plan.nix), which must not see the target's answers.
 { lib }:
-{ stdenv, compilerVersion }:
+{ stdenv, compilerVersion, isMhs ? false }:
 let
   hostMap = import ./host-map.nix stdenv;
   cabal = import ./cabal-os-arch-comp.nix;
 in {
-  compiler = cabal.compiler // {
+  compiler = cabal.compiler // (if isMhs then {
+    # `impl(mhs)`, and `impl(ghc)` false, as cabal sees MicroHs.
+    isMhs = true;
+  } else {
     isGhc = true;
     # this is partially a hack to support `impl(ghcjs)`.
     # We set GHC == true _and_ GHCJS == true.
     isGhcjs = hostMap.os == "Ghcjs" && (builtins.compareVersions compilerVersion "9" < 0);
+  }) // {
     # maybe we need something for asterius here
     # as well.
     version = lib.mapAttrs (_: f: v: f (builtins.compareVersions compilerVersion v)) {

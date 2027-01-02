@@ -1,0 +1,26 @@
+cabal-version:      2.4
+name:               microhs-noprelude
+version:            0.1.0.0
+build-type:         Simple
+
+-- mcabal hands only the exposed modules to mhs, in this order, so NP.B is
+-- first compiled as NP.A's import, and NP.Hidden, Paths_microhs_noprelude
+-- and the executable's NPExe.Helper are only ever imports.  The first three
+-- of those need -XNoImplicitPrelude all the same; the Paths_ module mcabal
+-- generates must still compile with it.
+library
+  exposed-modules:  NP.A NP.B NP.List
+  other-modules:    NP.Hidden Paths_microhs_noprelude
+  autogen-modules:  Paths_microhs_noprelude
+  hs-source-dirs:   src
+  build-depends:    base
+  mhs-options:      -XNoImplicitPrelude
+  default-language: Haskell2010
+
+executable microhs-noprelude
+  main-is:          Main.hs
+  other-modules:    NPExe.Helper
+  hs-source-dirs:   app
+  build-depends:    base, microhs-noprelude
+  mhs-options:      -XNoImplicitPrelude
+  default-language: Haskell2010

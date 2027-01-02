@@ -449,6 +449,25 @@ It should be used with `pkgs.lib.cleanSourceWith`. Alternatively,
 use the convenience function [`cleanSourceHaskell`](#cleansourcehaskell).
 
 
+## MicroHs: microhs, mkMicroHs, microhsPackage, microhsHackagePackage
+
+```nix
+microhs = <derivation>;
+mkMicroHs = { src, version, patches ? [], microcabalSrc ? null, ... }: ...
+microhsPackage = { src, pname ? null, version ? null, depends ? [ microhs.ghc-compat ], flags ? [], mhsOptions ? [], microhs ? haskell-nix.microhs, ... }: ...
+microhsHackagePackage = { name, version, ... }: ...
+microhsHackage = { ghc-compat = ...; };
+```
+
+The [MicroHs](https://github.com/augustss/MicroHs) compiler, built with only
+a C compiler, and Cabal packages built with it by `mcabal`, without GHC,
+a plan or a solver.  Native only.  See
+[Building with MicroHs](../tutorials/microhs.md).
+
+`haskell-nix.compiler.mhs` is the same compiler, for a `cabalProject'`
+with `compiler-nix-name = "mhs"`.
+
+
 ## haskellLib
 
 Assorted functions for operating on [Haskell.nix][] data. This is

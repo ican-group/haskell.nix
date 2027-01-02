@@ -2070,8 +2070,14 @@ let
   # the unversioned form here would fork UnitIds vs any
   # downstream user invoking `cabal v2-build` with the more
   # common `with-compiler: ghc-X.Y.Z` shape.
+  #
+  # MicroHs (`compiler-nix-name = "mhs"`) is `with-compiler: mhs` with
+  # `compiler: mhs`, as the plan was made (`-w mhs --mhs`,
+  # lib/call-cabal-project-to-nix.nix).
+  isMhs = ghc.isMhs or false;
   withCompiler =
-    if (ghc.targetPrefix or "") != ""
+    if isMhs then "mhs\ncompiler: mhs"
+    else if (ghc.targetPrefix or "") != ""
     then "${ghc.targetPrefix}ghc"
     else "ghc-${ghcPkgVersion}";
   # `extra-packages:` lists every package whose source build cabal

@@ -1,0 +1,138 @@
+haskell.nix changes to augustss/MicroHs#609 as merged (v0.18.8.0):
+
+ * -XNoImplicitPrelude on the command line applies to every module compiled
+   from source, as with GHC, not only to the modules compiled directly as top
+   modules.  Upstream's scoping leaves out a module named on the command line
+   that another one imports first, the modules named for --interactive, and
+   every module mcabal does not name: it names a library's exposed-modules
+   only (naming a module exports it) and an executable's main-is, so a
+   package's `mhs-options: -XNoImplicitPrelude` missed its other-modules.
+   The modules of mhs's own library under $MHSDIR/lib keep the implicit
+   Prelude, as upstream's test requires.
+
+ * The checksum a cache entry records is combined with a marker when the module
+   was compiled without the implicit Prelude (modeChksum), and validateCache
+   checks against the mode the module would get now, so a saved -C cache entry
+   compiled in the other mode is recompiled.
+
+ * tests/noimpprelude-cold.sh checks both.
+
+diff --git a/src/MicroHs/Compile.hs b/src/MicroHs/Compile.hs
+index 06781d65..bedb35ea 100644
+--- a/src/MicroHs/Compile.hs
++++ b/src/MicroHs/Compile.hs
+@@ -244,8 +244,10 @@ compileModule isTop flags impt mn pathfn file = do
+   -- in-file LANGUAGE pragmas because Hackage ghc-compat (GHC.IO.Buffer)
+   -- carries {-# LANGUAGE CPP, NoImplicitPrelude #-} without importing
+   -- Prelude.  Dependencies always keep the implicit Prelude (see
+-  -- compileModuleCachedTop).
+-  let noImpPrel = isTop && noImplicitPrelude flags
++  -- compileModuleCachedTop).  Patched for haskell.nix: the CLI flag applies
++  -- to every module compiled from source except those of mhs's own library
++  -- (see noImplicitPreludeFor), so isTop is no longer consulted here.
++  let noImpPrel = noImplicitPreludeFor flags pathfn
+   ((dmdl, syms, imported, tTCDesug, tImp), _) <- compileModuleP flags impt (addPreludeImport noImpPrel pmdl)
+ 
+   t4 <- liftIO getTimeMilli
+@@ -265,7 +267,7 @@ compileModule isTop flags impt mn pathfn file = do
+     liftIO $ putStrLn $ "loaded " ++ showIdent mn ++ " (" ++ pathfn ++ ")"
+ 
+   case impt of
+-    ImpNormal -> modify $ workToDone (cmdl, map snd imported, chksum)
++    ImpNormal -> modify $ workToDone (cmdl, map snd imported, modeChksum noImpPrel chksum)
+     ImpBoot   -> modify $ addBoot cmdl
+   -- It is possible to do a GC with reductions (System.Mem.performGCWithReduction)
+   -- here, after the first module has been compiled.  By then many CAFs and partial
+@@ -354,13 +356,33 @@ validateCache flags acash = execStateIO (mapM_ (validate . fst) fdeps) acash
+             Nothing ->
+               -- Cannot find module, so invalidate it
+               invalidate mn
+-            Just (_, h) -> do
++            Just (path, h) -> do
+               cs <- liftIO $ md5Handle h
+               liftIO $ hClose h
+-              when (cs /= chksum) $
++              when (modeChksum (noImplicitPreludeFor flags path) cs /= chksum) $
+                 -- bad checksum, invalidate module
+                 invalidate mn
+ 
++-- Does the CLI -XNoImplicitPrelude apply to the module read from the file
++-- pathfn?  To every module compiled from source, as with GHC, whether it is
++-- named on the command line or only imported: mcabal names only a library's
++-- exposed-modules (naming a module exports it) and an executable's main-is,
++-- and a package's mhs-options must reach its other-modules too.  Except the
++-- modules of mhs's own library under $MHSDIR/lib (compiled from source when
++-- MHSDIR is set or mhs runs in place), which need the implicit Prelude.
++noImplicitPreludeFor :: Flags -> FilePath -> Bool
++noImplicitPreludeFor flags pathfn =
++  noImplicitPrelude flags &&
++  not (addTrailingPathSeparator (normalise (mhsdir flags </> "lib")) `isPrefixOf` normalise pathfn)
++
++-- The checksum a cache entry records: that of the source file, combined
++-- with a marker when the module was compiled without the implicit Prelude.
++-- A module compiled in one mode then fails validation of a saved cache
++-- (-C) in the other, and is compiled again (see validateCache).
++modeChksum :: Bool -> MD5CheckSum -> MD5CheckSum
++modeChksum False cs = cs
++modeChksum True  cs = md5Combine [cs, md5String "NoImplicitPrelude"]
++
+ -- Take a graph in adjencency list form and reverse all the arrow.
+ -- Used to invert the import graph.
+ invertGraph :: [(IdentModule, [IdentModule])] -> M.Map [IdentModule]
+diff --git a/tests/noimpprelude-cold.sh b/tests/noimpprelude-cold.sh
+index 2dd5e3e6..aac205f5 100755
+--- a/tests/noimpprelude-cold.sh
++++ b/tests/noimpprelude-cold.sh
+@@ -1,8 +1,8 @@
+ #!/bin/sh
+-# Check that -XNoImplicitPrelude applies only to the top module:
+-# with a cold cache, lib dependencies (Data.ZipList, Data.List) must
+-# still compile, while names the top module does not import from
+-# Prelude stay undefined there.
++# Check that -XNoImplicitPrelude applies to the modules compiled from
++# source, but not to mhs's own library: with a cold cache, lib
++# dependencies (Data.ZipList, Data.List) must still compile, while names
++# a module does not import from Prelude stay undefined there.
+ # Run from tests, with the compiler (and optional compiler flags) as arguments.
+ set -eu
+ root=$(cd .. && pwd)
+@@ -44,3 +44,39 @@ if "$compiler" "$@" -XNoImplicitPrelude -C"$work/bad.mhscache" ColdImpBad -r 2>b
+ fi
+ grep -q "undefined.*map\|map" bad.err || { cat bad.err >&2; exit 1; }
+ echo "noimpprelude-cold ok"
++
++# Every module compiled from source gets the flag, whether it is named on
++# the command line (in either order) or only imported.  TopB needs it: with
++# the implicit Prelude its 'map' is ambiguous.
++cat > Mine.hs <<'EOM'
++module Mine(map) where
++import Prelude ()
++map :: (a -> b) -> [a] -> [b]
++map _ [] = []
++map f (x:xs) = f x : map f xs
++EOM
++cat > TopB.hs <<'EOM'
++module TopB(str) where
++import Mine (map)
++str = map (\c -> c) "TopB"
++EOM
++cat > TopA.hs <<'EOM'
++module TopA(str) where
++import TopB (str)
++EOM
++"$compiler" "$@" -XNoImplicitPrelude -fno-code TopA TopB >/dev/null
++"$compiler" "$@" -XNoImplicitPrelude -fno-code TopB TopA >/dev/null
++"$compiler" "$@" -XNoImplicitPrelude -fno-code TopA >/dev/null
++
++# A saved cache (-C) entry compiled with the implicit Prelude is not reused
++# without it.
++cat > CachedTop.hs <<'EOM'
++module CachedTop(main) where
++main = print ()
++EOM
++"$compiler" "$@" -C"$work/mode.mhscache" CachedTop -r >/dev/null
++if "$compiler" "$@" -XNoImplicitPrelude -C"$work/mode.mhscache" CachedTop -r 2>mode.err; then
++  echo "cached CachedTop reused under -XNoImplicitPrelude" >&2
++  exit 1
++fi
++grep -q "undefined value: print" mode.err || { cat mode.err >&2; exit 1; }

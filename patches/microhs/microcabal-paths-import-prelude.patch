@@ -1,0 +1,17 @@
+haskell.nix: the generated Paths_ module imports Prelude explicitly, as
+Cabal's does, so it still compiles when the package's mhs-options has
+-XNoImplicitPrelude (which haskell.nix's MicroHs applies to every module of
+the package, other-modules included).
+
+diff --git a/src/MicroCabal/Main.hs b/src/MicroCabal/Main.hs
+index 607eaed..5a28af6 100644
+--- a/src/MicroCabal/Main.hs
++++ b/src/MicroCabal/Main.hs
+@@ -305,6 +305,7 @@ createPathFile env gsect@(Section _ _ glob) = do
+   mkdir env (pathModuleDir env)
+   writeFile pathName $
+     "module " ++ mdlName ++ " where\n" ++
++    "import Prelude\n" ++
+     "import Data.Version\n" ++
+     "version :: Version; version = makeVersion " ++ show (versionBranch vers) ++ "\n" ++
+     "getDataDir :: IO FilePath; getDataDir = return " ++ show dataDir ++ "\n" ++

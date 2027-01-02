@@ -1,4 +1,4 @@
-{ pkgs, buildPackages, stdenv, lib, haskellLib, ghc, compiler-nix-name, fetchurl, runCommand, comp-builder, comp-v2-builder, setup-builder, builderVersion ? 1 }:
+{ pkgs, buildPackages, stdenv, lib, haskellLib, ghc, compiler-nix-name, fetchurl, runCommand, comp-builder, comp-mhs-builder, comp-v2-builder, setup-builder, builderVersion ? 1 }:
 
 config:
 { flags
@@ -35,7 +35,18 @@ let
   oldGhcjs = stdenv.hostPlatform.isGhcjs && builtins.compareVersions ghc.version "9.10" < 0;
   defaultSetupSrc = if oldGhcjs then ./Setup.ghcjs.hs else ./Setup.hs;
 
-  setup = if package.buildType == "Simple"
+  isMhs = ghc.isMhs or false;
+
+  setup =
+    # MicroHs cannot build a Setup, so every package gets nix-tools'
+    # `default-setup` (`defaultMain`), from the stable-haskell Cabal fork that
+    # has MicroHs support.
+    if isMhs
+    then
+      if package.buildType == "Simple"
+        then buildPackages.haskell-nix.nix-tools-unchecked-sh.exes.default-setup-sh // { exeName = "default-setup"; }
+        else throw "haskell.nix: ${name} has `build-type: ${package.buildType}`; MicroHs builds only `build-type: Simple` packages."
+    else if package.buildType == "Simple"
     then
       if oldGhcjs
         then
@@ -55,7 +66,7 @@ let
     });
 
   buildComp = allComponent: componentId: component:
-    let v1 = comp-builder {
+    let v1 = (if isMhs then comp-mhs-builder else comp-builder) {
           inherit allComponent componentId component package name src flags setup cabalFile cabal-generator patches
                   shellHook
                   ;

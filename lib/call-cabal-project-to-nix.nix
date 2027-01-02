@@ -124,6 +124,38 @@ in let
   ghc = if ghc' ? latestVersion
     then __trace "WARNING: ${ghc'.version} is out of date, consider using upgrading to ${ghc'.latestVersion}." ghc'
     else ghc';
+  # MicroHs (`compiler-nix-name = "mhs"`) is planned with the real mhs, which
+  # is cheap to build (C only), rather than a dummy: cabal reads its package
+  # database (the libraries that come with mhs) through `mhs --info`.  It is
+  # the eval platform's build, as the planner runs there, so its `--info`
+  # says the platform is the one the project is for (`pkgs` is the project's
+  # buildPackages, whose targetPlatform is the project's host), as
+  # dummy-ghc's does for GHC: cabal takes the platform for `os()`/`arch()`
+  # conditionals, and for unit ids, from its "Host platform".
+  isMhs = ghc.isMhs or false;
+  planMhs =
+    let realMhs = evalPackages.haskell-nix.compiler.mhs;
+        tp = pkgs.stdenv.targetPlatform;
+        # What mhs says (lib/System/Info.hs: GHC's names, from `uname`), which
+        # unit ids hash as it is: `x86_64-unknown-linux-gnu` is not the same.
+        mhsArch =
+          if tp.isx86_64 then "x86_64"
+          else if tp.isAarch64 then "aarch64"
+          else if tp.isx86_32 then "i386"
+          else if tp.isAarch32 then "arm"
+          else tp.parsed.cpu.name;
+        mhsHostPlatform = "${mhsArch}-unknown-${tp.parsed.kernel.name}";
+    in if pkgs.stdenv.targetPlatform != pkgs.stdenv.hostPlatform
+      then throw ("haskell.nix: MicroHs (`compiler-nix-name = \"mhs\"`) projects are native only,"
+        + " not for ${pkgs.stdenv.targetPlatform.config}.")
+      else evalPackages.writeShellScriptBin "mhs" ''
+        if [ "$1" = --info ]; then
+          ${realMhs}/bin/mhs --info \
+            | sed 's/("Host platform","[^"]*")/("Host platform","${mhsHostPlatform}")/'
+        else
+          exec ${realMhs}/bin/mhs "$@"
+        fi
+      '';
   subDir' = evalSrc.origSubDir or "";
   subDir = pkgs.lib.strings.removePrefix "/" subDir';
 
@@ -761,7 +793,7 @@ let
         nix-tools.exes.cabal
       ]
       ++ pkgs.lib.optional supportHpack nix-tools.exes.hpack
-      ++ [dummy-ghc dummy-ghc-pkg evalPackages.rsync evalPackages.gitMinimal evalPackages.allPkgConfigWrapper ]
+      ++ (if isMhs then [planMhs] else [dummy-ghc dummy-ghc-pkg]) ++ [evalPackages.rsync evalPackages.gitMinimal evalPackages.allPkgConfigWrapper ]
       # The stable-haskell cabal fork configures a C toolchain during plan
       # elaboration (its cross "stage" system) and does `requireProgram gcc`,
       # but haskell.nix plans against a dummy GHC and never put a C compiler on
@@ -773,7 +805,7 @@ let
       # modules/cabal-project.nix gives it): adding it unconditionally puts
       # an extra input derivation on EVERY project's plan-nix, so no plan-nix
       # built before this change could be substituted for any compiler.
-      ++ pkgs.lib.optionals ((args.builderVersion or 1) == 2 || (ghc.isStableHaskell or false))
+      ++ pkgs.lib.optionals ((args.builderVersion or 1) == 2 || (ghc.isStableHaskell or false) || isMhs)
            [ (evalPackages.writeShellScriptBin "gcc" ''exec ${evalPackages.stdenv.cc}/bin/cc "$@"'') ]
       # The build-platform dummy pair for the fork's cross stage system.
       # Appended AFTER the target dummy-ghc/dummy-ghc-pkg so the target pair
@@ -875,9 +907,9 @@ let
         } \
         -w ${
           # We are using `-w` rather than `--with-ghc` here to override
-          # the `with-compiler:` in the `cabal.project` file.
-          ghc.targetPrefix}ghc \
-        --with-ghc-pkg=${ghc.targetPrefix}ghc-pkg${
+          # the `with-compiler:` in the `cabal.project` file.  mhs has no
+          # `ghc-pkg`: cabal reads its package databases itself.
+          if isMhs then "mhs --mhs" else "${ghc.targetPrefix}ghc \\\n    --with-ghc-pkg=${ghc.targetPrefix}ghc-pkg"}${
           # Appended to the line above rather than written on a line of its own:
           # an `optionalString` that occupies a line still emits that line's
           # indentation and trailing `\` when it yields "", which changes this

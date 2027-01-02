@@ -21,6 +21,11 @@ let
     inherit ghc haskellLib makeConfigFiles haddockBuilder ghcForComponent hsPkgs compiler nonReinstallablePkgs;
   };
 
+  # The component builder for MicroHs (`compiler-nix-name = "mhs"`).
+  comp-mhs-builder = haskellLib.weakCallPackage pkgs ./comp-mhs-builder.nix {
+    inherit ghc haskellLib;
+  };
+
   # Alternative component builder that runs cabal v2-build and emits
   # a cabal-store slice rather than going through Setup.hs.  Selected
   # when the project sets `builderVersion = 2` (the default).  See
@@ -205,7 +210,7 @@ in {
   # Build a Haskell package from its config.
   # TODO: this pkgs is the adjusted pkgs, but pkgs.pkgs is unadjusted
   build-package = haskellLib.weakCallPackage pkgs ./hspkg-builder.nix {
-    inherit haskellLib ghc compiler-nix-name comp-builder comp-v2-builder setup-builder builderVersion;
+    inherit haskellLib ghc compiler-nix-name comp-builder comp-mhs-builder comp-v2-builder setup-builder builderVersion;
   };
 
   inherit shellFor makeConfigFiles;

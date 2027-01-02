@@ -1478,8 +1478,8 @@ final: prev: {
                 source-repository-package
                     type: git
                     location: https://github.com/stable-haskell/Cabal.git
-                    tag: 1d89078db55c6044ca69edd82d80b067e1897049
-                    --sha256: sha256-2lkoi0wozKNm7FI+lbOjML7QlF2DyCSRo3rLZPC2PQ0=
+                    tag: 087fd733542313735c5a4e966dea6f98b2ab9f16
+                    --sha256: sha256-oXDMEgGSg6lOJOsxqliPdTxBfoIRlMOlEM++eYpooSY=
                     subdir: Cabal
                             Cabal-syntax
                             cabal-install

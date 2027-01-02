@@ -1,12 +1,42 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## January 2, 2027
+
+  * `compiler-nix-name = "mhs"`: a `cabalProject'` can be built with
+    MicroHs.  make-install-plan plans it with the stable-haskell cabal fork,
+    which now includes MicroHs support (haskell/cabal#11392).  The v1
+    builder builds each component with `Setup --mhs`, using the fork's
+    `default-setup`.  The v2 builder builds each unit with
+    `cabal v2-build --mhs`.  For this it uses the fork's cabal-install at the
+    new rev, so every v2 derivation changes.  `impl(mhs)` is true in `.cabal` conditionals.
+    Only `build-type: Simple` packages are supported.  See the "Building
+    with MicroHs" tutorial.
+
 ## December 30, 2026
 
   * Projects for a Windows host get `constraints: network <4`.
     HsOpenSSL 0.11.7.11's Hackage revision 1 allows network 4, but it does
     not build with it on Windows (`Couldn't match expected type 'CInt' with
     actual type 'CUIntPtr'`).  The constraint goes once HsOpenSSL is fixed.
+  * MicroHs: `haskell-nix.microhs` is MicroHs 0.18.8.0, whose
+    `-XNoImplicitPrelude` (augustss/MicroHs#609) is patched to reach every
+    module compiled from source, as with GHC, rather than only the top
+    modules (so all the modules of an `mcabal` package with `mhs-options:
+    -XNoImplicitPrelude`, other-modules included), and to be recorded in a
+    saved `-C` cache.  It is built with only a C compiler: the shipped
+    `generated/mhs.c` builds a first `mhs`, which recompiles the patched
+    compiler to a fixed point (upstream's `make bootstrap`) and then
+    rebuilds `base`, `mhs-lsp`, `mcabal`, `cpphs` and the installer with
+    it.  `haskell-nix.mkMicroHs { src, version, patches }` builds
+    other MicroHs sources or patch series the same way.
+    `haskell-nix.microhsPackage { src, depends }` builds and installs a
+    Cabal package with `mcabal`; `depends` are other such packages, and
+    `haskell-nix.microhsHackagePackage { name, version }` makes one from
+    Hackage.  Dependencies are listed by hand: there is no solver.  All of
+    it is native only, and throws under a cross nixpkgs.  No existing
+    derivation changes.  See the "Building with MicroHs" tutorial
+    (`docs/tutorials/microhs.md`).
 
 ## December 27, 2026
 
