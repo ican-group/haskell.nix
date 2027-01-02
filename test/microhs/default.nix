@@ -23,7 +23,8 @@
 #     (builderVersion 1).  `project-v2` builds it with the v2 builder's
 #     `cabal v2-build --mhs` slices.
 #     Its library has a `!impl(mhs)` dependency that does not exist, so the
-#     package expressions must see `impl(mhs)` true.
+#     package expressions must see `impl(mhs)` true.  Its test-suite runs as
+#     a check.
 #
 # None of this depends on the GHC under test, so it runs for one compiler only.
 # MicroHs is native only: under a cross nixpkgs the overlay throws, and
@@ -76,10 +77,12 @@ let
   projectTest = builderVersion:
     let project = mhsProject builderVersion;
         exe = project.hsPkgs.microhs-project.components.exes.microhs-project;
+        check = project.hsPkgs.microhs-project.checks.microhs-project-test;
     in stdenv.mkDerivation {
       name = "microhs-project-v${toString builderVersion}";
       buildCommand = ''
         [ "$(${exe}/bin/microhs-project)" = '["mhs","cabal","nix"]' ]
+        grep -q "microhs-project-test OK" ${check}/test-stdout
         touch $out
       '';
       passthru = { inherit project; };
@@ -113,6 +116,7 @@ in lib.recurseIntoAttrs ({
   cross-refused =
     assert !(builtins.tryEval microhs.drvPath).success;
     assert !(builtins.tryEval pkg.drvPath).success;
+    assert !(builtins.tryEval (mhsProject 1).plan-nix.drvPath).success;
     buildPackages.runCommand "microhs-cross-refused" {} "touch $out";
 } else {
   hello = mhsTest "microhs-hello" ''

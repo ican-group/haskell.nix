@@ -14,7 +14,10 @@ let
 # drv.testWrapper, ...).  For v2, just run the installed binary
 # (which the slice builds to `$out/bin/<exeName>` but does not
 # execute) and capture stdout.
-if drvOrig.passthru.isSlice or false then
+#
+# MicroHs components (builder/comp-mhs-builder.nix, `isMhsComponent`) have
+# none of them either, and their tests run the same way.
+if drvOrig.passthru.isSlice or drvOrig.passthru.isMhsComponent or false then
   let component = drvOrig.config;
       isTest = (drvOrig.identifier.component-type or "") == "test";
       testFlags = lib.concatStringsSep " " (component.testFlags or []);

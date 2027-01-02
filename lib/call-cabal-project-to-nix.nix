@@ -126,10 +126,36 @@ in let
     else ghc';
   # MicroHs (`compiler-nix-name = "mhs"`) is planned with the real mhs, which
   # is cheap to build (C only), rather than a dummy: cabal reads its package
-  # database (the libraries that come with mhs) through `mhs --info`.  The eval
-  # platform's build of it, as the planner runs there.
+  # database (the libraries that come with mhs) through `mhs --info`.  It is
+  # the eval platform's build, as the planner runs there, so its `--info`
+  # says the platform is the one the project is for (`pkgs` is the project's
+  # buildPackages, whose targetPlatform is the project's host), as
+  # dummy-ghc's does for GHC: cabal takes the platform for `os()`/`arch()`
+  # conditionals, and for unit ids, from its "Host platform".
   isMhs = ghc.isMhs or false;
-  planMhs = evalPackages.haskell-nix.compiler.mhs;
+  planMhs =
+    let realMhs = evalPackages.haskell-nix.compiler.mhs;
+        tp = pkgs.stdenv.targetPlatform;
+        # What mhs says (lib/System/Info.hs: GHC's names, from `uname`), which
+        # unit ids hash as it is: `x86_64-unknown-linux-gnu` is not the same.
+        mhsArch =
+          if tp.isx86_64 then "x86_64"
+          else if tp.isAarch64 then "aarch64"
+          else if tp.isx86_32 then "i386"
+          else if tp.isAarch32 then "arm"
+          else tp.parsed.cpu.name;
+        mhsHostPlatform = "${mhsArch}-unknown-${tp.parsed.kernel.name}";
+    in if pkgs.stdenv.targetPlatform != pkgs.stdenv.hostPlatform
+      then throw ("haskell.nix: MicroHs (`compiler-nix-name = \"mhs\"`) projects are native only,"
+        + " not for ${pkgs.stdenv.targetPlatform.config}.")
+      else evalPackages.writeShellScriptBin "mhs" ''
+        if [ "$1" = --info ]; then
+          ${realMhs}/bin/mhs --info \
+            | sed 's/("Host platform","[^"]*")/("Host platform","${mhsHostPlatform}")/'
+        else
+          exec ${realMhs}/bin/mhs "$@"
+        fi
+      '';
   subDir' = evalSrc.origSubDir or "";
   subDir = pkgs.lib.strings.removePrefix "/" subDir';
 

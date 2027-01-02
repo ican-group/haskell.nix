@@ -209,8 +209,12 @@ let
       config = component;
       srcSubDir = cleanSrc.subDir;
       srcSubDirPath = cleanSrc.root + cleanSrc.subDir;
-      inherit exeName unitIdHash;
+      inherit exeName unitIdHash executableToolDepends;
       exePath = drv + "/bin/${exeName}";
+      # lib/check.nix runs the tests of these as it does v2 slices'.
+      isMhsComponent = true;
+      coverageIgnored = false;
+      coverageIgnoredMessage = "";
     };
 
     meta = {
