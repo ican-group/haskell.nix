@@ -1,6 +1,18 @@
 This file contains a summary of changes to Haskell.nix and `nix-tools`
 that will impact users.
 
+## January 2, 2027
+
+  * `compiler-nix-name = "mhs"`: a `cabalProject'` can be built with
+    MicroHs.  make-install-plan plans it with the stable-haskell cabal fork,
+    which now includes MicroHs support (haskell/cabal#11392).  The v1
+    builder builds each component with `Setup --mhs`, using the fork's
+    `default-setup`.  The v2 builder builds each unit with
+    `cabal v2-build --mhs`.  For this it uses the fork's cabal-install at the
+    new rev, so every v2 derivation changes.  `impl(mhs)` is true in `.cabal` conditionals.
+    Only `build-type: Simple` packages are supported.  See the "Building
+    with MicroHs" tutorial.
+
 ## December 30, 2026
 
   * Projects for a Windows host get `constraints: network <4`.

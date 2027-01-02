@@ -464,6 +464,9 @@ a C compiler, and Cabal packages built with it by `mcabal`, without GHC,
 a plan or a solver.  Native only.  See
 [Building with MicroHs](../tutorials/microhs.md).
 
+`haskell-nix.compiler.mhs` is the same compiler, for a `cabalProject'`
+with `compiler-nix-name = "mhs"`.
+
 
 ## haskellLib
 

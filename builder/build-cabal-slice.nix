@@ -296,6 +296,28 @@ let
   ghcBin       = "${targetPrefix}ghc";
   ghcPkgBin    = "${targetPrefix}ghc-pkg";
 
+  # MicroHs (`compiler-nix-name = "mhs"`, overlays/microhs.nix).  It has no
+  # `ghc-pkg`: a package database is a directory of `<unit-id>.conf` files,
+  # which cabal reads itself, so there is no `package.cache` to recache
+  # (`recachePkgDb` below runs nothing for it).  Its own libraries are in
+  # its installation's database, and the solver sees the composed store
+  # through mhs's user package directory (see the solver visibility step).
+  isMhs = ghc.isMhs or false;
+  # The solver takes MicroHs's installed packages from the package
+  # directories `mhs --info` reports: its installation's and
+  # `$HOME/.mcabal/mhs-<version>`.  Making the latter the composed store db
+  # shows the solver the composed units, as the `ghc-pkg` farm does for GHC.
+  # (`HOME` is `$buildRoot/home` for every cabal call below.)
+  mhsSolverVisibility = ''
+
+    if [ -n "$ghcDir" ] && [ "$storePkgDb" = package.conf.d ]; then
+      composedDb=$ghcDir/$storePkgDb
+      mkdir -p $buildRoot/home/.mcabal
+      ln -sfn $composedDb $buildRoot/home/.mcabal/${ghc.pkgDbSubdir}
+    fi'';
+  # `ghc-pkg recache` of a db, or nothing for MicroHs.
+  recachePkgDb = db: if isMhs then ":" else "${ghcPkgBin} --package-db=${db} recache";
+
   # Extra `--with-PROG` flags to pass to cabal so it picks up the
   # cross compiler's tools instead of looking for unprefixed names.
   # GHC-related tools key off `ghc.targetPrefix`; the C toolchain
@@ -763,7 +785,7 @@ stdenv.mkDerivation ({
   # solver-tools farm below see the same tools.  Not `ghcShim`: its
   # native-musl `-B` and `LD_LIBRARY_PATH` are for a compiler cabal gets
   # through `--with-compiler=` (see `rtsFlagsOnly` in ghc-shim.nix).
-  nativeBuildInputs = lib.optional (targetPrefix == "") ghcPathShim
+  nativeBuildInputs = lib.optional (targetPrefix == "" && !isMhs) ghcPathShim
     ++ [ ghc cabal-install
                         (pkgsBuildBuild.lndir or pkgsBuildBuild.xorg.lndir) ]
     # (a build-machine slice's wrapper is in `buildMachineInputs`)
@@ -1128,7 +1150,10 @@ stdenv.mkDerivation ({
       # `Target platform` named the BUILD platform's dir as the host's, and
       # the build-stage eviction below then removed the real host units
       # (android `resourcet` rebuilding an evicted `primitive`).
-      "${ghc}/bin/${ghcBin}"} --info 2>/dev/null \
+      # mhs reports no `Target platform` (the fork then names the dir after
+      # cabal's own platform, the only one in a native store), so it is left
+      # to `discoverStore`'s single-candidate case.
+      if isMhs then "true" else "${ghc}/bin/${ghcBin}"} --info 2>/dev/null \
       | sed -n 's/.*("Target platform","\([^"]*\)").*/\1/p' | head -1)
 
     discoverStore() {
@@ -1254,7 +1279,7 @@ stdenv.mkDerivation ({
         [ -L "$db/$f" ] && rm "$db/$f" || true
       done
       if [ ! -e "$db/package.cache" ]; then
-        ${ghcPkgBin} --package-db=$db recache
+        ${recachePkgDb "$db"}
       fi
     done
 
@@ -1376,7 +1401,7 @@ stdenv.mkDerivation ({
       # read-only /nix/store paths.  ghc-pkg recache only needs to
       # write `package.cache`, which doesn't exist yet (we removed
       # any symlinked one above).
-      ${ghcPkgBin} --package-db=$ghcDir/$storePkgDb recache
+      ${recachePkgDb "$ghcDir/$storePkgDb"}
       ( cd $ghcDir/$storePkgDb && ls *.conf 2>/dev/null ) > $buildRoot/confs-before || true
 
       # Also snapshot the flat <ghcDir>/lib/ that cabal uses for
@@ -1454,7 +1479,7 @@ stdenv.mkDerivation ({
       # cannot reach cabal by itself; when that farm exists it re-points
       # this variable at itself.
       "\n    hsnixCompilerDir=${ghcShim}/bin"}
-    if [ -n "$ghcDir" ] && [ "$storePkgDb" = package.conf.d ]; then
+    if ${lib.optionalString isMhs "false && "}[ -n "$ghcDir" ] && [ "$storePkgDb" = package.conf.d ]; then
       composedDb=$ghcDir/$storePkgDb
       ${lib.optionalString solverIncludesGlobalDb ''
         # Consumer-style slice (it has `pre-existing` deps): the real
@@ -1546,7 +1571,7 @@ stdenv.mkDerivation ({
       done
       export PATH=$wrapBin:$PATH${lib.optionalString (targetPrefix != "")
         "\n      hsnixCompilerDir=$wrapBin"}
-    fi
+    fi${lib.optionalString isMhs mhsSolverVisibility}
     # The size of the solver's INSTALLED index: every `.conf` here is a
     # package the solver has to consider.  If planning is slow and this
     # number is large, the composed db (not the source repo) is the input
@@ -2593,7 +2618,7 @@ ${lib.optionalString (metadataSourceFrags != []) ''
             done
           ''}
         done
-        ${ghcPkgBin} --package-db=$ghcDir/$storePkgDb recache
+        ${recachePkgDb "$ghcDir/$storePkgDb"}
       fi
     fi
 

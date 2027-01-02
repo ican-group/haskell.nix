@@ -6,9 +6,14 @@ the compiler ships as generated C, so a C compiler is all it takes to build
 it.  It implements Haskell 2010 plus many GHC extensions, but not
 everything GHC does, and many Hackage packages do not build with it.
 
-haskell.nix builds MicroHs, and Cabal packages with MicroCabal (`mcabal`),
-without any GHC.  None of this goes through `project'`: there is no plan and
-no solver, so a package's dependencies are listed by hand.
+haskell.nix builds MicroHs without any GHC, and Haskell projects with it
+in two ways:
+
+* A `cabalProject'` with `compiler-nix-name = "mhs"`.  cabal plans it and
+  haskell.nix builds it, as with GHC.  See [Projects](#projects).
+* `microhsPackage`, which builds one Cabal package with MicroCabal (`mcabal`).
+  There is no plan and no solver, so you list the package's dependencies by
+  hand.  See [Cabal packages](#cabal-packages).
 
 Everything described here is native only.  Under a cross nixpkgs the
 functions throw an error that names
@@ -50,6 +55,44 @@ compiles from source, as GHC does, and not only to the modules named on the
 command line.  The modules of MicroHs's own library keep the implicit
 Prelude.  `-XNoImplicitPrelude` in a `{-# LANGUAGE #-}` pragma is still
 ignored, as it is upstream.
+
+## Projects
+
+Set `compiler-nix-name = "mhs"` in a `cabalProject'`:
+
+```nix
+pkgs.haskell-nix.cabalProject' {
+  src = ./.;
+  compiler-nix-name = "mhs";
+}
+```
+
+The result is a normal haskell.nix project: components are in
+`hsPkgs.<package>.components`.
+
+**Planning.** cabal plans the project with its solver, as it would with
+`cabal build --mhs -w mhs`.  haskell.nix uses the stable-haskell fork of
+cabal for this, because it has MicroHs support (haskell/cabal#11392).  The
+libraries that come with mhs (base, array, bytestring, deepseq, directory,
+hashable, integer-logarithms, process, stm and text) are already
+installed.  mhs registers its `base` as version 4.19.1.0.  Everything else
+comes from Hackage.  In `.cabal` conditionals `impl(mhs)` is true and
+`impl(ghc)` is false, both for the solver and for haskell.nix.
+
+**Building.** Both builders work:
+
+* With `builderVersion = 1`, each component is built by running the
+  package's `Setup` with `--mhs`, linked against the fork's Cabal.  It builds
+  against a package database of the libraries the component depends on.
+* With `builderVersion = 2` (the default), each unit is built by
+  `cabal v2-build --mhs` in its own slice, as with GHC.
+
+Limitations:
+
+* Only `build-type: Simple` packages can be built.  MicroHs cannot compile
+  a `Setup.hs`.
+* There is no profiling, no shared libraries, no Haddock and no coverage.
+* Projects are native only, as for the rest of MicroHs.
 
 ## Cabal packages
 
@@ -148,5 +191,10 @@ and nobody has to regenerate and commit `generated/mhs.c`.  `doCheck`
 ## Examples
 
 [`test/microhs`](https://github.com/ican-group/haskell.nix/tree/master/test/microhs)
-builds a program, a library and executable package that depends on `split`
-from Hackage, and a package with `mhs-options: -XNoImplicitPrelude`.
+has these examples:
+
+* a program;
+* a library and executable package that depends on `split` from Hackage,
+  built both with `microhsPackage` and as a `compiler-nix-name = "mhs"`
+  project;
+* a package with `mhs-options: -XNoImplicitPrelude`.

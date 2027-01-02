@@ -1,0 +1,21 @@
+cabal-version:      2.4
+name:               microhs-project
+version:            0.1.0.0
+license:            BSD-3-Clause
+build-type:         Simple
+
+library
+  exposed-modules:  Fields
+  hs-source-dirs:   src
+  build-depends:    base, split
+  -- Cabal (so the plan) and the package expressions must agree that
+  -- `impl(mhs)` is true: this package does not exist.
+  if !impl(mhs)
+    build-depends:  haskell-nix-microhs-test-no-such-package
+  default-language: Haskell2010
+
+executable microhs-project
+  main-is:          Main.hs
+  hs-source-dirs:   app
+  build-depends:    base, microhs-project
+  default-language: Haskell2010

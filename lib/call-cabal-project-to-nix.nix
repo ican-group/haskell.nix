@@ -124,6 +124,12 @@ in let
   ghc = if ghc' ? latestVersion
     then __trace "WARNING: ${ghc'.version} is out of date, consider using upgrading to ${ghc'.latestVersion}." ghc'
     else ghc';
+  # MicroHs (`compiler-nix-name = "mhs"`) is planned with the real mhs, which
+  # is cheap to build (C only), rather than a dummy: cabal reads its package
+  # database (the libraries that come with mhs) through `mhs --info`.  The eval
+  # platform's build of it, as the planner runs there.
+  isMhs = ghc.isMhs or false;
+  planMhs = evalPackages.haskell-nix.compiler.mhs;
   subDir' = evalSrc.origSubDir or "";
   subDir = pkgs.lib.strings.removePrefix "/" subDir';
 
@@ -761,7 +767,7 @@ let
         nix-tools.exes.cabal
       ]
       ++ pkgs.lib.optional supportHpack nix-tools.exes.hpack
-      ++ [dummy-ghc dummy-ghc-pkg evalPackages.rsync evalPackages.gitMinimal evalPackages.allPkgConfigWrapper ]
+      ++ (if isMhs then [planMhs] else [dummy-ghc dummy-ghc-pkg]) ++ [evalPackages.rsync evalPackages.gitMinimal evalPackages.allPkgConfigWrapper ]
       # The stable-haskell cabal fork configures a C toolchain during plan
       # elaboration (its cross "stage" system) and does `requireProgram gcc`,
       # but haskell.nix plans against a dummy GHC and never put a C compiler on
@@ -773,7 +779,7 @@ let
       # modules/cabal-project.nix gives it): adding it unconditionally puts
       # an extra input derivation on EVERY project's plan-nix, so no plan-nix
       # built before this change could be substituted for any compiler.
-      ++ pkgs.lib.optionals ((args.builderVersion or 1) == 2 || (ghc.isStableHaskell or false))
+      ++ pkgs.lib.optionals ((args.builderVersion or 1) == 2 || (ghc.isStableHaskell or false) || isMhs)
            [ (evalPackages.writeShellScriptBin "gcc" ''exec ${evalPackages.stdenv.cc}/bin/cc "$@"'') ]
       # The build-platform dummy pair for the fork's cross stage system.
       # Appended AFTER the target dummy-ghc/dummy-ghc-pkg so the target pair
@@ -875,9 +881,9 @@ let
         } \
         -w ${
           # We are using `-w` rather than `--with-ghc` here to override
-          # the `with-compiler:` in the `cabal.project` file.
-          ghc.targetPrefix}ghc \
-        --with-ghc-pkg=${ghc.targetPrefix}ghc-pkg${
+          # the `with-compiler:` in the `cabal.project` file.  mhs has no
+          # `ghc-pkg`: cabal reads its package databases itself.
+          if isMhs then "mhs --mhs" else "${ghc.targetPrefix}ghc \\\n    --with-ghc-pkg=${ghc.targetPrefix}ghc-pkg"}${
           # Appended to the line above rather than written on a line of its own:
           # an `optionalString` that occupies a line still emits that line's
           # indentation and trailing `\` when it yields "", which changes this

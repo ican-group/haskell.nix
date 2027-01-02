@@ -563,9 +563,12 @@ in {
     # `mkIf` rather than an option `default` for the same reason
     # `builderVersion` above uses one -- the option default is forced too
     # eagerly by the module system and recurses.
+    #
+    # MicroHs projects always need the fork: it is the cabal that can drive mhs.
     (lib.mkIf
       (config.builderVersion == 2
-       || ((config.compilerSelection pkgs.buildPackages).${config.compiler-nix-name}.isStableHaskell or false))
+       || ((config.compilerSelection pkgs.buildPackages).${config.compiler-nix-name}.isStableHaskell or false)
+       || ((config.compilerSelection pkgs.buildPackages).${config.compiler-nix-name}.isMhs or false))
       { nix-tools = lib.mkDefault config.evalPackages.haskell-nix.nix-tools-unchecked-sh; })
     # stable-haskell `-target` cross compilers (ghc914-sh for a cross
     # target) ship NO boot libraries: the compiler's target package db is

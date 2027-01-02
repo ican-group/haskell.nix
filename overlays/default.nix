@@ -103,9 +103,14 @@ let
             # rebuilds everything, and the fork has no reason to differ there,
             # so opting a project into these tools must not fork the setup used
             # to build the world.
+            #
+            # `default-setup-sh` is the fork's own `default-setup`, for MicroHs
+            # packages (`compiler-nix-name = "mhs"`): only the fork's Cabal
+            # can build with mhs.
             nix-tools-unchecked-sh = static-nix-tools-sh // {
               exes = static-nix-tools-sh.exes // {
                 inherit (static-nix-tools-for-default-setup.exes) default-setup default-setup-ghcjs;
+                default-setup-sh = static-nix-tools-sh.exes.default-setup;
               };
             };
           };

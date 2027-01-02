@@ -17,6 +17,13 @@
 #   * `package-microhs` checks, at evaluation, that a `microhsPackage` built
 #     with another MicroHs gets that MicroHs's ghc-compat and refuses
 #     dependencies built with a different one.
+#   * `project` builds the same kind of package as `package`, but as a
+#     `cabalProject'` with `compiler-nix-name = "mhs"`: planned by
+#     make-install-plan and built component by component with `Setup --mhs`
+#     (builderVersion 1).  `project-v2` builds it with the v2 builder's
+#     `cabal v2-build --mhs` slices.
+#     Its library has a `!impl(mhs)` dependency that does not exist, so the
+#     package expressions must see `impl(mhs)` true.
 #
 # None of this depends on the GHC under test, so it runs for one compiler only.
 # MicroHs is native only: under a cross nixpkgs the overlay throws, and
@@ -59,6 +66,24 @@ let
     microhs = otherMicrohs;
     depends = [ microhsHackage.ghc-compat ];
   };
+
+  mhsProject = builderVersion: haskell-nix.cabalProject' {
+    src = testSrc "microhs/project";
+    compiler-nix-name = "mhs";
+    inherit builderVersion evalPackages;
+  };
+
+  projectTest = builderVersion:
+    let project = mhsProject builderVersion;
+        exe = project.hsPkgs.microhs-project.components.exes.microhs-project;
+    in stdenv.mkDerivation {
+      name = "microhs-project-v${toString builderVersion}";
+      buildCommand = ''
+        [ "$(${exe}/bin/microhs-project)" = '["mhs","cabal","nix"]' ]
+        touch $out
+      '';
+      passthru = { inherit project; };
+    };
 
   # mhs keeps its compilation cache under $HOME.
   mhsTest = name: script: stdenv.mkDerivation {
@@ -130,6 +155,9 @@ in lib.recurseIntoAttrs ({
     '';
     passthru = { inherit pkg split; };
   };
+
+  project = projectTest 1;
+  project-v2 = projectTest 2;
 
   package-no-implicit-prelude = stdenv.mkDerivation {
     name = "microhs-package-no-implicit-prelude";

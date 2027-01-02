@@ -290,11 +290,29 @@ let
       src = final.haskell-nix.hackageTarball { inherit name version; evalPackages = final.buildPackages; };
     });
 
+  # `compiler-nix-name = "mhs"`: MicroHs as the compiler of a `cabalProject'`,
+  # planned by make-install-plan with the stable-haskell cabal fork (which
+  # has MicroHs support, haskell/cabal#11392) and built by the builders with
+  # `Setup --mhs`.  mhs runs on the build platform and compiles for it, so
+  # the same compiler serves every eval system.
+  mhsCompiler = microhs.overrideAttrs (old: {
+    passthru = old.passthru // {
+      isMhs = true;
+      isHaskellNixCompiler = true;
+      targetPrefix = "";
+      evalWith = lib.mapAttrs (_: _: mhsCompiler) final.haskell-nix.evalPackages;
+    };
+  });
+
 in {
   haskell-nix = prev.haskell-nix // {
+    compiler = prev.haskell-nix.compiler // { mhs = mhsCompiler; };
     inherit mkMicroHs microhs microhsPackage microhsHackagePackage;
     microhsHackage = {
       inherit (final.haskell-nix.microhs) ghc-compat;
     };
   };
+  # The packages that come with mhs are in its own package database, not
+  # built from ghc's boot package sources.
+  ghc-boot-packages = prev.ghc-boot-packages // { mhs = {}; };
 }
